@@ -1,0 +1,7 @@
+dist/
+data/
+*.log
+builds/revictory/*
+!builds/revictory/README.txt
+builds/larp/*
+!builds/larp/README.txt
