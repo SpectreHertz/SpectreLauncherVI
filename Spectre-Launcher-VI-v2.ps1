@@ -703,7 +703,8 @@ function Check-LauncherUpdate {
     $url = [string]$script:cfg.launcherUpdateUrl
     if (-not $url) { Add-Log (T 'msg.launcherNoUrl'); [System.Windows.MessageBox]::Show((T 'msg.launcherNoUrl'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null; return }
     try {
-        $m = Invoke-RestMethod -Uri $url -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 10
+        $resp = Invoke-RestMethod -Uri $url -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 10
+        if ($resp -is [string]) { $m = $resp.TrimStart([char]0xFEFF) | ConvertFrom-Json } else { $m = $resp }
         $new = [string]$m.version
         if ($new -and $new -ne [string]$script:cfg.launcherVersion) {
             Add-Log ((T 'msg.launcherAvailable') + " $new")
