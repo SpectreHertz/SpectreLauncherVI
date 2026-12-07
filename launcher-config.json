@@ -1,0 +1,50 @@
+{
+  "language": "it",
+  "selectedBuild": "revictory",
+  "launcherVersion": "2.0.0",
+  "launcherUpdateUrl": "https://raw.githubusercontent.com/SpectreHertz/SpectreLuncherVI/main/launcher-version.json",
+  "gameDir": "",
+  "builds": {
+    "revictory": {
+      "name": "ReVIctory",
+      "repoUrl": "https://github.com/ReTerryDavis/ReVIctory",
+      "repo": "builds\\revictory",
+      "manifest": "Cargo.toml",
+      "exe": "target\\release\\victory.exe",
+      "process": "victory",
+      "home": "data\\revictory",
+      "cache": "cache",
+      "data": "data",
+      "buildInfo": "builds\\revictory\\build-info.txt",
+      "launchMode": "script",
+      "launchScript": "scripts\\AVVIA-REVICTORY.ps1",
+      "closeScript": "scripts\\CHIUDI-REVICTORY.ps1",
+      "updateRepo": "ReTerryDavis/ReVIctory",
+      "cargoPackage": "apps\\victory\\Cargo.toml",
+      "translate": true,
+      "warm": true,
+      "precompiled": true
+    },
+    "larp": {
+      "name": "LARP (AMD)",
+      "repoUrl": "https://github.com/iceboerg00/larp-amd",
+      "repo": "builds\\larp",
+      "manifest": "Cargo.toml",
+      "exe": "bin\\larp.exe",
+      "process": "larp",
+      "runtime": "builds\\larp",
+      "home": "builds\\larp",
+      "cache": "cache",
+      "data": "data",
+      "buildInfo": "builds\\larp\\build-info.txt",
+      "launchMode": "cmd",
+      "launchScript": "series-s.cmd",
+      "closeScript": "",
+      "updateRepo": "iceboerg00/larp-amd",
+      "cargoPackage": "apps\\larp\\Cargo.toml",
+      "translate": false,
+      "warm": false,
+      "precompiled": true
+    }
+  }
+}

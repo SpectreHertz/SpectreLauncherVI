@@ -1,0 +1,862 @@
+﻿param([switch]$Test)
+
+Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName WindowsBase
+
+$ErrorActionPreference = 'Continue'
+$root = $PSScriptRoot
+if (-not $root) { $root = (Get-Location).Path }
+$configPath = Join-Path $root 'launcher-config.json'
+$cargo = if ($env:CARGO) { $env:CARGO } elseif (Test-Path (Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe')) { Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe' } else { 'cargo' }
+$xamlPath = Join-Path $root 'Spectre-Luncher-VI-v2.xaml'
+$icoPath = Join-Path $root 'Spectre-Luncher-VI.ico'
+
+$script:lang = 'it'
+$script:buildId = 'revictory'
+$script:initializing = $true
+$script:cfg = $null
+$script:buildProc = $null
+$script:buildLog = $null
+$script:buildLogLines = 0
+$script:buildIdRunning = ''
+$script:updateProc = $null
+$script:updateStatusPath = ''
+$script:updateRunning = $false
+$script:lastUpdateMsg = ''
+
+function Save-Config {
+    try { $script:cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8 } catch { }
+}
+
+if (Test-Path -LiteralPath $configPath) {
+    try { $script:cfg = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json } catch { $script:cfg = $null }
+}
+if (-not $script:cfg -or -not $script:cfg.builds) {
+    $script:cfg = [pscustomobject]@{
+        language = 'it'; selectedBuild = 'revictory'; launcherVersion = '2.0.0'
+        launcherUpdateUrl = 'https://raw.githubusercontent.com/SpectreHertz/SpectreLuncherVI/main/launcher-version.json'
+        gameDir = ''
+        builds = [pscustomobject]@{
+            revictory = [pscustomobject]@{
+                name='ReVIctory'; repoUrl='https://github.com/ReTerryDavis/ReVIctory'; repo='builds\revictory'
+                manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'
+                cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'
+                launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'
+                updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$true
+            }
+            larp = [pscustomobject]@{
+                name='LARP (AMD)'; repoUrl='https://github.com/iceboerg00/larp-amd'; repo='builds\larp'
+                manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'
+                home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'
+                launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'
+                cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true
+            }
+        }
+    }
+    Save-Config
+}
+if (-not $script:cfg.builds.revictory) { $script:cfg.builds | Add-Member -NotePropertyName revictory -NotePropertyValue ([pscustomobject]@{ name='ReVIctory'; repo='builds\revictory'; manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'; cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'; launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'; updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$true }) -Force }
+if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP (AMD)'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
+
+$script:lang = [string]$script:cfg.language
+if ($script:lang -notin @('it','en')) { $script:lang = 'it' }
+$script:buildId = [string]$script:cfg.selectedBuild
+$names = @($script:cfg.builds.PSObject.Properties.Name)
+if ($names -notcontains $script:buildId) { $script:buildId = 'revictory' }
+
+$win = [Windows.Markup.XamlReader]::Parse((Get-Content -LiteralPath $xamlPath -Raw))
+$bgCandidates = @(
+    (Join-Path $root 'assets\background.jpg'),
+    (Join-Path $root 'builds\revictory\apps\victory\assets\background.jpg'),
+    (Join-Path $root 'forks-esterni\ReVIctory\apps\victory\assets\background.jpg')
+)
+$bgPath = $bgCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if ($bgPath -and (Test-Path -LiteralPath $bgPath)) {
+    try {
+        $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
+        $bmp.BeginInit(); $bmp.UriSource = [Uri]::new($bgPath)
+        $bmp.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $bmp.EndInit()
+        $brush = New-Object System.Windows.Media.ImageBrush
+        $brush.ImageSource = $bmp
+        $brush.Stretch = [System.Windows.Media.Stretch]::UniformToFill
+        $win.FindName('BgBorder').Background = $brush
+    } catch { }
+}
+if (Test-Path -LiteralPath $icoPath) {
+    try {
+        $dec = [System.Windows.Media.Imaging.BitmapDecoder]::Create([Uri]::new($icoPath), [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
+        $win.Icon = $dec.Frames[0]
+    } catch { }
+}
+
+$ui = @{}
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','Bar','Log')) {
+    $ui[$n] = $win.FindName($n)
+}
+
+$script:i18n = @{
+    it = @{
+        'app.title'='Spectre Luncher VI'
+        'nav.home'='Home'; 'nav.build'='Build'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Pipelines e Shader'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
+        'home.title'='Avvia'; 'home.subtitle'='La build selezionata e'' pronta. Backup salvataggi e controllo aggiornamenti inclusi.'
+        'home.play'='AVVIA GIOCO'; 'home.playDesc'='Avvia la build selezionata. Se il gioco e'' aperto, chiudilo prima.'
+        'home.close'='CHIUDI GIOCO'; 'home.closeDesc'='Chiude il gioco in modo sicuro (salva le pipeline).'
+        'home.buildLabel'='Build'; 'home.gameLabel'='Gioco'; 'home.cacheLabel'='Cache'; 'home.backupLabel'='Backup'
+        'build.title'='Seleziona build'; 'build.subtitle'='Scegli quale compatibilita'' usare. Il controllo aggiornamenti segue la build selezionata.'
+        'build.revi'='ReVIctory'; 'build.reviDesc'='Fork principale, stabile e testato. Aggiornamenti da ReTerryDavis/ReVIctory.'
+        'build.larp'='LARP (AMD)'; 'build.larpDesc'='Fork community per AMD. Aggiornamenti da iceboerg00/larp-amd. Richiede il runtime LARP.'
+        'build.check'='Controlla aggiornamenti build'; 'build.compile'='Compila'; 'build.folder'='Apri cartella'
+        'build.install'='Installa runtime LARP'; 'build.installDesc'='Scarica l''ultimo runtime LARP e copia l''exe compilato in bin\larp.exe.'
+        'updates.title'='Aggiornamenti'; 'updates.check'='Controlla aggiornamenti'; 'updates.checkDesc'='Verifica release e commit della build selezionata.'
+        'updates.prepare'='Aggiorna & Prepara'; 'updates.prepareDesc'='Aggiorna il sorgente, ricompila se serve, traduce shader e scalda le pipeline. Il gioco deve essere chiuso.'
+        'updates.backup'='Backup salvataggi'; 'updates.backupDesc'='Copia i salvataggi in backups\ con rotazione.'
+        'pipes.title'='Pipelines e Shader'; 'pipes.translate'='Traduci shader'; 'pipes.translateDesc'='Traduce gli shader del gioco nella cache.'
+        'pipes.warm'='Warm pipelines'; 'pipes.warmDesc'='Preriscalda le pipeline conosciute per ridurre i cali.'
+        'pipes.rebuild'='Rigenera (traduci + warm)'; 'pipes.rebuildDesc'='Traduzione + warm completo.'
+        'pipes.clear'='Pulisci shader / cache'; 'pipes.clearDesc'='Cancella shader, pipeline e immagini. Salvataggi e impostazioni restano.'
+        'patch.title'='Patch'; 'patch.paging'='Patch paging'; 'patch.pagingDesc'='Rileva un pagefile insufficiente e lo porta al valore necessario (richiede admin e riavvio).'
+        'patch.defender'='Esclusioni Defender'; 'patch.defenderDesc'='Aggiunge gioco, cache ed exe alle esclusioni.'
+        'launcher.title'='Launcher'; 'launcher.update'='Controlla aggiornamenti launcher'; 'launcher.updateDesc'='Verifica il manifest di aggiornamento del launcher.'
+        'launcher.folder'='Apri cartella launcher'; 'launcher.folderDesc'='Apre la cartella con script e configurazione.'
+        'status.build'='Build'; 'status.game'='Gioco'; 'status.cache'='Cache'; 'status.backup'='Backup'
+        'status.open'='APERTO'; 'status.closed'='chiuso'; 'status.runtimeMissing'='runtime LARP non installato'; 'status.runtimeReady'='runtime LARP pronto'
+        'msg.selected'='Build selezionata'; 'msg.checking'='Controllo aggiornamenti...'; 'msg.noUpdates'='Nessun aggiornamento disponibile.'
+        'msg.updateAvailable'='Aggiornamento disponibile'; 'msg.buildOK'='Build allineata al sorgente.'; 'msg.buildNeed'='Ricompilazione necessaria'
+        'msg.compiling'='Compilazione avviata...'; 'msg.compileDone'='Compilazione completata.'; 'msg.compileFail'='Compilazione fallita'
+        'msg.gameOpen'='Il gioco e'' gia'' aperto.'; 'msg.gameClosed'='Il gioco non e'' aperto.'; 'msg.backupDone'='Backup salvato.'
+        'msg.cacheCleared'='Cache pulite.'; 'msg.pagingOK'='Paging sufficiente.'; 'msg.pagingNeed'='Paging insufficiente: applico la patch.'
+        'msg.pagingApplied'='Patch paging applicata. Riavvia il PC per attivarla.'
+        'msg.launcherNoUrl'='URL aggiornamenti launcher non configurato.'; 'msg.launcherUpToDate'='Launcher aggiornato.'; 'msg.launcherAvailable'='Nuova versione del launcher disponibile.'
+        'msg.larpMissing'='Runtime LARP non installato. Usa "Installa runtime LARP".'; 'msg.larpReady'='Runtime LARP pronto.'
+        'msg.notForBuild'='Operazione non disponibile per questa build.'
+        'settings.title'='Impostazioni launcher'; 'settings.subtitle'='Percorsi e aggiornamenti del launcher.'
+        'settings.gameDirLabel'='Cartella del gioco'; 'settings.gameDirDesc'='La cartella che contiene game_scarlett_master.exe. Serve a entrambe le build.'
+        'settings.browse'='Sfoglia...'; 'settings.save'='Salva'; 'settings.update'='Controlla aggiornamenti launcher'
+        'settings.updateDesc'='Verifica il manifest di aggiornamento del launcher.'
+        'settings.pick'='Scegli la cartella che contiene game_scarlett_master.exe.'
+        'settings.saved'='Impostazioni salvate.'; 'settings.invalid'='Cartella non valida: game_scarlett_master.exe non trovato.'
+        'msg.selectGame'='Seleziona la cartella del gioco per iniziare.'; 'msg.gameMissing'='Cartella del gioco non impostata. Vai in Impostazioni.'
+        'msg.precompiled'='Build precompilata: usa l''installer o la release per aggiornarla.'
+        'msg.larpClose'='LARP: chiudilo con Alt+F4 o dalla X. Il launcher non forza la chiusura, per non perdere la cache delle pipeline.'
+    }
+    en = @{
+        'app.title'='Spectre Luncher VI'
+        'nav.home'='Home'; 'nav.build'='Build'; 'nav.updates'='Updates'; 'nav.pipes'='Pipelines & Shaders'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
+        'home.title'='Launch'; 'home.subtitle'='The selected build is ready. Save backup and update check included.'
+        'home.play'='LAUNCH GAME'; 'home.playDesc'='Starts the selected build. If the game is open, close it first.'
+        'home.close'='CLOSE GAME'; 'home.closeDesc'='Closes the game safely (saves pipelines).'
+        'home.buildLabel'='Build'; 'home.gameLabel'='Game'; 'home.cacheLabel'='Cache'; 'home.backupLabel'='Backup'
+        'build.title'='Select build'; 'build.subtitle'='Choose which compatibility layer to use. The update check follows the selected build.'
+        'build.revi'='ReVIctory'; 'build.reviDesc'='Main fork, stable and tested. Updates from ReTerryDavis/ReVIctory.'
+        'build.larp'='LARP (AMD)'; 'build.larpDesc'='Community AMD fork. Updates from iceboerg00/larp-amd. Requires the LARP runtime.'
+        'build.check'='Check build updates'; 'build.compile'='Compile'; 'build.folder'='Open folder'
+        'build.install'='Install LARP runtime'; 'build.installDesc'='Downloads the latest LARP runtime and copies the compiled exe to bin\larp.exe.'
+        'updates.title'='Updates'; 'updates.check'='Check for updates'; 'updates.checkDesc'='Checks releases and commits for the selected build.'
+        'updates.prepare'='Update & Prepare'; 'updates.prepareDesc'='Updates the source, rebuilds if needed, translates shaders and warms pipelines. The game must be closed.'
+        'updates.backup'='Backup saves'; 'updates.backupDesc'='Copies saves to backups\ with rotation.'
+        'pipes.title'='Pipelines & Shaders'; 'pipes.translate'='Translate shaders'; 'pipes.translateDesc'='Translates the game shaders into the cache.'
+        'pipes.warm'='Warm pipelines'; 'pipes.warmDesc'='Pre-warms known pipelines to reduce hitches.'
+        'pipes.rebuild'='Rebuild (translate + warm)'; 'pipes.rebuildDesc'='Full translation + warm-up.'
+        'pipes.clear'='Clear shaders / cache'; 'pipes.clearDesc'='Deletes shaders, pipelines and images. Saves and settings stay.'
+        'patch.title'='Patch'; 'patch.paging'='Paging patch'; 'patch.pagingDesc'='Detects an insufficient pagefile and raises it to the needed size (admin + restart).'
+        'patch.defender'='Defender exclusions'; 'patch.defenderDesc'='Adds game, cache and exe to the exclusions.'
+        'launcher.title'='Launcher'; 'launcher.update'='Check launcher updates'; 'launcher.updateDesc'='Checks the launcher update manifest.'
+        'launcher.folder'='Open launcher folder'; 'launcher.folderDesc'='Opens the folder with scripts and configuration.'
+        'status.build'='Build'; 'status.game'='Game'; 'status.cache'='Cache'; 'status.backup'='Backup'
+        'status.open'='OPEN'; 'status.closed'='closed'; 'status.runtimeMissing'='LARP runtime not installed'; 'status.runtimeReady'='LARP runtime ready'
+        'msg.selected'='Selected build'; 'msg.checking'='Checking updates...'; 'msg.noUpdates'='No updates available.'
+        'msg.updateAvailable'='Update available'; 'msg.buildOK'='Build matches source.'; 'msg.buildNeed'='Rebuild needed'
+        'msg.compiling'='Compilation started...'; 'msg.compileDone'='Compilation finished.'; 'msg.compileFail'='Compilation failed'
+        'msg.gameOpen'='The game is already open.'; 'msg.gameClosed'='The game is not open.'; 'msg.backupDone'='Backup saved.'
+        'msg.cacheCleared'='Caches cleared.'; 'msg.pagingOK'='Paging is sufficient.'; 'msg.pagingNeed'='Paging is insufficient: applying patch.'
+        'msg.pagingApplied'='Paging patch applied. Restart the PC to activate it.'
+        'msg.launcherNoUrl'='Launcher update URL is not configured.'; 'msg.launcherUpToDate'='Launcher is up to date.'; 'msg.launcherAvailable'='A new launcher version is available.'
+        'msg.larpMissing'='LARP runtime is not installed. Use "Install LARP runtime".'; 'msg.larpReady'='LARP runtime is ready.'
+        'msg.notForBuild'='This action is not available for this build.'
+        'settings.title'='Launcher settings'; 'settings.subtitle'='Launcher paths and updates.'
+        'settings.gameDirLabel'='Game folder'; 'settings.gameDirDesc'='The folder that contains game_scarlett_master.exe. Used by both builds.'
+        'settings.browse'='Browse...'; 'settings.save'='Save'; 'settings.update'='Check launcher updates'
+        'settings.updateDesc'='Checks the launcher update manifest.'
+        'settings.pick'='Choose the folder that contains game_scarlett_master.exe.'
+        'settings.saved'='Settings saved.'; 'settings.invalid'='Invalid folder: game_scarlett_master.exe not found.'
+        'msg.selectGame'='Select the game folder to start.'; 'msg.gameMissing'='Game folder not set. Open Settings.'
+        'msg.precompiled'='Precompiled build: use the installer or release to update it.'
+        'msg.larpClose'='LARP: close it with Alt+F4 or the X. The launcher does not force-close it, to avoid losing the pipeline cache.'
+    }
+}
+
+function T([string]$key) {
+    $d = $script:i18n[$script:lang]
+    if ($d -and $d.ContainsKey($key)) { return $d[$key] }
+    return $key
+}
+function Add-Log([string]$m) {
+    $ui.Log.AppendText(('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m) + "`r`n")
+    $ui.Log.ScrollToEnd()
+}
+function Set-Bar([double]$v) { $ui.Bar.Value = [Math]::Min(100, [Math]::Max(0, $v)) }
+function Pump { try { $win.Dispatcher.Invoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{}) } catch { } }
+
+function Set-Texts($el, $dict) {
+    if ($el -is [System.Windows.DependencyObject]) {
+        if ($el -is [System.Windows.FrameworkElement] -and $el.Tag -is [string]) {
+            $k = [string]$el.Tag
+            if ($dict.ContainsKey($k)) {
+                if ($el -is [System.Windows.Controls.Button]) { $el.Content = $dict[$k] }
+                elseif ($el -is [System.Windows.Controls.TextBlock]) { $el.Text = $dict[$k] }
+            }
+        }
+        foreach ($c in [System.Windows.LogicalTreeHelper]::GetChildren($el)) { Set-Texts $c $dict }
+    }
+}
+function Update-LangButtons {
+    $on = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FF3D8B')
+    $off = [System.Windows.Media.Brushes]::Transparent
+    $ui.BtnLangIt.Background = if ($script:lang -eq 'it') { $on } else { $off }
+    $ui.BtnLangEn.Background = if ($script:lang -eq 'en') { $on } else { $off }
+    $ui.BtnLangIt.Foreground = if ($script:lang -eq 'it') { [System.Windows.Media.Brushes]::White } else { [System.Windows.Media.Brushes]::Gray }
+    $ui.BtnLangEn.Foreground = if ($script:lang -eq 'en') { [System.Windows.Media.Brushes]::White } else { [System.Windows.Media.Brushes]::Gray }
+}
+function Apply-Language([string]$lang) {
+    if (-not $script:i18n.ContainsKey($lang)) { $lang = 'it' }
+    $script:lang = $lang
+    $dict = $script:i18n[$lang]
+    Set-Texts $win $dict
+    $win.Title = $dict['app.title']
+    $script:cfg.language = $lang
+    Save-Config
+    Update-LangButtons
+    Update-Status
+}
+
+function Get-Build { return $script:cfg.builds.$($script:buildId) }
+function Get-RepoPath($b) { return (Join-Path $root $b.repo) }
+function Get-ManifestPath($b) { return (Join-Path (Get-RepoPath $b) $b.manifest) }
+function Get-ExePath($b) { return (Join-Path (Get-RepoPath $b) $b.exe) }
+function Get-HomePath($b) { if ($b.home) { return (Join-Path $root $b.home) } return '' }
+function Get-RuntimePath($b) { if ($b.runtime) { return (Join-Path $root $b.runtime) } return '' }
+function Get-BuildInfoPath($b) { if ($b.buildInfo) { return (Join-Path $root $b.buildInfo) } return '' }
+
+function Get-BuildVersion($b) {
+    $pkg = Join-Path (Get-RepoPath $b) $b.cargoPackage
+    if (Test-Path -LiteralPath $pkg) {
+        $m = Select-String -LiteralPath $pkg -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+        if ($m) { return $m.Matches[0].Groups[1].Value }
+    }
+    $bi = Get-BuildInfoPath $b
+    if ($bi -and (Test-Path -LiteralPath $bi)) {
+        $l = Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -like 'version=*' } | Select-Object -First 1
+        if ($l) { return $l.Substring(8).Trim() }
+    }
+    try { $t = git -C (Get-RepoPath $b) describe --tags --abbrev=0 2>$null; if ($t) { return $t.Trim().TrimStart('v','V') } } catch { }
+    if ($b.precompiled) { return 'precompiled' }
+    return 'dev'
+}
+function Get-BuildCommit($b) {
+    $bi = Get-BuildInfoPath $b
+    if ($bi -and (Test-Path -LiteralPath $bi)) {
+        $l = Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -like 'commit=*' } | Select-Object -First 1
+        if ($l) { return $l.Substring(7).Trim().Substring(0, [Math]::Min(9, $l.Substring(7).Trim().Length)) }
+    }
+    try { $c = git -C (Get-RepoPath $b) rev-parse --short HEAD 2>$null; if ($c) { return $c.Trim() } } catch { }
+    return '-'
+}
+function Get-BuildState($b) {
+    $exe = Get-ExePath $b
+    if (-not (Test-Path -LiteralPath $exe)) { return @{ Need = $true; Why = 'exe assente' } }
+    if ($b.precompiled) { return @{ Need = $false; Why = 'build precompilata' } }
+    $head = ''
+    try { $head = "$(git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() } catch { }
+    $bi = Get-BuildInfoPath $b
+    $bc = ''
+    if ($bi -and (Test-Path -LiteralPath $bi)) {
+        $l = Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -like 'commit=*' } | Select-Object -First 1
+        if ($l) { $bc = $l.Substring(7).Trim() }
+    }
+    if ($bc -and $head -and ($bc -ne $head)) { return @{ Need = $true; Why = "exe da $($bc.Substring(0,[Math]::Min(9,$bc.Length))), sorgente a $($head.Substring(0,[Math]::Min(9,$head.Length)))" } }
+    return @{ Need = $false; Why = 'allineata' }
+}
+function Get-CacheMB($b) {
+    $homePath = Get-HomePath $b
+    if (-not $homePath -or -not (Test-Path -LiteralPath $homePath)) { return 0 }
+    $cache = Join-Path $homePath $b.cache
+    if (-not (Test-Path -LiteralPath $cache)) { return 0 }
+    $sum = (Get-ChildItem -LiteralPath $cache -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+    if (-not $sum) { return 0 }
+    return [math]::Round($sum / 1MB, 0)
+}
+function Get-BackupText($b) {
+    $homePath = Get-HomePath $b
+    if (-not $homePath) { return '-' }
+    $bk = Join-Path $homePath 'backups'
+    if (-not (Test-Path -LiteralPath $bk)) { return '-' }
+    $last = Get-ChildItem -LiteralPath $bk -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($last) { return $last.LastWriteTime.ToString('dd/MM HH:mm') }
+    return '-'
+}
+function Get-PagingStatus {
+    try {
+        $pf = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name PagingFiles -ErrorAction Stop).PagingFiles
+        if ($pf) { return ($pf -join ' | ') }
+    } catch { }
+    return 'system managed'
+}
+function Test-Runtime($b) {
+    if ($b.launchMode -ne 'cmd') { return $true }
+    $rt = Get-RuntimePath $b
+    if (-not $rt) { return $false }
+    return (Test-Path -LiteralPath (Join-Path $rt $b.launchScript))
+}
+
+function Update-Status {
+    $b = Get-Build
+    $ver = Get-BuildVersion $b
+    $commit = Get-BuildCommit $b
+    $exe = Get-ExePath $b
+    $stamp = if (Test-Path -LiteralPath $exe) { (Get-Item -LiteralPath $exe).LastWriteTime.ToString('dd/MM HH:mm') } else { 'assente' }
+    $running = [bool](Get-Process -Name $b.process -ErrorAction SilentlyContinue)
+    $cache = Get-CacheMB $b
+    $backup = Get-BackupText $b
+    $gameState = if ($running) { T 'status.open' } else { T 'status.closed' }
+    $runtimeText = ''
+    if ($b.launchMode -eq 'cmd') { $runtimeText = if (Test-Runtime $b) { T 'status.runtimeReady' } else { T 'status.runtimeMissing' } }
+
+    $ui.TxtBuildName.Text = "$(T 'status.build'): $($b.name)"
+    $ui.TxtBuildState.Text = "v$ver - src $commit`nexe $stamp"
+    if ($runtimeText) { $ui.TxtBuildState.Text += "`n$runtimeText" }
+    $ui.TxtGame.Text = "$(T 'status.game'): $gameState"
+    $ui.TxtGame.Foreground = if ($running) { [System.Windows.Media.Brushes]::LightGreen } else { [System.Windows.Media.Brushes]::Gainsboro }
+    $ui.TxtVersion.Text = "Launcher v$($script:cfg.launcherVersion) - $($script:lang.ToUpper())"
+
+    $ui.TxtHomeBuild.Text = "$(T 'home.buildLabel'): $($b.name)  |  v$ver  |  src $commit"
+    $ui.TxtHomeGame.Text = "$(T 'home.gameLabel'): $gameState"
+    $ui.TxtHomeCache.Text = "$(T 'home.cacheLabel'): $cache MB"
+    $ui.TxtHomeBackup.Text = "$(T 'home.backupLabel'): $backup"
+
+    $details = "Repo: $((Get-RepoPath $b))`nExe: $exe`nCommit: $commit`nBuild info: $(Get-BuildInfoPath $b)"
+    if ($b.launchMode -eq 'cmd') { $details += "`nRuntime: $(Get-RuntimePath $b) ($runtimeText)" }
+    $ui.TxtBuildDetails.Text = $details
+    $ui.TxtLauncherVersion.Text = "Launcher v$($script:cfg.launcherVersion)`nConfig: $configPath"
+    $ui.TxtLauncherUpdateStatus.Text = if ($script:cfg.launcherUpdateUrl) { "Manifest: $($script:cfg.launcherUpdateUrl)" } else { T 'msg.launcherNoUrl' }
+    $ui.TxtPagingStatus.Text = Get-PagingStatus
+    $ui.TxtGamePath.Text = [string]$script:cfg.gameDir
+    $ui.TxtSettingsInfo.Text = "Launcher v$($script:cfg.launcherVersion)`nConfig: $configPath`nGame: $($script:cfg.gameDir)`nBuild: $($b.name)"
+    $pre = [bool]$b.precompiled
+    $ui.BtnBuildCompile.IsEnabled = -not $pre
+    $ui.BtnUpdateAll.IsEnabled = -not $pre
+
+    $ui.BtnPlay.IsEnabled = -not $running
+    $ui.BtnClose.IsEnabled = $running
+    $larp = ($script:buildId -eq 'larp')
+    $ui.BtnBuildInstall.IsEnabled = $larp -and -not $pre
+    if ($larp -and $pre) { $ui.BtnBuildInstall.ToolTip = T 'msg.precompiled' } else { $ui.BtnBuildInstall.ToolTip = '' }
+    $ui.BtnTranslate.IsEnabled = -not $larp
+    $ui.BtnWarm.IsEnabled = -not $larp
+    $ui.BtnRebuild.IsEnabled = -not $larp
+    $ui.BtnClear.IsEnabled = $true
+}
+
+function Update-BuildButtons {
+    $sel = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FF3D8B')
+    $norm = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CC1B1730')
+    $ui.BtnBuildRevi.Background = if ($script:buildId -eq 'revictory') { $sel } else { $norm }
+    $ui.BtnBuildLarp.Background = if ($script:buildId -eq 'larp') { $sel } else { $norm }
+}
+function Show-Page([string]$name) {
+    $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
+    foreach ($k in $pages.Keys) { $pages[$k].Visibility = if ($k -eq $name) { 'Visible' } else { 'Collapsed' } }
+    $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launcher = $ui.BtnNavLauncher }
+    $on = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FF3D8B')
+    foreach ($k in $nav.Keys) { $nav[$k].Background = if ($k -eq $name) { $on } else { [System.Windows.Media.Brushes]::Transparent } }
+}
+function Set-Build([string]$id) {
+    if (@($script:cfg.builds.PSObject.Properties.Name) -notcontains $id) { return }
+    $script:buildId = $id
+    $script:cfg.selectedBuild = $id
+    Save-Config
+    Update-BuildButtons
+    Update-Status
+    Add-Log ("$(T 'msg.selected'): $($script:cfg.builds.$id.name)")
+}
+
+function Test-GameDir([string]$dir) {
+    if (-not $dir) { return $false }
+    if (-not (Test-Path -LiteralPath $dir)) { return $false }
+    return (Test-Path -LiteralPath (Join-Path $dir 'game_scarlett_master.exe'))
+}
+function Select-GameDir {
+    Add-Type -AssemblyName System.Windows.Forms
+    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dlg.Description = T 'settings.pick'
+    $dlg.ShowNewFolderButton = $false
+    if ($script:cfg.gameDir -and (Test-Path -LiteralPath ([string]$script:cfg.gameDir))) {
+        $dlg.SelectedPath = [string]$script:cfg.gameDir
+    } else {
+        $dlg.SelectedPath = [Environment]::GetFolderPath('Desktop')
+    }
+    if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+        if (-not (Test-GameDir $dlg.SelectedPath)) {
+            [System.Windows.MessageBox]::Show((T 'settings.invalid'), 'Spectre Luncher VI', 'OK', 'Warning') | Out-Null
+            return $false
+        }
+        $script:cfg.gameDir = $dlg.SelectedPath
+        Save-Config
+        Update-Status
+        Add-Log (T 'settings.saved')
+        return $true
+    }
+    return $false
+}
+function Save-GameSettings {
+    $p = ([string]$ui.TxtGamePath.Text).Trim().Trim('"')
+    if (-not (Test-GameDir $p)) {
+        [System.Windows.MessageBox]::Show((T 'settings.invalid'), 'Spectre Luncher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
+    $script:cfg.gameDir = $p
+    Save-Config
+    Update-Status
+    Add-Log (T 'settings.saved')
+}
+function Ensure-GameDir {
+    if (Test-GameDir ([string]$script:cfg.gameDir)) { return }
+    Add-Log (T 'msg.selectGame')
+    [System.Windows.MessageBox]::Show((T 'msg.selectGame'), 'Spectre Luncher VI', 'OK', 'Information') | Out-Null
+    if (-not (Select-GameDir)) {
+        Show-Page 'settings'
+        Add-Log (T 'msg.gameMissing')
+    }
+}
+
+function Backup-Saves($b) {
+    $homePath = Get-HomePath $b
+    if (-not $homePath) { return }
+    $data = Join-Path $homePath $b.data
+    if (-not (Test-Path -LiteralPath $data)) { Add-Log "Salvataggi assenti: $data"; return }
+    $bk = Join-Path $homePath 'backups'
+    New-Item -ItemType Directory -Force -Path $bk | Out-Null
+    $dest = Join-Path $bk ('data-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    Copy-Item -LiteralPath $data -Destination $dest -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $bk -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -Skip 10 | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
+    Add-Log (T 'msg.checking'); Set-Bar 25; Pump
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/latest" -Headers @{ 'User-Agent'='Spectre-Luncher-VI' } -TimeoutSec 10
+        $tag = [string]$rel.tag_name
+        $url = [string]$rel.html_url
+        Add-Log "Ultima release: $tag"
+        if ($Prompt -and $tag -and $url) {
+            $ans = [System.Windows.MessageBox]::Show("Ultima release $tag per $($b.name).`n`nAprire la pagina?", 'Spectre Luncher VI - Aggiornamento', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Information)
+            if ($ans -eq [System.Windows.MessageBoxResult]::Yes) { Start-Process $url }
+        }
+    } catch { Add-Log ("Release check: " + $_.Exception.Message) }
+    if ($Fetch) {
+        if ($b.precompiled) {
+            Add-Log (T 'msg.precompiled')
+        } else {
+            try {
+                git -C (Get-RepoPath $b) fetch --quiet origin 2>$null
+                $behind = "$(git -C (Get-RepoPath $b) rev-list --count 'HEAD..origin/main' 2>$null)".Trim()
+                if ($behind -and [int]$behind -gt 0) { Add-Log "Upstream: $behind commit nuovi su origin/main." } else { Add-Log 'Upstream: nessun commit nuovo.' }
+            } catch { Add-Log 'Upstream: fetch non riuscito.' }
+        }
+    }
+    $st = Get-BuildState $b
+    if ($st.Need) { Add-Log ((T 'msg.buildNeed') + ': ' + $st.Why) } else { Add-Log (T 'msg.buildOK') }
+    Set-Bar 0; Pump
+}
+
+function Start-SelectedGame {
+    $b = Get-Build
+    if (-not (Test-GameDir ([string]$script:cfg.gameDir))) {
+        Ensure-GameDir
+        if (-not (Test-GameDir ([string]$script:cfg.gameDir))) { return }
+    }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.gameOpen'); return }
+    Backup-Saves $b
+    Check-BuildUpdate $b
+    if ($b.launchMode -eq 'script') {
+        $script = Join-Path $root $b.launchScript
+        if (-not (Test-Path -LiteralPath $script)) { Add-Log "Script assente: $script"; return }
+        $env:VICTORY_GAME_DIR = [string]$script:cfg.gameDir
+        $env:VICTORY_REPO_DIR = (Get-RepoPath $b)
+        $env:VICTORY_HOME_DIR = (Get-HomePath $b)
+        Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -NoBackup -NoUpdateCheck" -WindowStyle Hidden
+        Add-Log "Avvio $($b.name)..."
+    } else {
+        $rt = Get-RuntimePath $b
+        $cmd = Join-Path $rt $b.launchScript
+        if (-not (Test-Path -LiteralPath $cmd)) { Add-Log (T 'msg.larpMissing'); [System.Windows.MessageBox]::Show((T 'msg.larpMissing'), 'Spectre Luncher VI', 'OK', 'Warning') | Out-Null; return }
+        $gd = Join-Path $rt 'game-dir.txt'
+        $gdNow = if (Test-Path -LiteralPath $gd) { (Get-Content -LiteralPath $gd -TotalCount 1) } else { '' }
+        if ($gdNow -ne [string]$script:cfg.gameDir) {
+            New-Item -ItemType Directory -Force -Path $rt | Out-Null
+            Set-Content -LiteralPath $gd -Value ([string]$script:cfg.gameDir) -Encoding ASCII
+        }
+        Add-Log 'LARP: FSR 3.1 forzato (LARP_FSR_VERSION=3).'
+        Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "`"$cmd`"" -WorkingDirectory $rt -WindowStyle Normal
+        Add-Log "Avvio $($b.name)..."
+    }
+    Set-Bar 100; Pump
+    Start-Sleep -Milliseconds 600
+    Set-Bar 0
+    Update-Status
+}
+
+function Clear-Caches {
+    $b = Get-Build
+    $ans = [System.Windows.MessageBox]::Show("Cancellare shader, pipeline e immagini di $($b.name)?`n`nSalvataggi e impostazioni restano.", 'Spectre Luncher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+    if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+    $targets = @()
+    $homePath = Get-HomePath $b
+    if ($homePath) { foreach ($s in @('shaders','pipelines','images')) { $targets += (Join-Path $homePath (Join-Path $b.cache $s)) } }
+    $rt = Get-RuntimePath $b
+    if ($rt) { $targets += (Join-Path $rt 'cache') }
+    $freed = 0
+    foreach ($d in $targets) {
+        if (Test-Path -LiteralPath $d) {
+            $sz = (Get-ChildItem -LiteralPath $d -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+            if (-not $sz) { $sz = 0 }
+            Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue
+            $freed += $sz
+        }
+    }
+    Add-Log ((T 'msg.cacheCleared') + " $([Math]::Round($freed/1MB,0)) MB")
+    Update-Status
+}
+
+function Rebuild-Selected {
+    $b = Get-Build
+    if ($b.launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }
+    $run = Join-Path $root 'RUN-REVICTORY.ps1'
+    $cmd = "& '$run' -Mode translate; & '$run' -Mode warm -WarmAll"
+    Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"$cmd`""
+    Add-Log 'Rigenerazione avviata (translate + warm).'
+}
+
+function Compile-Selected {
+    $b = Get-Build
+    if ($b.precompiled) { Add-Log (T 'msg.precompiled'); return }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { [System.Windows.MessageBox]::Show('Chiudi prima il gioco.', 'Spectre Luncher VI', 'OK', 'Warning') | Out-Null; return }
+    if ($script:buildProc -and -not $script:buildProc.HasExited) { Add-Log 'Compilazione gia in corso.'; return }
+    $manifest = Get-ManifestPath $b
+    $homePath = Get-HomePath $b
+    if (-not $homePath) { $homePath = $root }
+    $logFile = Join-Path $homePath ('build-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
+    $script:buildLog = $logFile
+    $script:buildLogLines = 0
+    $script:buildIdRunning = $script:buildId
+    Add-Log (T 'msg.compiling')
+    Set-Bar 5; Pump
+    $cmd = "& '$cargo' build --release --manifest-path '$manifest' *> '$logFile'; exit `$LASTEXITCODE"
+    $script:buildProc = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `"$cmd`"" -PassThru -WindowStyle Hidden
+    $script:buildTimer.Start()
+}
+
+function Prepare-Selected {
+    $b = Get-Build
+    if ($b.precompiled) { Add-Log (T 'msg.precompiled'); return }
+    if ($b.launchMode -eq 'script') {
+        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
+        $ans = [System.Windows.MessageBox]::Show("Aggiorna, ricompila se serve, traduci e scalda $($b.name)?`n`nPuo' richiedere 15-40 minuti.", 'Spectre Luncher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
+        if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        $script:updateStatusPath = Join-Path (Get-HomePath $b) 'update-status.txt'
+        if (Test-Path -LiteralPath $script:updateStatusPath) { Remove-Item -LiteralPath $script:updateStatusPath -Force -ErrorAction SilentlyContinue }
+        $script:lastUpdateMsg = ''
+        $script:updateRunning = $true
+        $script:updateProc = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$root\UPDATE-SOURCE.ps1`" -ProgressFile `"$script:updateStatusPath`" -NoPause" -PassThru -WindowStyle Hidden
+        $script:updateTimer.Start()
+        Add-Log 'Aggiorna & Prepara: avviato.'
+    } else {
+        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
+        Add-Log 'LARP: aggiorno il sorgente e ricompilo.'
+        $repo = Get-RepoPath $b
+        try {
+            git -C $repo fetch origin 2>&1 | Out-Null
+            git -C $repo checkout -B larp-latest origin/main 2>&1 | Out-Null
+        } catch { Add-Log ('git: ' + $_.Exception.Message) }
+        Compile-Selected
+    }
+}
+
+function Apply-Defender {
+    Add-Log 'Richiesta esclusioni Defender (UAC)...'
+    $tmp = Join-Path $env:TEMP 'spectre-defender.ps1'
+    $result = Join-Path $env:TEMP 'spectre-defender-result.txt'
+    if (Test-Path -LiteralPath $result) { Remove-Item -LiteralPath $result -Force -ErrorAction SilentlyContinue }
+    $b = Get-Build
+    $paths = @($script:cfg.gameDir, (Join-Path $root 'run-revictory'), (Join-Path $root 'run-larp'), (Get-RepoPath $b))
+    $exe = Get-ExePath $b
+    $proc = $b.process
+    $pathLines = ($paths | ForEach-Object { "  '" + ($_ -replace "'", "''") + "'" }) -join ",`n"
+    $content = @'
+$ErrorActionPreference = 'Continue'
+$paths = @(
+__PATHS__
+)
+$log = @()
+foreach ($p in $paths) { try { Add-MpPreference -ExclusionPath $p -ErrorAction Stop; $log += "OK path: $p" } catch { $log += "ERR path: $p -> $($_.Exception.Message)" } }
+try { Add-MpPreference -ExclusionProcess '__PROC__' -ErrorAction Stop; $log += 'OK process: __PROC__' } catch { $log += "ERR process: $($_.Exception.Message)" }
+$log | Out-File -FilePath '__RESULT__' -Encoding utf8
+'@
+    $content = $content.Replace('__PATHS__', $pathLines).Replace('__PROC__', ($proc + '.exe')).Replace('__RESULT__', $result)
+    Set-Content -LiteralPath $tmp -Value $content -Encoding UTF8
+    try {
+        Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$tmp`""
+        if (Test-Path -LiteralPath $result) { foreach ($l in Get-Content -LiteralPath $result) { Add-Log $l } }
+    } catch { Add-Log ('Esclusioni annullate/errore: ' + $_.Exception.Message) }
+}
+
+function Close-SelectedGame {
+    $b = Get-Build
+    $p = Get-Process -Name $b.process -ErrorAction SilentlyContinue
+    if (-not $p) { Add-Log (T 'msg.gameClosed'); return }
+    if ($b.launchMode -eq 'script' -and $b.closeScript) {
+        $s = Join-Path $root $b.closeScript
+        if (Test-Path -LiteralPath $s) { Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$s`"" -WindowStyle Hidden; return }
+    }
+    # LARP writes its pipeline cache while closing: never force-kill it.
+    foreach ($x in $p) { try { $x.CloseMainWindow() | Out-Null } catch { } }
+    Start-Sleep -Seconds 3
+    $still = Get-Process -Name $b.process -ErrorAction SilentlyContinue
+    if ($still) {
+        Add-Log (T 'msg.larpClose')
+        [System.Windows.MessageBox]::Show((T 'msg.larpClose'), 'Spectre Luncher VI', 'OK', 'Information') | Out-Null
+    }
+}
+
+function Open-Backups {
+    $b = Get-Build
+    $homePath = Get-HomePath $b
+    if (-not $homePath) { return }
+    $bk = Join-Path $homePath 'backups'
+    if (-not (Test-Path -LiteralPath $bk)) { New-Item -ItemType Directory -Force -Path $bk | Out-Null }
+    Start-Process explorer.exe $bk
+}
+function Open-BuildFolder { Start-Process explorer.exe (Get-RepoPath (Get-Build)) }
+function Open-LauncherFolder { Start-Process explorer.exe $root }
+
+function Install-LarpRuntime {
+    $b = $script:cfg.builds.larp
+    Add-Log 'Download runtime LARP...'
+    Set-Bar 10; Pump
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/latest" -Headers @{ 'User-Agent'='Spectre-Luncher-VI' } -TimeoutSec 15
+        $tag = [string]$rel.tag_name
+        $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' } | Sort-Object { if ($_.name -match 'fix|FULL') { 0 } else { 1 } } | Select-Object -First 1
+        if (-not $asset) { throw 'nessun asset zip nella release' }
+        $tmp = Join-Path $env:TEMP ('larp-runtime-' + [guid]::NewGuid().ToString('N') + '.zip')
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmp -UseBasicParsing -TimeoutSec 600
+        Set-Bar 55; Pump
+        $dest = if ($b.runtime) { Join-Path $root $b.runtime } else { Join-Path $root 'run-larp' }
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        Expand-Archive -LiteralPath $tmp -DestinationPath $dest -Force
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        $rt = $dest
+        if (-not (Test-Path -LiteralPath (Join-Path $rt 'series-s.cmd'))) {
+            $sub = Get-ChildItem -LiteralPath $dest -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'series-s.cmd') } | Select-Object -First 1
+            if ($sub) { $rt = $sub.FullName }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $rt 'series-s.cmd'))) { throw 'series-s.cmd non trovato nello zip' }
+        $b.runtime = $rt.Replace($root + '\', '')
+        $gd = Join-Path $rt 'game-dir.txt'
+        if (-not (Test-Path -LiteralPath $gd)) { Set-Content -LiteralPath $gd -Value $script:cfg.gameDir -Encoding ASCII }
+        $built = Get-ExePath $b
+        if (Test-Path -LiteralPath $built) {
+            $bin = Join-Path $rt 'bin'
+            New-Item -ItemType Directory -Force -Path $bin | Out-Null
+            Copy-Item -LiteralPath $built -Destination (Join-Path $bin 'larp.exe') -Force
+            Add-Log 'larp.exe compilato copiato nel runtime.'
+        }
+        $bi = Get-BuildInfoPath $b
+        @("release=$tag", "installed=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII
+        Save-Config
+        Set-Bar 100; Pump
+        Add-Log "Runtime LARP installato: $tag ($rt)"
+        Update-Status
+    } catch {
+        Add-Log ('Runtime LARP: ' + $_.Exception.Message)
+        Set-Bar 0
+    }
+}
+
+function Patch-Paging {
+    $script = Join-Path $root 'PATCH-PAGEFILE.ps1'
+    if (-not (Test-Path -LiteralPath $script)) { Add-Log 'PATCH-PAGEFILE.ps1 assente.'; return }
+    Add-Log 'Patch paging: richiesta admin...'
+    try {
+        Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
+        Add-Log (T 'msg.pagingApplied')
+        [System.Windows.MessageBox]::Show((T 'msg.pagingApplied'), 'Spectre Luncher VI', 'OK', 'Information') | Out-Null
+        Update-Status
+    } catch { Add-Log ('Paging: ' + $_.Exception.Message) }
+}
+
+function Check-LauncherUpdate {
+    $url = [string]$script:cfg.launcherUpdateUrl
+    if (-not $url) { Add-Log (T 'msg.launcherNoUrl'); [System.Windows.MessageBox]::Show((T 'msg.launcherNoUrl'), 'Spectre Luncher VI', 'OK', 'Information') | Out-Null; return }
+    try {
+        $m = Invoke-RestMethod -Uri $url -Headers @{ 'User-Agent'='Spectre-Luncher-VI' } -TimeoutSec 10
+        $new = [string]$m.version
+        if ($new -and $new -ne [string]$script:cfg.launcherVersion) {
+            Add-Log ((T 'msg.launcherAvailable') + " $new")
+            $ans = [System.Windows.MessageBox]::Show("Launcher $new disponibile (attuale $($script:cfg.launcherVersion)).`n`nAggiornare ora?", 'Spectre Luncher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
+            if ($ans -eq [System.Windows.MessageBoxResult]::Yes -and $m.url) {
+                $zip = Join-Path $env:TEMP 'spectre-launcher-update.zip'
+                Invoke-WebRequest -Uri $m.url -OutFile $zip -UseBasicParsing -TimeoutSec 300
+                if ($m.sha256) {
+                    $h = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+                    if ($h -ne [string]$m.sha256) { throw 'sha256 non corrisponde' }
+                }
+                $tmp = Join-Path $env:TEMP ('spectre-launcher-' + [guid]::NewGuid().ToString('N'))
+                Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+                foreach ($f in @('Spectre-Luncher-VI-v2.ps1','Spectre-Luncher-VI-v2.xaml','PATCH-PAGEFILE.ps1','README.md','SpectreLuncherVI.cmd','RUN-REVICTORY.ps1','Spectre-Luncher-VI.ico')) {
+                    $src = Join-Path $tmp $f
+                    if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $root $f) -Force -ErrorAction SilentlyContinue }
+                }
+                if (Test-Path -LiteralPath (Join-Path $tmp 'scripts')) { Copy-Item -Path (Join-Path $tmp 'scripts\*') -Destination (Join-Path $root 'scripts') -Recurse -Force -ErrorAction SilentlyContinue }
+                Add-Log 'Launcher aggiornato. Riavvio...'
+                Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$root\Spectre-Luncher-VI-v2.ps1`""
+                $win.Close()
+            }
+        } else { Add-Log (T 'msg.launcherUpToDate') }
+    } catch { Add-Log ('Launcher update: ' + $_.Exception.Message) }
+}
+
+# Timers
+$script:buildTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:buildTimer.Interval = [TimeSpan]::FromSeconds(1)
+$script:buildTimer.Add_Tick({
+    if (-not $script:buildProc) { $script:buildTimer.Stop(); return }
+    if ($script:buildLog -and (Test-Path -LiteralPath $script:buildLog)) {
+        $all = @(Get-Content -LiteralPath $script:buildLog -ErrorAction SilentlyContinue)
+        if ($all.Count -gt $script:buildLogLines) {
+            $new = $all[$script:buildLogLines..($all.Count - 1)]
+            foreach ($l in $new) { Add-Log ('  ' + $l) }
+            $script:buildLogLines = $all.Count
+        }
+    }
+    if ($script:buildProc.HasExited) {
+        $code = $script:buildProc.ExitCode
+        $script:buildTimer.Stop()
+        Set-Bar 100; Pump
+        $b = $script:cfg.builds.($script:buildIdRunning)
+        if ($code -eq 0) {
+            Add-Log (T 'msg.compileDone')
+            try {
+                $head = "$(git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim()
+                $bi = Get-BuildInfoPath $b
+                if ($bi) { @("commit=$head", "built=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII }
+                if ($b.launchMode -eq 'cmd') {
+                    $rt = Get-RuntimePath $b
+                    $bin = Join-Path $rt 'bin'
+                    if (Test-Path -LiteralPath $bin) { Copy-Item -LiteralPath (Get-ExePath $b) -Destination (Join-Path $bin 'larp.exe') -Force }
+                }
+            } catch { }
+        } else { Add-Log ((T 'msg.compileFail') + " ($code)") }
+        $script:buildProc = $null
+        Start-Sleep -Milliseconds 500
+        Set-Bar 0
+        Update-Status
+    } elseif ($ui.Bar.Value -lt 90) { Set-Bar ($ui.Bar.Value + 2) }
+})
+
+$script:updateTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:updateTimer.Interval = [TimeSpan]::FromMilliseconds(500)
+$script:updateTimer.Add_Tick({
+    $phase = $null
+    if ($script:updateStatusPath -and (Test-Path -LiteralPath $script:updateStatusPath)) {
+        try {
+            $kv = @{}
+            foreach ($l in Get-Content -LiteralPath $script:updateStatusPath -ErrorAction SilentlyContinue) { if ($l -match '^(\w+)=(.*)$') { $kv[$matches[1]] = $matches[2] } }
+            if ($kv.ContainsKey('percent')) { Set-Bar ([double]$kv['percent']) }
+            if ($kv.ContainsKey('message') -and $kv['message'] -ne $script:lastUpdateMsg) { Add-Log $kv['message']; $script:lastUpdateMsg = $kv['message'] }
+            if ($kv.ContainsKey('phase')) { $phase = $kv['phase'] }
+        } catch { }
+    }
+    if ($phase -eq 'done' -or $phase -eq 'error') {
+        $script:updateTimer.Stop()
+        Add-Log $(if ($phase -eq 'done') { 'Aggiorna & Prepara: completato.' } else { 'Aggiorna & Prepara: ERRORE.' })
+        $script:updateRunning = $false; $script:updateProc = $null
+        Set-Bar $(if ($phase -eq 'done') { 100 } else { 0 })
+        Update-Status
+        return
+    }
+    if ($script:updateProc -and $script:updateProc.HasExited -and $script:updateRunning) {
+        $script:updateTimer.Stop()
+        Add-Log ('Aggiorna & Prepara: processo terminato (' + $script:updateProc.ExitCode + ').')
+        $script:updateRunning = $false; $script:updateProc = $null
+        Set-Bar 0
+        Update-Status
+    }
+})
+
+# Events
+$ui.Header.Add_MouseLeftButtonDown({ $win.DragMove() })
+$ui.BtnMin.Add_Click({ $win.WindowState = 'Minimized' })
+$ui.BtnX.Add_Click({ $win.Close() })
+$ui.BtnNavHome.Add_Click({ Show-Page 'home' })
+$ui.BtnNavBuild.Add_Click({ Show-Page 'build' })
+$ui.BtnNavUpdates.Add_Click({ Show-Page 'updates' })
+$ui.BtnNavPipes.Add_Click({ Show-Page 'pipes' })
+$ui.BtnNavPatch.Add_Click({ Show-Page 'patch' })
+$ui.BtnNavLauncher.Add_Click({ Show-Page 'launcher' })
+$ui.BtnPlay.Add_Click({ Start-SelectedGame })
+$ui.BtnClose.Add_Click({ Close-SelectedGame })
+$ui.BtnBuildRevi.Add_Click({ Set-Build 'revictory' })
+$ui.BtnBuildLarp.Add_Click({ Set-Build 'larp' })
+$ui.BtnBuildCheck.Add_Click({ Check-BuildUpdate (Get-Build) -Fetch -Prompt })
+$ui.BtnBuildCompile.Add_Click({ Compile-Selected })
+$ui.BtnBuildFolder.Add_Click({ Open-BuildFolder })
+$ui.BtnBuildInstall.Add_Click({ Install-LarpRuntime })
+$ui.BtnCheckUpdates.Add_Click({ Check-BuildUpdate (Get-Build) -Fetch -Prompt })
+$ui.BtnUpdateAll.Add_Click({ Prepare-Selected })
+$ui.BtnBackup.Add_Click({ Add-Log 'Backup salvataggi...'; Set-Bar 30; Pump; Backup-Saves (Get-Build); Set-Bar 100; Add-Log (T 'msg.backupDone'); Update-Status; Start-Sleep -Milliseconds 400; Set-Bar 0 })
+$ui.BtnTranslate.Add_Click({ if ((Get-Build).launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode translate`"" })
+$ui.BtnWarm.Add_Click({ if ((Get-Build).launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode warm -WarmAll`"" })
+$ui.BtnRebuild.Add_Click({ Rebuild-Selected })
+$ui.BtnClear.Add_Click({ Clear-Caches })
+$ui.BtnPaging.Add_Click({ Patch-Paging })
+$ui.BtnDefender.Add_Click({ Apply-Defender })
+$ui.BtnLauncherUpdate.Add_Click({ Check-LauncherUpdate })
+$ui.BtnLauncherFolder.Add_Click({ Open-LauncherFolder })
+$ui.BtnSettings.Add_Click({ Show-Page 'settings'; Update-Status })
+$ui.BtnBrowseGame.Add_Click({ Select-GameDir | Out-Null })
+$ui.BtnSaveSettings.Add_Click({ Save-GameSettings })
+$ui.BtnSettingsUpdate.Add_Click({ Check-LauncherUpdate })
+$ui.BtnLangIt.Add_Click({ Apply-Language 'it' })
+$ui.BtnLangEn.Add_Click({ Apply-Language 'en' })
+
+# Init
+Update-BuildButtons
+Apply-Language $script:lang
+Show-Page 'home'
+Update-Status
+Add-Log 'Spectre Luncher VI v2 pronto.'
+Add-Log ("Build: " + (Get-Build).name)
+
+$statusTimer = New-Object System.Windows.Threading.DispatcherTimer
+$statusTimer.Interval = [TimeSpan]::FromSeconds(2)
+$statusTimer.Add_Tick({ Update-Status })
+$statusTimer.Start()
+
+$win.Add_Loaded({
+    try { $win.Activate() | Out-Null; $win.Topmost = $true; $win.Topmost = $false; $win.Focus() | Out-Null } catch { }
+    Ensure-GameDir
+})
+
+if ($Test) {
+    $script:testTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $script:testTimer.Interval = [TimeSpan]::FromSeconds(3)
+    $script:testTimer.Add_Tick({ $script:testTimer.Stop(); $win.Close() })
+    $script:testTimer.Start()
+}
+[void]$win.ShowDialog()
+
