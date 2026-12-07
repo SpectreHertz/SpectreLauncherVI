@@ -38,7 +38,7 @@ The launcher does not download or distribute game files.
 
 ### Installer (recommended)
 
-Download the latest **SpectreLuncherVI** installer from the releases page, extract it and run `INSTALLA.cmd` (or `INSTALL.ps1`). The installer asks where to install (default: `%LOCALAPPDATA%\SpectreLuncherVI`), copies the files, creates a desktop and Start Menu shortcut, and starts the launcher. Administrator rights are not required for the install itself; the page-file patch asks for them only when you use it. It installs:
+Download the latest **SpectreLauncherVI** installer from the releases page, extract it and run `INSTALLA.cmd` (or `INSTALL.ps1`). The installer asks where to install (default: `%LOCALAPPDATA%\SpectreLauncherVI`), copies the files, creates a desktop and Start Menu shortcut, and starts the launcher. Administrator rights are not required for the install itself; the page-file patch asks for them only when you use it. It installs:
 
 - the launcher;
 - **ReVIctory** (precompiled, with the Save Pipelines & Quit fix);
@@ -52,7 +52,7 @@ On the first start the launcher asks for the game folder. The builds are already
 2. Copy the precompiled builds into:
    - `builds\revictory\` - ReVIctory files (`target\release\victory.exe`, `scripts\play.ps1`, `build-info.txt`).
    - `builds\larp\` - the LARP runtime (`series-s.cmd`, `bin\larp.exe`, `bin\fsr\`, `bin\dlss\`, `bin\shader-replace\`, `options.ini`).
-3. Run `SpectreLuncherVI.cmd`.
+3. Run `SpectreLauncherVI.cmd`.
 4. Select the game folder when asked.
 
 ---
@@ -137,7 +137,7 @@ The language buttons (`IT` / `EN`) are next to the gear and apply immediately. T
 The launcher checks this manifest on the `main` branch:
 
 ```text
-https://raw.githubusercontent.com/SpectreHertz/SpectreLuncherVI/main/launcher-version.json
+https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/launcher-version.json
 ```
 
 Example:
@@ -145,7 +145,7 @@ Example:
 ```json
 {
   "version": "2.0.0",
-  "url": "https://github.com/SpectreHertz/SpectreLuncherVI/releases/download/v2.0.0/SpectreLuncherVI.zip",
+  "url": "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.0/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."
 }
@@ -166,11 +166,11 @@ The updater only replaces launcher files. It does not overwrite `launcher-config
 ## Directory layout
 
 ```text
-SpectreLuncherVI\
-  Spectre-Luncher-VI-v2.ps1
-  Spectre-Luncher-VI-v2.xaml
-  Spectre-Luncher-VI.ico
-  SpectreLuncherVI.cmd
+SpectreLauncherVI\
+  Spectre-Launcher-VI-v2.ps1
+  Spectre-Launcher-VI-v2.xaml
+  Spectre-Launcher-VI.ico
+  SpectreLauncherVI.cmd
   launcher-config.json
   launcher-version.json
   PATCH-PAGEFILE.ps1

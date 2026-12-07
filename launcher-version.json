@@ -1,6 +1,6 @@
 ﻿{
     "version":  "2.0.0",
-    "url":  "https://github.com/SpectreHertz/SpectreLuncherVI/releases/download/v2.0.0/SpectreLuncherVI-launcher.zip",
-    "sha256":  "D1DDD57C32E6361B5AA41F9ABB4A45FA9B739F8DAFB3F0B20668143DC94301C6",
-    "notes":  "First public launcher release."
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.0/SpectreLauncherVI-launcher.zip",
+    "sha256":  "5A73D1F45EA0A2405BB962D7D87C6FAC2F3EE788E37B945F4197EFC3E79D5553",
+    "notes":  "First public Launcher release."
 }
