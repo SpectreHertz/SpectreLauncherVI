@@ -1,4 +1,4 @@
-# Spectre Luncher VI
+# Spectre Launcher VI
 
 A Windows launcher for two Xbox Series S compatibility layers:
 
