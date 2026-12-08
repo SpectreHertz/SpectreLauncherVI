@@ -1,7 +1,8 @@
 param(
     [switch]$ClearCaches,
     [switch]$NoBackup,
-    [switch]$NoUpdateCheck
+    [switch]$NoUpdateCheck,
+    [string]$BuildId = 'revictory'
 )
 $ErrorActionPreference = 'Continue'
 
@@ -12,7 +13,7 @@ $cfgPath = Join-Path $root 'launcher-config.json'
 if (Test-Path -LiteralPath $cfgPath) {
     try { $cfg = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json } catch { }
 }
-$b = if ($cfg -and $cfg.builds.revictory) { $cfg.builds.revictory } else { $null }
+$b = if ($cfg -and $cfg.builds.$BuildId) { $cfg.builds.$BuildId } elseif ($cfg -and $cfg.builds.revictory) { $cfg.builds.revictory } else { $null }
 $repo = if ($b) { Join-Path $root $b.repo } else { Join-Path $root 'builds\revictory' }
 $home_ = if ($b) { Join-Path $root $b.home } else { Join-Path $root 'data\revictory' }
 $gameDir = if ($cfg -and $cfg.gameDir) { [string]$cfg.gameDir } else { '' }
@@ -90,7 +91,8 @@ if (-not $NoBackup -and (Test-Path -LiteralPath $data)) {
 if (-not $NoUpdateCheck) {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/ReTerryDavis/ReVIctory/releases/latest' `
+        $updateRepo = if ($b -and $b.updateRepo) { [string]$b.updateRepo } else { 'ReTerryDavis/ReVIctory' }
+        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$updateRepo/releases/latest" `
             -Headers @{ 'User-Agent' = 'VIctory-Launcher' } -TimeoutSec 6
         $tag = [string]$rel.tag_name
         $url = [string]$rel.html_url

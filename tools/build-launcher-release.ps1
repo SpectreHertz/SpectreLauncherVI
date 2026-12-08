@@ -17,7 +17,8 @@ $files = @(
     'PATCH-PAGEFILE.ps1',
     'README.md',
     'RUN-REVICTORY.ps1',
-    'Spectre-Launcher-VI.ico'
+    'Spectre-Launcher-VI.ico',
+    'ENSURE-TOOLCHAIN.ps1'
 )
 foreach ($f in $files) {
     Copy-Item -LiteralPath (Join-Path $root $f) -Destination (Join-Path $stage $f) -Force

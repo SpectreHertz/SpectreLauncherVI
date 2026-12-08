@@ -253,6 +253,16 @@
                 <Button x:Name="BtnBuildInstall" Style="{StaticResource Btn}" Tag="build.install" Content="Installa runtime LARP"/>
               </StackPanel>
               <TextBlock Style="{StaticResource Desc}" Tag="build.installDesc" Text="" Margin="0,6,0,0"/>
+              <TextBlock Style="{StaticResource Section}" Tag="build.customTitle" Text="Build custom" Margin="0,14,0,0"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="build.customDesc" Text=""/>
+              <TextBox x:Name="TxtCustomUrl" Style="{StaticResource Input}" ToolTip="https://github.com/utente/repo"/>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="BtnCustomAdd" Style="{StaticResource Btn}" Tag="build.customAdd" Content="Aggiungi build" Margin="0,0,8,0"/>
+                <Button x:Name="BtnCustomExe" Style="{StaticResource Btn}" Tag="build.customExe" Content="Imposta exe" Margin="0,0,8,0"/>
+                <Button x:Name="BtnCustomDelete" Style="{StaticResource Btn}" Tag="build.customDelete" Content="Elimina"/>
+              </StackPanel>
+              <ListBox x:Name="LstCustomBuilds" Height="82" Margin="0,8,0,0" Background="#CC1B1730" Foreground="#F2EFFA" BorderThickness="0" FontFamily="Segoe UI" FontSize="12"/>
+              <TextBlock x:Name="TxtCustomStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
             </StackPanel>
 
             <StackPanel x:Name="PageUpdates" Visibility="Collapsed">

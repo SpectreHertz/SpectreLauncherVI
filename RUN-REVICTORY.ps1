@@ -1,7 +1,8 @@
 param(
     [ValidateSet('translate', 'warm', 'play')]
     [string]$Mode = 'play',
-    [switch]$WarmAll
+    [switch]$WarmAll,
+    [string]$BuildId = 'revictory'
 )
 $ErrorActionPreference = 'Stop'
 $root = if ((Split-Path -Leaf $PSScriptRoot) -eq 'scripts') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot }
@@ -11,7 +12,7 @@ $cfgPath = Join-Path $root 'launcher-config.json'
 if (Test-Path -LiteralPath $cfgPath) {
     try { $cfg = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json } catch { }
 }
-$b = if ($cfg -and $cfg.builds.revictory) { $cfg.builds.revictory } else { $null }
+$b = if ($cfg -and $cfg.builds.$BuildId) { $cfg.builds.$BuildId } elseif ($cfg -and $cfg.builds.revictory) { $cfg.builds.revictory } else { $null }
 $repo = if ($b) { Join-Path $root $b.repo } else { Join-Path $root 'builds\revictory' }
 $home_ = if ($b) { Join-Path $root $b.home } else { Join-Path $root 'data\revictory' }
 $gameDir = if ($cfg -and $cfg.gameDir) { [string]$cfg.gameDir } else { '' }

@@ -44,7 +44,7 @@ if (Test-Path -LiteralPath $configPath) {
 }
 if (-not $script:cfg -or -not $script:cfg.builds) {
     $script:cfg = [pscustomobject]@{
-        language = 'it'; selectedBuild = 'revictory'; launcherVersion = '2.0.0'
+        language = 'it'; selectedBuild = 'revictory'; launcherVersion = '2.0.1'
         launcherUpdateUrl = 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/launcher-version.json'
         gameDir = ''
         builds = [pscustomobject]@{
@@ -102,7 +102,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','LstCustomBuilds','TxtCustomStatus','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -119,6 +119,19 @@ $script:i18n = @{
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Fork community per AMD. Aggiornamenti da iceboerg00/larp-amd. Richiede il runtime LARP.'
         'build.check'='Controlla aggiornamenti build'; 'build.compile'='Compila'; 'build.folder'='Apri cartella'
         'build.install'='Installa runtime LARP'; 'build.installDesc'='Scarica l''ultimo runtime LARP e copia l''exe compilato in bin\larp.exe.'
+        'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finché non la elimini.'
+        'build.customAdd'='Aggiungi build'; 'build.customExe'='Imposta exe'; 'build.customDelete'='Elimina'; 'build.customEmpty'='Nessuna build custom.'
+        'msg.customUrlInvalid'='Link GitHub non valido. Usa https://github.com/utente/repo.'
+        'msg.customCloning'='Clono la build da GitHub...'; 'msg.customCloneFail'='Clone fallito: '
+        'msg.customNoBuild'='Nessun Cargo.toml o eseguibile trovato nel repository.'
+        'msg.customAdded'='Build custom aggiunta.'; 'msg.customDeleted'='Build custom eliminata.'
+        'msg.customDeleteConfirm'='Eliminare {0}? Il sorgente e la cache verranno rimossi; i salvataggi restano.'
+        'msg.customToolchain'='Per compilare servono Rust e Visual Studio Build Tools (C++).'
+        'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Può richiedere admin, diversi GB e un riavvio.'
+        'msg.customToolchainFail'='Installazione prerequisiti non completata.'
+        'msg.customCompile'='Compilazione avviata in background.'
+        'msg.customExePick'='Scegli l''eseguibile della build.'
+        'msg.customNoCustom'='Nessuna build custom selezionata.'
         'updates.title'='Aggiornamenti'; 'updates.check'='Controlla aggiornamenti'; 'updates.checkDesc'='Verifica release e commit della build selezionata.'
         'updates.prepare'='Aggiorna & Prepara'; 'updates.prepareDesc'='Aggiorna il sorgente, ricompila se serve, traduce shader e scalda le pipeline. Il gioco deve essere chiuso.'
         'updates.backup'='Backup salvataggi'; 'updates.backupDesc'='Copia i salvataggi in backups\ con rotazione.'
@@ -165,6 +178,19 @@ $script:i18n = @{
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Community AMD fork. Updates from iceboerg00/larp-amd. Requires the LARP runtime.'
         'build.check'='Check build updates'; 'build.compile'='Compile'; 'build.folder'='Open folder'
         'build.install'='Install LARP runtime'; 'build.installDesc'='Downloads the latest LARP runtime and copies the compiled exe to bin\larp.exe.'
+        'build.customTitle'='Custom build'; 'build.customDesc'='Add a GitHub fork: the launcher clones it, detects it, compiles it and prepares cache/data. The build stays in the list until you delete it.'
+        'build.customAdd'='Add build'; 'build.customExe'='Set exe'; 'build.customDelete'='Delete'; 'build.customEmpty'='No custom builds.'
+        'msg.customUrlInvalid'='Invalid GitHub link. Use https://github.com/user/repo.'
+        'msg.customCloning'='Cloning the build from GitHub...'; 'msg.customCloneFail'='Clone failed: '
+        'msg.customNoBuild'='No Cargo.toml or executable found in the repository.'
+        'msg.customAdded'='Custom build added.'; 'msg.customDeleted'='Custom build deleted.'
+        'msg.customDeleteConfirm'='Delete {0}? Source and cache will be removed; saves are kept.'
+        'msg.customToolchain'='Rust and Visual Studio Build Tools (C++) are required to compile.'
+        'msg.customToolchainInstall'='Missing prerequisites. Install them now with winget? This may require admin, several GB and a restart.'
+        'msg.customToolchainFail'='Prerequisite installation did not complete.'
+        'msg.customCompile'='Compilation started in the background.'
+        'msg.customExePick'='Choose the build executable.'
+        'msg.customNoCustom'='No custom build selected.'
         'updates.title'='Updates'; 'updates.check'='Check for updates'; 'updates.checkDesc'='Checks releases and commits for the selected build.'
         'updates.prepare'='Update & Prepare'; 'updates.prepareDesc'='Updates the source, rebuilds if needed, translates shaders and warms pipelines. The game must be closed.'
         'updates.backup'='Backup saves'; 'updates.backupDesc'='Copies saves to backups\ with rotation.'
@@ -247,7 +273,10 @@ function Apply-Language([string]$lang) {
 
 function Get-Build { return $script:cfg.builds.$($script:buildId) }
 function Get-RepoPath($b) { return (Join-Path $root $b.repo) }
-function Get-ManifestPath($b) { return (Join-Path (Get-RepoPath $b) $b.manifest) }
+function Get-ManifestPath($b) {
+    if (-not $b.manifest) { return '' }
+    return (Join-Path (Get-RepoPath $b) $b.manifest)
+}
 function Get-ExePath($b) { return (Join-Path (Get-RepoPath $b) $b.exe) }
 function Get-HomePath($b) { if ($b.home) { return (Join-Path $root $b.home) } return '' }
 function Get-RuntimePath($b) { if ($b.runtime) { return (Join-Path $root $b.runtime) } return '' }
@@ -375,17 +404,19 @@ function Update-Status {
     $ui.TxtGamePath.Text = [string]$script:cfg.gameDir
     $ui.TxtSettingsInfo.Text = "Launcher v$($script:cfg.launcherVersion)`nConfig: $configPath`nGame: $($script:cfg.gameDir)`nBuild: $($b.name)"
     $pre = [bool]$b.precompiled
-    $ui.BtnBuildCompile.IsEnabled = -not $pre
-    $ui.BtnUpdateAll.IsEnabled = -not $pre
+    $manifestExists = Test-Path -LiteralPath (Get-ManifestPath $b)
+    $ui.BtnBuildCompile.IsEnabled = (-not $pre) -and $manifestExists
+    $ui.BtnUpdateAll.IsEnabled = (-not $pre) -and $manifestExists
 
     $ui.BtnPlay.IsEnabled = -not $running
     $ui.BtnClose.IsEnabled = $running
     $larp = ($script:buildId -eq 'larp')
     $ui.BtnBuildInstall.IsEnabled = $larp -and -not $pre
     if ($larp -and $pre) { $ui.BtnBuildInstall.ToolTip = T 'msg.precompiled' } else { $ui.BtnBuildInstall.ToolTip = '' }
-    $ui.BtnTranslate.IsEnabled = -not $larp
-    $ui.BtnWarm.IsEnabled = -not $larp
-    $ui.BtnRebuild.IsEnabled = -not $larp
+    $scriptMode = ($b.launchMode -eq 'script')
+    $ui.BtnTranslate.IsEnabled = $scriptMode
+    $ui.BtnWarm.IsEnabled = $scriptMode
+    $ui.BtnRebuild.IsEnabled = $scriptMode
     $ui.BtnClear.IsEnabled = $true
 }
 
@@ -394,6 +425,13 @@ function Update-BuildButtons {
     $norm = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CC1B1730')
     $ui.BtnBuildRevi.Background = if ($script:buildId -eq 'revictory') { $sel } else { $norm }
     $ui.BtnBuildLarp.Background = if ($script:buildId -eq 'larp') { $sel } else { $norm }
+    if ($ui.LstCustomBuilds) {
+        foreach ($li in $ui.LstCustomBuilds.Items) {
+            if ($li -is [System.Windows.Controls.ListBoxItem]) {
+                $li.IsSelected = ([string]$li.Tag -eq [string]$script:buildId)
+            }
+        }
+    }
 }
 function Show-Page([string]$name) {
     $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
@@ -410,6 +448,256 @@ function Set-Build([string]$id) {
     Update-BuildButtons
     Update-Status
     Add-Log ("$(T 'msg.selected'): $($script:cfg.builds.$id.name)")
+}
+
+function Get-CustomSlug([string]$name) {
+    $slug = ($name.ToLowerInvariant() -replace '[^a-z0-9._-]', '-').Trim('-')
+    if (-not $slug) { $slug = 'build' }
+    $base = $slug
+    $i = 2
+    $names = @($script:cfg.builds.PSObject.Properties.Name)
+    while (($names -contains $slug) -or (Test-Path -LiteralPath (Join-Path $root "builds\custom\$slug"))) {
+        $slug = "$base-$i"
+        $i++
+    }
+    return $slug
+}
+
+function Test-CargoToolchain {
+    $cargoOk = $false
+    try {
+        if ([IO.Path]::IsPathRooted([string]$script:cargo)) { $cargoOk = Test-Path -LiteralPath ([string]$script:cargo) }
+        else { $cargoOk = [bool](Get-Command ([string]$script:cargo) -ErrorAction SilentlyContinue) }
+    } catch { }
+    if (-not $cargoOk) { return @{ Ok = $false; Why = 'Rust/cargo' } }
+    $pf86 = [Environment]::GetFolderPath('ProgramFilesX86')
+    $vswhere = Join-Path $pf86 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (-not (Test-Path -LiteralPath $vswhere)) { return @{ Ok = $false; Why = 'Visual Studio Build Tools' } }
+    $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
+    if (-not $vs) { return @{ Ok = $false; Why = 'Visual Studio Build Tools (C++)' } }
+    return @{ Ok = $true; Why = '' }
+}
+
+function Install-Toolchain([string]$why) {
+    $ans = [System.Windows.MessageBox]::Show((T 'msg.customToolchainInstall') + "`n`nMancante: $why", 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+    if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return $false }
+    $ensure = Join-Path $root 'ENSURE-TOOLCHAIN.ps1'
+    if (-not (Test-Path -LiteralPath $ensure)) {
+        [System.Windows.MessageBox]::Show('ENSURE-TOOLCHAIN.ps1 assente.', 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        return $false
+    }
+    Add-Log 'Installazione prerequisiti (UAC)...'
+    try {
+        Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ensure`"" -Wait -WindowStyle Normal
+    } catch {
+        Add-Log ('UAC: ' + $_.Exception.Message)
+        return $false
+    }
+    $cand = Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe'
+    if (Test-Path -LiteralPath $cand) { $script:cargo = $cand }
+    $tc = Test-CargoToolchain
+    if (-not $tc.Ok) {
+        [System.Windows.MessageBox]::Show((T 'msg.customToolchainFail') + "`n`n" + $tc.Why, 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return $false
+    }
+    return $true
+}
+
+function Update-CustomList {
+    if (-not $ui.LstCustomBuilds) { return }
+    $ui.LstCustomBuilds.Items.Clear()
+    $customs = @($script:cfg.builds.PSObject.Properties | Where-Object { $_.Value.custom })
+    foreach ($p in $customs) {
+        $li = New-Object System.Windows.Controls.ListBoxItem
+        $li.Content = [string]$p.Value.name
+        $li.Tag = $p.Name
+        $li.ToolTip = [string]$p.Value.repoUrl
+        [void]$ui.LstCustomBuilds.Items.Add($li)
+        if ($p.Name -eq $script:buildId) { $li.IsSelected = $true }
+    }
+    if ($customs.Count -eq 0) { $ui.TxtCustomStatus.Text = T 'build.customEmpty' }
+}
+
+function Get-AvviaScriptRel {
+    if (Test-Path -LiteralPath (Join-Path $root 'AVVIA-REVICTORY.ps1')) { return 'AVVIA-REVICTORY.ps1' }
+    return 'scripts\AVVIA-REVICTORY.ps1'
+}
+
+function Get-ChiudiScriptRel {
+    if (Test-Path -LiteralPath (Join-Path $root 'CHIUDI-REVICTORY.ps1')) { return 'CHIUDI-REVICTORY.ps1' }
+    return 'scripts\CHIUDI-REVICTORY.ps1'
+}
+
+function Add-CustomBuild {
+    $url = ([string]$ui.TxtCustomUrl.Text).Trim()
+    if ($url -notmatch '^https://github\.com/([^/]+)/([^/#?]+?)(?:\.git)?/?$') {
+        [System.Windows.MessageBox]::Show((T 'msg.customUrlInvalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
+    $owner = $Matches[1]
+    $repoName = $Matches[2]
+    $slug = Get-CustomSlug $repoName
+    $dest = Join-Path $root "builds\custom\$slug"
+    New-Item -ItemType Directory -Force -Path (Join-Path $root 'builds\custom') | Out-Null
+    Add-Log ((T 'msg.customCloning') + " $owner/$repoName")
+    $ui.TxtCustomStatus.Text = (T 'msg.customCloning')
+    try {
+        & git clone --depth 1 --single-branch $url $dest 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "git exit $LASTEXITCODE" }
+    } catch {
+        Add-Log ((T 'msg.customCloneFail') + $_.Exception.Message)
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
+        [System.Windows.MessageBox]::Show(((T 'msg.customCloneFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        return
+    }
+    $manifestRel = ''
+    foreach ($rel in @('apps\victory\Cargo.toml', 'apps\larp\Cargo.toml', 'Cargo.toml')) {
+        if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $manifestRel = $rel; break }
+    }
+    $exeRel = ''
+    foreach ($rel in @('target\release\victory.exe', 'target\release\larp.exe', 'bin\larp.exe')) {
+        if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $exeRel = $rel; break }
+    }
+    $pkgName = ''
+    if ($manifestRel) {
+        try {
+            $mt = Get-Content -LiteralPath (Join-Path $dest $manifestRel) -Raw
+            if ($mt -match '(?m)^\s*name\s*=\s*"([^"]+)"') { $pkgName = $Matches[1] }
+        } catch { }
+        if (-not $exeRel -and $pkgName) { $exeRel = "target\release\$pkgName.exe" }
+    }
+    if ($manifestRel -and -not $exeRel) {
+        # Binario atteso dopo la compilazione: non chiedere un file che non esiste ancora.
+        $fallbackName = if ($pkgName) { $pkgName } else { $repoName }
+        $exeRel = "target\release\$fallbackName.exe"
+    }
+    if (-not $exeRel) {
+        $cand = Get-ChildItem -LiteralPath (Join-Path $dest 'target\release') -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $cand) { $cand = Get-ChildItem -LiteralPath (Join-Path $dest 'bin') -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1 }
+        if (-not $cand) { $cand = Get-ChildItem -LiteralPath $dest -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1 }
+        if ($cand) { $exeRel = $cand.FullName.Substring($dest.Length).TrimStart('\') }
+    }
+    if ($manifestRel) {
+        $tc = Test-CargoToolchain
+        if (-not $tc.Ok) {
+            if (-not (Install-Toolchain $tc.Why)) {
+                Add-Log (T 'msg.customToolchainFail')
+                Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
+                return
+            }
+        }
+    }
+    if (-not $exeRel) {
+        Add-Type -AssemblyName System.Windows.Forms
+        $dlg = New-Object System.Windows.Forms.OpenFileDialog
+        $dlg.Title = T 'msg.customExePick'
+        $dlg.Filter = 'Executable|*.exe'
+        $dlg.InitialDirectory = $dest
+        if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
+            Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
+            return
+        }
+        $exeRel = $dlg.FileName.Substring($dest.Length).TrimStart('\')
+    }
+    $process = [IO.Path]::GetFileNameWithoutExtension($exeRel)
+    $scriptMode = (Test-Path -LiteralPath (Join-Path $dest 'scripts\play.ps1')) -and ($process -eq 'victory')
+    $launchArgs = if ($process -eq 'larp') { 'run "{game}" --execute --console series-s' } else { 'run "{game}"' }
+    $obj = [pscustomobject]@{
+        name = $repoName
+        custom = $true
+        repoUrl = $url
+        repo = "builds\custom\$slug"
+        manifest = $manifestRel
+        exe = $exeRel
+        process = $process
+        home = "data\custom\$slug"
+        cache = 'cache'
+        data = 'data'
+        buildInfo = "builds\custom\$slug\build-info.txt"
+        launchMode = if ($scriptMode) { 'script' } else { 'exe' }
+        launchScript = if ($scriptMode) { Get-AvviaScriptRel } else { '' }
+        closeScript = if ($scriptMode) { Get-ChiudiScriptRel } else { '' }
+        launchArgs = if ($scriptMode) { '' } else { $launchArgs }
+        updateRepo = "$owner/$repoName"
+        cargoPackage = $manifestRel
+        translate = $scriptMode
+        warm = $scriptMode
+        precompiled = (-not [bool]$manifestRel)
+    }
+    $homeAbs = Join-Path $root $obj.home
+    New-Item -ItemType Directory -Force -Path $homeAbs, (Join-Path $homeAbs 'cache'), (Join-Path $homeAbs 'data') | Out-Null
+    $script:cfg.builds | Add-Member -NotePropertyName $slug -NotePropertyValue $obj -Force
+    Save-Config
+    Update-CustomList
+    Set-Build $slug
+    Add-Log ((T 'msg.customAdded') + " $repoName")
+    $ui.TxtCustomUrl.Text = ''
+    $ui.TxtCustomStatus.Text = (T 'msg.customAdded')
+    if ($manifestRel) {
+        Compile-Selected
+        Add-Log (T 'msg.customCompile')
+    } else {
+        Add-Log 'Build custom pronta (exe diretto).'
+    }
+}
+
+function Select-CustomExe {
+    $item = $ui.LstCustomBuilds.SelectedItem
+    $id = if ($item -and $item.Tag) { [string]$item.Tag } else { [string]$script:buildId }
+    $b = $script:cfg.builds.$id
+    if (-not $b -or -not $b.custom) { Add-Log (T 'msg.customNoCustom'); return }
+    Add-Type -AssemblyName System.Windows.Forms
+    $dlg = New-Object System.Windows.Forms.OpenFileDialog
+    $dlg.Title = T 'msg.customExePick'
+    $dlg.Filter = 'Executable|*.exe'
+    $dlg.InitialDirectory = (Get-RepoPath $b)
+    if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+    $repo = Get-RepoPath $b
+    $rel = $dlg.FileName.Substring($repo.Length).TrimStart('\')
+    $b.exe = $rel
+    $b.process = [IO.Path]::GetFileNameWithoutExtension($rel)
+    if ((Test-Path -LiteralPath (Join-Path $repo 'scripts\play.ps1')) -and $b.process -eq 'victory') {
+        $b.launchMode = 'script'
+        $b.launchScript = Get-AvviaScriptRel
+        $b.closeScript = Get-ChiudiScriptRel
+        $b.translate = $true
+        $b.warm = $true
+    } else {
+        $b.launchMode = 'exe'
+        $b.launchScript = ''
+        $b.closeScript = ''
+        $b.translate = $false
+        $b.warm = $false
+        $b.launchArgs = if ($b.process -eq 'larp') { 'run "{game}" --execute --console series-s' } else { 'run "{game}"' }
+    }
+    Save-Config
+    Update-CustomList
+    Update-Status
+    Add-Log ("Build custom: exe impostato a $rel")
+}
+
+function Remove-CustomBuild {
+    $item = $ui.LstCustomBuilds.SelectedItem
+    $id = if ($item -and $item.Tag) { [string]$item.Tag } else { [string]$script:buildId }
+    $b = $script:cfg.builds.$id
+    if (-not $b -or -not $b.custom) { Add-Log (T 'msg.customNoCustom'); return }
+    $ans = [System.Windows.MessageBox]::Show((T 'msg.customDeleteConfirm') -f $b.name, 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+    if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+    $repo = Get-RepoPath $b
+    $homePath = Get-HomePath $b
+    $script:cfg.builds.PSObject.Properties.Remove($id)
+    Save-Config
+    # Rimuove il sorgente/build e la cache (shader, pipeline, immagini).
+    # I salvataggi (data) e i backup restano.
+    if ($repo -and (Test-Path -LiteralPath $repo)) { Remove-Item -LiteralPath $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($homePath) {
+        foreach ($d in @('cache')) {
+            $p = Join-Path $homePath $d
+            if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    Add-Log ((T 'msg.customDeleted') + " $($b.name)")
+    if ($script:buildId -eq $id) { Set-Build 'revictory' } else { Update-CustomList; Update-Status }
 }
 
 function Test-GameDir([string]$dir) {
@@ -533,7 +821,19 @@ function Start-SelectedGame {
         $env:VICTORY_GAME_DIR = [string]$script:cfg.gameDir
         $env:VICTORY_REPO_DIR = (Get-RepoPath $b)
         $env:VICTORY_HOME_DIR = (Get-HomePath $b)
-        Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -NoBackup -NoUpdateCheck" -WindowStyle Hidden
+        Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -NoBackup -NoUpdateCheck -BuildId $script:buildId" -WindowStyle Hidden
+        Add-Log "Avvio $($b.name)..."
+    } elseif ($b.launchMode -eq 'exe') {
+        $exe = Get-ExePath $b
+        if (-not (Test-Path -LiteralPath $exe)) { Add-Log ("Exe assente: " + $exe); return }
+        $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
+        $argLine = [string]$b.launchArgs
+        if ($argLine) {
+            $argLine = $argLine.Replace('{game}', $gameExe).Replace('{gameDir}', [string]$script:cfg.gameDir).Replace('{repo}', (Get-RepoPath $b))
+            Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory (Get-RepoPath $b)
+        } else {
+            Start-Process -FilePath $exe -WorkingDirectory (Get-RepoPath $b)
+        }
         Add-Log "Avvio $($b.name)..."
     } else {
         $rt = Get-RuntimePath $b
@@ -582,7 +882,8 @@ function Rebuild-Selected {
     $b = Get-Build
     if ($b.launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }
     $run = Join-Path $root 'RUN-REVICTORY.ps1'
-    $cmd = "& '$run' -Mode translate; & '$run' -Mode warm -WarmAll"
+    $bid = $script:buildId
+    $cmd = "& '$run' -Mode translate -BuildId '$bid'; & '$run' -Mode warm -WarmAll -BuildId '$bid'"
     Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"$cmd`""
     Add-Log 'Rigenerazione avviata (translate + warm).'
 }
@@ -593,6 +894,7 @@ function Compile-Selected {
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { [System.Windows.MessageBox]::Show('Chiudi prima il gioco.', 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null; return }
     if ($script:buildProc -and -not $script:buildProc.HasExited) { Add-Log 'Compilazione gia in corso.'; return }
     $manifest = Get-ManifestPath $b
+    if (-not (Test-Path -LiteralPath $manifest)) { Add-Log 'Cargo.toml assente: build non compilabile automaticamente.'; return }
     $homePath = Get-HomePath $b
     if (-not $homePath) { $homePath = $root }
     $logFile = Join-Path $homePath ('build-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
@@ -609,6 +911,13 @@ function Compile-Selected {
 function Prepare-Selected {
     $b = Get-Build
     if ($b.precompiled) { Add-Log (T 'msg.precompiled'); return }
+    if ($b.custom) {
+        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
+        $repo = Get-RepoPath $b
+        try { git -C $repo pull --ff-only 2>&1 | Out-Null; Add-Log 'Build custom: sorgente aggiornato.' } catch { Add-Log ('git pull: ' + $_.Exception.Message) }
+        Compile-Selected
+        return
+    }
     if ($b.launchMode -eq 'script') {
         if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
         $ans = [System.Windows.MessageBox]::Show("Aggiorna, ricompila se serve, traduci e scalda $($b.name)?`n`nPuo' richiedere 15-40 minuti.", 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
@@ -766,11 +1075,16 @@ function Check-LauncherUpdate {
                 }
                 $tmp = Join-Path $env:TEMP ('spectre-launcher-' + [guid]::NewGuid().ToString('N'))
                 Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
-                foreach ($f in @('Spectre-Launcher-VI-v2.ps1','Spectre-Launcher-VI-v2.xaml','PATCH-PAGEFILE.ps1','README.md','SpectreLauncherVI.cmd','RUN-REVICTORY.ps1','Spectre-Launcher-VI.ico')) {
+                foreach ($f in @('Spectre-Launcher-VI-v2.ps1','Spectre-Launcher-VI-v2.xaml','PATCH-PAGEFILE.ps1','README.md','SpectreLauncherVI.cmd','RUN-REVICTORY.ps1','Spectre-Launcher-VI.ico','ENSURE-TOOLCHAIN.ps1')) {
                     $src = Join-Path $tmp $f
                     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $root $f) -Force -ErrorAction SilentlyContinue }
                 }
-                if (Test-Path -LiteralPath (Join-Path $tmp 'scripts')) { Copy-Item -Path (Join-Path $tmp 'scripts\*') -Destination (Join-Path $root 'scripts') -Recurse -Force -ErrorAction SilentlyContinue }
+                if (Test-Path -LiteralPath (Join-Path $tmp 'scripts')) {
+                    New-Item -ItemType Directory -Force -Path (Join-Path $root 'scripts') | Out-Null
+                    Copy-Item -Path (Join-Path $tmp 'scripts\*') -Destination (Join-Path $root 'scripts') -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                $script:cfg.launcherVersion = $new
+                Save-Config
                 Add-Log 'Launcher aggiornato. Riavvio...'
                 Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$root\Spectre-Launcher-VI-v2.ps1`""
                 $win.Close()
@@ -883,11 +1197,15 @@ $ui.BtnBuildCheck.Add_Click({ Check-BuildUpdate (Get-Build) -Fetch -Prompt })
 $ui.BtnBuildCompile.Add_Click({ Compile-Selected })
 $ui.BtnBuildFolder.Add_Click({ Open-BuildFolder })
 $ui.BtnBuildInstall.Add_Click({ Install-LarpRuntime })
+$ui.BtnCustomAdd.Add_Click({ Add-CustomBuild })
+$ui.BtnCustomExe.Add_Click({ Select-CustomExe })
+$ui.BtnCustomDelete.Add_Click({ Remove-CustomBuild })
+$ui.LstCustomBuilds.Add_SelectionChanged({ $it = $ui.LstCustomBuilds.SelectedItem; if ($it -and $it.Tag -and ([string]$it.Tag -ne [string]$script:buildId)) { Set-Build ([string]$it.Tag) } })
 $ui.BtnCheckUpdates.Add_Click({ Check-BuildUpdate (Get-Build) -Fetch -Prompt })
 $ui.BtnUpdateAll.Add_Click({ Prepare-Selected })
 $ui.BtnBackup.Add_Click({ Add-Log 'Backup salvataggi...'; Set-Bar 30; Pump; Backup-Saves (Get-Build); Set-Bar 100; Add-Log (T 'msg.backupDone'); Update-Status; Start-Sleep -Milliseconds 400; Set-Bar 0 })
-$ui.BtnTranslate.Add_Click({ if ((Get-Build).launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode translate`"" })
-$ui.BtnWarm.Add_Click({ if ((Get-Build).launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode warm -WarmAll`"" })
+$ui.BtnTranslate.Add_Click({ if ((Get-Build).launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode translate -BuildId '$($script:buildId)'`"" })
+$ui.BtnWarm.Add_Click({ if ((Get-Build).launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode warm -WarmAll -BuildId '$($script:buildId)'`"" })
 $ui.BtnRebuild.Add_Click({ Rebuild-Selected })
 $ui.BtnClear.Add_Click({ Clear-Caches })
 $ui.BtnPaging.Add_Click({ Patch-Paging })
@@ -903,6 +1221,7 @@ $ui.BtnLangEn.Add_Click({ Apply-Language 'en' })
 
 # Init
 Update-BuildButtons
+Update-CustomList
 Apply-Language $script:lang
 Show-Page 'home'
 Update-Status
