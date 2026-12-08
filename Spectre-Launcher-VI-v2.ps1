@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.2.2'
+$script:appVersion = '2.2.3'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -2256,7 +2256,19 @@ function Check-LauncherUpdate {
     $url = [string]$script:cfg.launcherUpdateUrl
     if (-not $url) { Add-Log (T 'msg.launcherNoUrl'); [System.Windows.MessageBox]::Show((T 'msg.launcherNoUrl'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null; return }
     try {
-        $resp = Invoke-RestMethod -Uri $url -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 10
+        # raw.githubusercontent.com/main puo' essere servito da cache CDN anche per minuti.
+        # Risolvo il commit corrente di main e leggo il manifest a quel commit (immutabile).
+        $fetchUrl = $url
+        if ($url -match '^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$') {
+            $owner = $Matches[1]; $repoName = $Matches[2]; $branch = $Matches[3]; $path = $Matches[4]
+            try {
+                $commitInfo = Invoke-RestMethod -Uri "https://api.github.com/repos/$owner/$repoName/commits/$branch" -Headers @{ 'User-Agent'='Spectre-Launcher-VI'; 'Accept'='application/vnd.github+json' } -TimeoutSec 10
+                if ($commitInfo.sha) { $fetchUrl = "https://raw.githubusercontent.com/$owner/$repoName/$($commitInfo.sha)/$path" }
+            } catch { }
+        }
+        $sep = if ($fetchUrl.Contains('?')) { '&' } else { '?' }
+        $fetchUrl = $fetchUrl + $sep + 'cb=' + [guid]::NewGuid().ToString('N')
+        $resp = Invoke-RestMethod -Uri $fetchUrl -Headers @{ 'User-Agent'='Spectre-Launcher-VI'; 'Cache-Control'='no-cache'; 'Pragma'='no-cache' } -TimeoutSec 15
         if ($resp -is [string]) { $m = $resp.TrimStart([char]0xFEFF) | ConvertFrom-Json } else { $m = $resp }
         $new = [string]$m.version
         if ($new -and $new -ne [string]$script:cfg.launcherVersion) {

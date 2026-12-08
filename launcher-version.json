@@ -1,6 +1,6 @@
 {
-    "version":  "2.2.2",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.2.2/SpectreLauncherVI-launcher.zip",
-    "sha256":  "8F40C76C8CE3FB642F0E1FC60D168E892AC275A0BA68775531CF9B9B150714C3",
-    "notes":  "Self-update corretto (-WaitPid) + monitor crash."
+    "version":  "2.2.3",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.2.3/SpectreLauncherVI-launcher.zip",
+    "sha256":  "7867009129D559E43CE65C97BEAD4251967CAAC65B337297E5DEAFA382621042",
+    "notes":  "Manifest senza cache CDN + self-update corretto + monitor crash."
 }
