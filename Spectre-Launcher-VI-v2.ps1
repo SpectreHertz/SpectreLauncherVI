@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.2.1'
+$script:appVersion = '2.2.2'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -2283,7 +2283,7 @@ function Check-LauncherUpdate {
                 }
                 if (-not (Test-Path -LiteralPath $updater)) { throw 'APPLY-UPDATE.ps1 non disponibile' }
                 Add-Log 'Aggiornamento pronto: chiudo e applico...'
-                Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$updater`" -Root `"$root`" -Stage `"$stage`" -Version `"$new`" -Pid $PID" -WindowStyle Hidden
+                Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$updater`" -Root `"$root`" -Stage `"$stage`" -Version `"$new`" -WaitPid $PID" -WindowStyle Hidden
                 Start-Sleep -Milliseconds 500
                 $win.Close()
             }

@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Root,
     [Parameter(Mandatory = $true)][string]$Stage,
     [Parameter(Mandatory = $true)][string]$Version,
-    [int]$Pid = 0
+    [Alias('Pid')][int]$WaitPid = 0
 )
 $ErrorActionPreference = 'SilentlyContinue'
 $log = Join-Path $env:TEMP 'spectre-update-apply.log'
@@ -10,12 +10,12 @@ function Log([string]$m) {
     try { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 'HH:mm:ss'), $m) } catch { }
 }
 
-Log "start root=$Root stage=$Stage version=$Version pid=$Pid"
+Log "start root=$Root stage=$Stage version=$Version waitpid=$WaitPid"
 
 # Attende che il launcher vecchio termini (max 60 s).
-if ($Pid -gt 0) {
+if ($WaitPid -gt 0) {
     for ($i = 0; $i -lt 120; $i++) {
-        if (-not (Get-Process -Id $Pid -ErrorAction SilentlyContinue)) { break }
+        if (-not (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) { break }
         Start-Sleep -Milliseconds 500
     }
 }
