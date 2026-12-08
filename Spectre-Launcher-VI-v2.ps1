@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.1.3'
+$script:appVersion = '2.1.4'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -140,7 +140,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -159,6 +159,9 @@ $script:i18n = @{
         'build.install'='Installa runtime LARP'; 'build.installDesc'='Scarica l''ultimo runtime LARP e copia l''exe compilato in bin\larp.exe.'
         'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finchÃ© non la elimini.'
         'build.customAdd'='Aggiungi build'; 'build.customExe'='Imposta exe'; 'build.customDelete'='Elimina'; 'build.customEmpty'='Nessuna build custom.'
+        'build.customAddZip'='Aggiungi da ZIP'
+        'msg.customZipPick'='Scegli il file ZIP della build'
+        'msg.customZipInvalid'='Lo ZIP non contiene un Cargo.toml ne'' un eseguibile.'
         'build.importDlls'='Importa DLL FSR/DLSS'
         'build.channel'='Canale:'; 'build.channelStable'='Stabile (stable)'; 'build.channelPre'='Pre-release / RC'
         'build.releaseLink'='Link release/tag (facoltativo):'
@@ -249,6 +252,9 @@ $script:i18n = @{
         'build.install'='Install LARP runtime'; 'build.installDesc'='Downloads the latest LARP runtime and copies the compiled exe to bin\larp.exe.'
         'build.customTitle'='Custom build'; 'build.customDesc'='Add a GitHub fork: the launcher clones it, detects it, compiles it and prepares cache/data. The build stays in the list until you delete it.'
         'build.customAdd'='Add build'; 'build.customExe'='Set exe'; 'build.customDelete'='Delete'; 'build.customEmpty'='No custom builds.'
+        'build.customAddZip'='Add from ZIP'
+        'msg.customZipPick'='Choose the build ZIP file'
+        'msg.customZipInvalid'='The ZIP contains neither a Cargo.toml nor an executable.'
         'build.importDlls'='Import FSR/DLSS DLLs'
         'build.channel'='Channel:'; 'build.channelStable'='Stable'; 'build.channelPre'='Pre-release / RC'
         'build.releaseLink'='Release/tag link (optional):'
@@ -943,6 +949,128 @@ function Add-CustomBuild {
         Add-Log 'Build custom pronta (exe diretto).'
     }
     if ($process -eq 'larp') { Sync-LarpRuntimeLibs $obj }
+}
+
+function Add-CustomZip {
+    Add-Type -AssemblyName System.Windows.Forms
+    $dlg = New-Object System.Windows.Forms.OpenFileDialog
+    $dlg.Title = T 'msg.customZipPick'
+    $dlg.Filter = 'ZIP|*.zip|Tutti i file|*.*'
+    if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+    $srcZip = $dlg.FileName
+    $baseName = [IO.Path]::GetFileNameWithoutExtension($srcZip)
+    $friendly = $baseName -replace '(?i)[-_](windows|linux|nvidia|amd|win)[-_]?(FULL|UPDATE)?$', ''
+    $friendly = $friendly -replace '(?i)[-_](FULL|UPDATE)$', ''
+    if (-not $friendly) { $friendly = $baseName }
+    $slug = Get-CustomSlug $friendly
+    $dest = Join-Path $root "builds\custom\$slug"
+    New-Item -ItemType Directory -Force -Path (Join-Path $root 'builds\custom') | Out-Null
+    $stage = Join-Path $env:TEMP ('spectre-zip-' + [guid]::NewGuid().ToString('N'))
+    Add-Log "Estraggo la build ZIP: $baseName"
+    try {
+        New-Item -ItemType Directory -Force -Path $stage | Out-Null
+        Expand-Archive -LiteralPath $srcZip -DestinationPath $stage -Force
+        $items = @(Get-ChildItem -LiteralPath $stage -Force -ErrorAction SilentlyContinue)
+        $rootSrc = $stage
+        $markers = @('Cargo.toml', 'bin\larp.exe', 'target\release\victory.exe', 'series-s.cmd', 'apps\victory\Cargo.toml')
+        $hasDirect = $false
+        foreach ($m in $markers) { if (Test-Path -LiteralPath (Join-Path $stage $m)) { $hasDirect = $true; break } }
+        if (-not $hasDirect) {
+            $cands = @()
+            foreach ($dir in @(Get-ChildItem -LiteralPath $stage -Directory -Force -ErrorAction SilentlyContinue)) {
+                foreach ($m in $markers) {
+                    if (Test-Path -LiteralPath (Join-Path $dir.FullName $m)) { $cands += $dir; break }
+                }
+            }
+            if ($cands.Count -eq 1) { $rootSrc = $cands[0].FullName }
+        }
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        Get-ChildItem -LiteralPath $rootSrc -Force | ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination (Join-Path $dest $_.Name) -Force }
+    } catch {
+        Add-Log ('ZIP: ' + $_.Exception.Message)
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
+        [System.Windows.MessageBox]::Show(((T 'msg.customCloneFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        return
+    } finally {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $manifestRel = ''
+    foreach ($rel in @('apps\victory\Cargo.toml', 'apps\larp\Cargo.toml', 'Cargo.toml')) {
+        if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $manifestRel = $rel; break }
+    }
+    $exeRel = ''
+    foreach ($rel in @('target\release\victory.exe', 'target\release\larp.exe', 'bin\larp.exe')) {
+        if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $exeRel = $rel; break }
+    }
+    $pkgName = ''
+    if ($manifestRel) {
+        try {
+            $mt = Get-Content -LiteralPath (Join-Path $dest $manifestRel) -Raw
+            if ($mt -match '(?m)^\s*name\s*=\s*"([^"]+)"') { $pkgName = $Matches[1] }
+        } catch { }
+        if (-not $exeRel -and $pkgName) { $exeRel = "target\release\$pkgName.exe" }
+    }
+    if (-not $exeRel) {
+        $cand = Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cand) { $exeRel = $cand.FullName.Substring($dest.Length).TrimStart('\') }
+    }
+    if (-not $manifestRel -and -not $exeRel) {
+        Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
+        [System.Windows.MessageBox]::Show((T 'msg.customZipInvalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
+    if ($manifestRel) {
+        $tc = Test-CargoToolchain
+        if (-not $tc.Ok) {
+            if (-not (Install-Toolchain $tc.Why)) {
+                Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
+                Add-Log (T 'msg.customToolchainFail')
+                return
+            }
+        }
+    }
+    $process = if ($exeRel) { [IO.Path]::GetFileNameWithoutExtension($exeRel) } else { 'victory' }
+    $scriptMode = (Test-Path -LiteralPath (Join-Path $dest 'scripts\play.ps1')) -and ($process -eq 'victory')
+    $launchArgs = if ($process -eq 'larp') { 'run "{game}" --execute --console series-s' } else { 'run "{game}"' }
+    $obj = [pscustomobject]@{
+        name = $friendly
+        custom = $true
+        source = 'zip'
+        repoUrl = ''
+        repo = "builds\custom\$slug"
+        manifest = $manifestRel
+        exe = $exeRel
+        process = $process
+        home = "data\custom\$slug"
+        cache = 'cache'
+        data = 'data'
+        buildInfo = "builds\custom\$slug\build-info.txt"
+        launchMode = if ($scriptMode) { 'script' } else { 'exe' }
+        launchScript = if ($scriptMode) { Get-AvviaScriptRel } else { '' }
+        closeScript = if ($scriptMode) { Get-ChiudiScriptRel } else { '' }
+        launchArgs = if ($scriptMode) { '' } else { $launchArgs }
+        updateRepo = ''
+        cargoPackage = $manifestRel
+        translate = $scriptMode
+        warm = $scriptMode
+        precompiled = (-not [bool]$manifestRel)
+        channel = 'stable'
+    }
+    $homeAbs = Join-Path $root $obj.home
+    New-Item -ItemType Directory -Force -Path $homeAbs, (Join-Path $homeAbs 'cache'), (Join-Path $homeAbs 'data') | Out-Null
+    $script:cfg.builds | Add-Member -NotePropertyName $slug -NotePropertyValue $obj -Force
+    Save-Config
+    Update-CustomList
+    Set-Build $slug
+    Add-Log ((T 'msg.customAdded') + " $friendly (ZIP)")
+    $ui.TxtCustomStatus.Text = (T 'msg.customAdded')
+    if ($process -eq 'larp') { Sync-LarpRuntimeLibs $obj }
+    if ($manifestRel) {
+        Compile-Selected
+        Add-Log (T 'msg.customCompile')
+    } else {
+        Add-Log 'Build custom pronta (da ZIP).'
+    }
 }
 
 function Select-CustomExe {
@@ -2065,6 +2193,7 @@ $ui.BtnBuildCompile.Add_Click({ Compile-Selected })
 $ui.BtnBuildFolder.Add_Click({ Open-BuildFolder })
 $ui.BtnBuildInstall.Add_Click({ Install-LarpRuntime })
 $ui.BtnCustomAdd.Add_Click({ Add-CustomBuild })
+$ui.BtnCustomAddZip.Add_Click({ Add-CustomZip })
 $ui.BtnCustomExe.Add_Click({ Select-CustomExe })
 $ui.BtnCustomDelete.Add_Click({ Remove-CustomBuild })
 $ui.BtnImportDlls.Add_Click({ Import-Dlls })
@@ -2126,5 +2255,6 @@ if ($Test) {
     $script:testTimer.Start()
 }
 [void]$win.ShowDialog()
+
 
 

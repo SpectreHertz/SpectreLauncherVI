@@ -292,6 +292,7 @@
               <TextBox x:Name="TxtCustomUrl" Style="{StaticResource Input}" ToolTip="https://github.com/utente/repo"/>
               <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <Button x:Name="BtnCustomAdd" Style="{StaticResource Btn}" Tag="build.customAdd" Content="Aggiungi build" Margin="0,0,8,0"/>
+                <Button x:Name="BtnCustomAddZip" Style="{StaticResource Btn}" Tag="build.customAddZip" Content="Aggiungi da ZIP" Margin="0,0,8,0"/>
                 <Button x:Name="BtnCustomExe" Style="{StaticResource Btn}" Tag="build.customExe" Content="Imposta exe" Margin="0,0,8,0"/>
                 <Button x:Name="BtnCustomDelete" Style="{StaticResource Btn}" Tag="build.customDelete" Content="Elimina"/>
               </StackPanel>
