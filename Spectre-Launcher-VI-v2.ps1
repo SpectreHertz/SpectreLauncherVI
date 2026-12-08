@@ -3,6 +3,14 @@ param([switch]$Test)
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class WinDrag {
+  [DllImport("user32.dll")] public static extern bool ReleaseCapture();
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
+}
+"@
 
 $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
@@ -15,6 +23,8 @@ $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 $script:lang = 'it'
 $script:buildId = 'revictory'
 $script:initializing = $true
+$script:dragging = $false
+$script:cacheSizeCache = @{}
 $script:cfg = $null
 $script:buildProc = $null
 $script:buildLog = $null
@@ -139,6 +149,8 @@ $script:i18n = @{
         'settings.saved'='Impostazioni salvate.'; 'settings.invalid'='Cartella non valida: game_scarlett_master.exe non trovato.'
         'msg.selectGame'='Seleziona la cartella del gioco per iniziare.'; 'msg.gameMissing'='Cartella del gioco non impostata. Vai in Impostazioni.'
         'msg.precompiled'='Build precompilata: usa l''installer o la release per aggiornarla.'
+        'msg.precompiledUpdated'='Build precompilata: installata {0} - aggiornata (ultima release {1}).'
+        'msg.precompiledNew'='Build precompilata: installata {0} - nuova release {1} disponibile; usa installer o release.'
         'msg.larpClose'='LARP: chiudilo con Alt+F4 o dalla X. Il launcher non forza la chiusura, per non perdere la cache delle pipeline.'
     }
     en = @{
@@ -183,6 +195,8 @@ $script:i18n = @{
         'settings.saved'='Settings saved.'; 'settings.invalid'='Invalid folder: game_scarlett_master.exe not found.'
         'msg.selectGame'='Select the game folder to start.'; 'msg.gameMissing'='Game folder not set. Open Settings.'
         'msg.precompiled'='Precompiled build: use the installer or release to update it.'
+        'msg.precompiledUpdated'='Precompiled build: installed {0} - up to date (latest release {1}).'
+        'msg.precompiledNew'='Precompiled build: installed {0} - new release {1} available; use the installer or release.'
         'msg.larpClose'='LARP: close it with Alt+F4 or the X. The launcher does not force-close it, to avoid losing the pipeline cache.'
     }
 }
@@ -263,6 +277,14 @@ function Get-BuildCommit($b) {
     try { $c = git -C (Get-RepoPath $b) rev-parse --short HEAD 2>$null; if ($c) { return $c.Trim() } } catch { }
     return '-'
 }
+function Get-BuildInfoTag($b) {
+    $bi = Get-BuildInfoPath $b
+    if ($bi -and (Test-Path -LiteralPath $bi)) {
+        $l = Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -like 'tag=*' } | Select-Object -First 1
+        if ($l) { return $l.Substring(4).Trim() }
+    }
+    return (Get-BuildVersion $b)
+}
 function Get-BuildState($b) {
     $exe = Get-ExePath $b
     if (-not (Test-Path -LiteralPath $exe)) { return @{ Need = $true; Why = 'exe assente' } }
@@ -275,7 +297,12 @@ function Get-BuildState($b) {
         $l = Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -like 'commit=*' } | Select-Object -First 1
         if ($l) { $bc = $l.Substring(7).Trim() }
     }
-    if ($bc -and $head -and ($bc -ne $head)) { return @{ Need = $true; Why = "exe da $($bc.Substring(0,[Math]::Min(9,$bc.Length))), sorgente a $($head.Substring(0,[Math]::Min(9,$head.Length)))" } }
+    if ($bc -and $head) {
+        $n = [Math]::Min(9, [Math]::Min($bc.Length, $head.Length))
+        $bcShort = $bc.Substring(0, $n).ToLowerInvariant()
+        $headShort = $head.Substring(0, $n).ToLowerInvariant()
+        if ($bcShort -ne $headShort) { return @{ Need = $true; Why = "exe da $bcShort, sorgente a $headShort" } }
+    }
     return @{ Need = $false; Why = 'allineata' }
 }
 function Get-CacheMB($b) {
@@ -283,9 +310,13 @@ function Get-CacheMB($b) {
     if (-not $homePath -or -not (Test-Path -LiteralPath $homePath)) { return 0 }
     $cache = Join-Path $homePath $b.cache
     if (-not (Test-Path -LiteralPath $cache)) { return 0 }
+    $key = $cache.ToLowerInvariant()
+    if ($script:cacheSizeCache.ContainsKey($key)) { return $script:cacheSizeCache[$key].MB }
     $sum = (Get-ChildItem -LiteralPath $cache -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
-    if (-not $sum) { return 0 }
-    return [math]::Round($sum / 1MB, 0)
+    if (-not $sum) { $sum = 0 }
+    $mb = [math]::Round($sum / 1MB, 0)
+    $script:cacheSizeCache[$key] = @{ MB = $mb; At = [DateTime]::UtcNow }
+    return $mb
 }
 function Get-BackupText($b) {
     $homePath = Get-HomePath $b
@@ -455,19 +486,35 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
             if ($ans -eq [System.Windows.MessageBoxResult]::Yes) { Start-Process $url }
         }
     } catch { Add-Log ("Release check: " + $_.Exception.Message) }
-    if ($Fetch) {
-        if ($b.precompiled) {
-            Add-Log (T 'msg.precompiled')
-        } else {
-            try {
-                git -C (Get-RepoPath $b) fetch --quiet origin 2>$null
-                $behind = "$(git -C (Get-RepoPath $b) rev-list --count 'HEAD..origin/main' 2>$null)".Trim()
-                if ($behind -and [int]$behind -gt 0) { Add-Log "Upstream: $behind commit nuovi su origin/main." } else { Add-Log 'Upstream: nessun commit nuovo.' }
-            } catch { Add-Log 'Upstream: fetch non riuscito.' }
-        }
+    if ($Fetch -and -not $b.precompiled) {
+        try {
+            git -C (Get-RepoPath $b) fetch --quiet origin 2>$null
+            $behind = "$(git -C (Get-RepoPath $b) rev-list --count 'HEAD..origin/main' 2>$null)".Trim()
+            if ($behind -and [int]$behind -gt 0) { Add-Log "Upstream: $behind commit nuovi su origin/main." } else { Add-Log 'Upstream: nessun commit nuovo.' }
+        } catch { Add-Log 'Upstream: fetch non riuscito.' }
     }
     $st = Get-BuildState $b
-    if ($st.Need) { Add-Log ((T 'msg.buildNeed') + ': ' + $st.Why) } else { Add-Log (T 'msg.buildOK') }
+    if ($b.precompiled) {
+        $installed = Get-BuildInfoTag $b
+        if (-not $installed) { $installed = Get-BuildVersion $b }
+        if ($tag) {
+            $it = ([string]$installed).ToLowerInvariant()
+            $rt = ([string]$tag).ToLowerInvariant()
+            $updated = $false
+            if ($it -and $rt) {
+                if ($it -eq $rt) { $updated = $true }
+                else {
+                    $iv = ($it -replace '[^0-9.]', '')
+                    $rv = ($rt -replace '[^0-9.]', '')
+                    if ($iv -and $rv -and ($iv -eq $rv -or $iv.StartsWith($rv) -or $rv.StartsWith($iv))) { $updated = $true }
+                }
+            }
+            if ($updated) { Add-Log ((T 'msg.precompiledUpdated') -f $installed, $tag) }
+            else { Add-Log ((T 'msg.precompiledNew') -f $installed, $tag) }
+        } else { Add-Log (T 'msg.precompiled') }
+    } else {
+        if ($st.Need) { Add-Log ((T 'msg.buildNeed') + ': ' + $st.Why) } else { Add-Log (T 'msg.buildOK') }
+    }
     Set-Bar 0; Pump
 }
 
@@ -527,6 +574,7 @@ function Clear-Caches {
         }
     }
     Add-Log ((T 'msg.cacheCleared') + " $([Math]::Round($freed/1MB,0)) MB")
+    $script:cacheSizeCache.Clear()
     Update-Status
 }
 
@@ -800,7 +848,25 @@ $script:updateTimer.Add_Tick({
 })
 
 # Events
-$ui.Header.Add_MouseLeftButtonDown({ $win.DragMove() })
+$ui.Header.Add_MouseLeftButtonDown({
+    $src = $_.OriginalSource
+    $isButton = $false
+    while ($src) {
+        if ($src -is [System.Windows.Controls.Button]) { $isButton = $true; break }
+        try { $src = [System.Windows.Media.VisualTreeHelper]::GetParent($src) } catch { break }
+    }
+    if ($isButton) { return }
+    $script:dragging = $true
+    try {
+        $h = ([System.Windows.Interop.WindowInteropHelper]::new($win)).Handle
+        [WinDrag]::ReleaseCapture() | Out-Null
+        [WinDrag]::SendMessage($h, 0xA1, [IntPtr]0x2, [IntPtr]::Zero) | Out-Null
+    } catch {
+        try { $win.DragMove() } catch { }
+    } finally {
+        $script:dragging = $false
+    }
+})
 $ui.BtnMin.Add_Click({ $win.WindowState = 'Minimized' })
 $ui.BtnX.Add_Click({ $win.Close() })
 $ui.BtnNavHome.Add_Click({ Show-Page 'home' })
@@ -845,7 +911,7 @@ Add-Log ("Build: " + (Get-Build).name)
 
 $statusTimer = New-Object System.Windows.Threading.DispatcherTimer
 $statusTimer.Interval = [TimeSpan]::FromSeconds(2)
-$statusTimer.Add_Tick({ Update-Status })
+$statusTimer.Add_Tick({ if (-not $script:dragging) { Update-Status } })
 $statusTimer.Start()
 
 $win.Add_Loaded({
