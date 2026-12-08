@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.0.9'
+$script:appVersion = '2.1.0'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -1328,6 +1328,12 @@ function Start-SelectedGame {
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.gameOpen'); return }
     Backup-Saves $b
     Check-BuildUpdate $b
+    if ($b.process -eq 'larp') {
+        $tel = Join-Path $root 'TELEMETRY.ps1'
+        if (Test-Path -LiteralPath $tel) {
+            Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$tel`" -ProcessName larp" -WindowStyle Hidden
+        }
+    }
     if ($b.custom) {
         # Le build custom in modalita' exe non passano dallo script: forziamo qui
         # le stesse cartelle dati/cache usate dall'importatore dei salvataggi.
@@ -1694,7 +1700,7 @@ function Check-LauncherUpdate {
                 }
                 $tmp = Join-Path $env:TEMP ('spectre-launcher-' + [guid]::NewGuid().ToString('N'))
                 Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
-                foreach ($f in @('Spectre-Launcher-VI-v2.ps1','Spectre-Launcher-VI-v2.xaml','PATCH-PAGEFILE.ps1','README.md','SpectreLauncherVI.cmd','RUN-REVICTORY.ps1','Spectre-Launcher-VI.ico','ENSURE-TOOLCHAIN.ps1')) {
+                foreach ($f in @('Spectre-Launcher-VI-v2.ps1','Spectre-Launcher-VI-v2.xaml','PATCH-PAGEFILE.ps1','README.md','SpectreLauncherVI.cmd','RUN-REVICTORY.ps1','Spectre-Launcher-VI.ico','ENSURE-TOOLCHAIN.ps1','TELEMETRY.ps1')) {
                     $src = Join-Path $tmp $f
                     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $root $f) -Force -ErrorAction SilentlyContinue }
                 }

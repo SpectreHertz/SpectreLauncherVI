@@ -18,7 +18,8 @@ $files = @(
     'README.md',
     'RUN-REVICTORY.ps1',
     'Spectre-Launcher-VI.ico',
-    'ENSURE-TOOLCHAIN.ps1'
+    'ENSURE-TOOLCHAIN.ps1',
+    'TELEMETRY.ps1'
 )
 foreach ($f in $files) {
     Copy-Item -LiteralPath (Join-Path $root $f) -Destination (Join-Path $stage $f) -Force
