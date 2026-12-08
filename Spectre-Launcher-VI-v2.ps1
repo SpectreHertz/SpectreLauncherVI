@@ -17,11 +17,22 @@ $root = $PSScriptRoot
 if (-not $root) { $root = (Get-Location).Path }
 $configPath = Join-Path $root 'launcher-config.json'
 $cargo = if ($env:CARGO) { $env:CARGO } elseif (Test-Path (Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe')) { Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe' } else { 'cargo' }
+$git = ''
+if ($env:GIT) { $git = $env:GIT }
+elseif (Get-Command git -ErrorAction SilentlyContinue) { $git = (Get-Command git).Source }
+else {
+    $gitCandidates = @()
+    if ($env:ProgramFiles) { $gitCandidates += (Join-Path $env:ProgramFiles 'Git\cmd\git.exe') }
+    if (${env:ProgramFiles(x86)}) { $gitCandidates += (Join-Path ${env:ProgramFiles(x86)} 'Git\cmd\git.exe') }
+    if ($env:LOCALAPPDATA) { $gitCandidates += (Join-Path $env:LOCALAPPDATA 'Programs\Git\cmd\git.exe') }
+    $gitFound = $gitCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($gitFound) { $git = $gitFound }
+}
 $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.0.2'
+$script:appVersion = '2.0.3'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -135,6 +146,9 @@ $script:i18n = @{
         'msg.customNoBuild'='Nessun Cargo.toml o eseguibile trovato nel repository.'
         'msg.customAdded'='Build custom aggiunta.'; 'msg.customDeleted'='Build custom eliminata.'
         'msg.customDeleteConfirm'='Eliminare {0}? Il sorgente e la cache verranno rimossi; i salvataggi restano.'
+        'msg.customNoGitZip'='Git non disponibile: scarico lo ZIP del repository da GitHub...'
+        'msg.customZipFallback'='Clone git non riuscito: scarico lo ZIP da GitHub...'
+        'msg.customZipUpdate'='Aggiornamento build custom via ZIP GitHub...'
         'msg.customToolchain'='Per compilare servono Rust e Visual Studio Build Tools (C++).'
         'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Può richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Installazione prerequisiti non completata.'
@@ -194,6 +208,9 @@ $script:i18n = @{
         'msg.customNoBuild'='No Cargo.toml or executable found in the repository.'
         'msg.customAdded'='Custom build added.'; 'msg.customDeleted'='Custom build deleted.'
         'msg.customDeleteConfirm'='Delete {0}? Source and cache will be removed; saves are kept.'
+        'msg.customNoGitZip'='Git not available: downloading the repository ZIP from GitHub...'
+        'msg.customZipFallback'='Git clone failed: downloading the ZIP from GitHub...'
+        'msg.customZipUpdate'='Updating custom build via GitHub ZIP...'
         'msg.customToolchain'='Rust and Visual Studio Build Tools (C++) are required to compile.'
         'msg.customToolchainInstall'='Missing prerequisites. Install them now with winget? This may require admin, several GB and a restart.'
         'msg.customToolchainFail'='Prerequisite installation did not complete.'
@@ -302,7 +319,7 @@ function Get-BuildVersion($b) {
         $l = Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -like 'version=*' } | Select-Object -First 1
         if ($l) { return $l.Substring(8).Trim() }
     }
-    try { $t = git -C (Get-RepoPath $b) describe --tags --abbrev=0 2>$null; if ($t) { return $t.Trim().TrimStart('v','V') } } catch { }
+    if ($git) { try { $t = & $git -C (Get-RepoPath $b) describe --tags --abbrev=0 2>$null; if ($t) { return $t.Trim().TrimStart('v','V') } } catch { } }
     if ($b.precompiled) { return 'precompiled' }
     return 'dev'
 }
@@ -312,7 +329,7 @@ function Get-BuildCommit($b) {
         $l = Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -like 'commit=*' } | Select-Object -First 1
         if ($l) { return $l.Substring(7).Trim().Substring(0, [Math]::Min(9, $l.Substring(7).Trim().Length)) }
     }
-    try { $c = git -C (Get-RepoPath $b) rev-parse --short HEAD 2>$null; if ($c) { return $c.Trim() } } catch { }
+    if ($git) { try { $c = & $git -C (Get-RepoPath $b) rev-parse --short HEAD 2>$null; if ($c) { return $c.Trim() } } catch { } }
     return '-'
 }
 function Get-BuildInfoTag($b) {
@@ -328,7 +345,7 @@ function Get-BuildState($b) {
     if (-not (Test-Path -LiteralPath $exe)) { return @{ Need = $true; Why = 'exe assente' } }
     if ($b.precompiled) { return @{ Need = $false; Why = 'build precompilata' } }
     $head = ''
-    try { $head = "$(git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() } catch { }
+    if ($git) { try { $head = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() } catch { } }
     $bi = Get-BuildInfoPath $b
     $bc = ''
     if ($bi -and (Test-Path -LiteralPath $bi)) {
@@ -465,6 +482,27 @@ function Set-Build([string]$id) {
     Add-Log ("$(T 'msg.selected'): $($script:cfg.builds.$id.name)")
 }
 
+function Expand-RepoArchive([string]$repoUrl, [string]$dest) {
+    $base = ($repoUrl.TrimEnd('/') -replace '\.git$', '')
+    if ($base -notmatch '^https://github\.com/[^/]+/[^/]+$') { throw 'URL GitHub non valido' }
+    $zip = Join-Path $env:TEMP ('spectre-repo-' + [guid]::NewGuid().ToString('N') + '.zip')
+    $tmp = Join-Path $env:TEMP ('spectre-repo-' + [guid]::NewGuid().ToString('N'))
+    try {
+        Invoke-WebRequest -Uri ($base + '/archive/HEAD.zip') -OutFile $zip -UseBasicParsing -TimeoutSec 300
+        New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+        Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+        $inner = Get-ChildItem -LiteralPath $tmp -Directory -Force -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $inner) { throw 'Archivio ZIP vuoto' }
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        Get-ChildItem -LiteralPath $inner.FullName -Force | ForEach-Object {
+            Move-Item -LiteralPath $_.FullName -Destination $dest -Force
+        }
+    } finally {
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Get-CustomSlug([string]$name) {
     $slug = ($name.ToLowerInvariant() -replace '[^a-z0-9._-]', '-').Trim('-')
     if (-not $slug) { $slug = 'build' }
@@ -563,15 +601,27 @@ function Add-CustomBuild {
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'builds\custom') | Out-Null
     Add-Log ((T 'msg.customCloning') + " $owner/$repoName")
     $ui.TxtCustomStatus.Text = (T 'msg.customCloning')
-    try {
-        & git clone --depth 1 --single-branch $url $dest 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "git exit $LASTEXITCODE" }
-    } catch {
-        Add-Log ((T 'msg.customCloneFail') + $_.Exception.Message)
-        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
-        [System.Windows.MessageBox]::Show(((T 'msg.customCloneFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
-        return
+    $cloneOk = $false
+    if ($git) {
+        try {
+            & $git clone --depth 1 --single-branch $url $dest 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath (Join-Path $dest '.git'))) { $cloneOk = $true }
+        } catch { }
     }
+    if (-not $cloneOk) {
+        if ($git) { Add-Log (T 'msg.customZipFallback') } else { Add-Log (T 'msg.customNoGitZip') }
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
+        try {
+            Expand-RepoArchive $url $dest
+            $cloneOk = $true
+        } catch {
+            Add-Log ((T 'msg.customCloneFail') + $_.Exception.Message)
+            if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
+            [System.Windows.MessageBox]::Show(((T 'msg.customCloneFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+            return
+        }
+    }
+    Add-Log ("Sorgente pronto: $dest")
     $manifestRel = ''
     foreach ($rel in @('apps\victory\Cargo.toml', 'apps\larp\Cargo.toml', 'Cargo.toml')) {
         if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $manifestRel = $rel; break }
@@ -797,11 +847,13 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
         }
     } catch { Add-Log ("Release check: " + $_.Exception.Message) }
     if ($Fetch -and -not $b.precompiled) {
-        try {
-            git -C (Get-RepoPath $b) fetch --quiet origin 2>$null
-            $behind = "$(git -C (Get-RepoPath $b) rev-list --count 'HEAD..origin/main' 2>$null)".Trim()
-            if ($behind -and [int]$behind -gt 0) { Add-Log "Upstream: $behind commit nuovi su origin/main." } else { Add-Log 'Upstream: nessun commit nuovo.' }
-        } catch { Add-Log 'Upstream: fetch non riuscito.' }
+        if ($git) {
+            try {
+                & $git -C (Get-RepoPath $b) fetch --quiet origin 2>$null
+                $behind = "$(& $git -C (Get-RepoPath $b) rev-list --count 'HEAD..origin/main' 2>$null)".Trim()
+                if ($behind -and [int]$behind -gt 0) { Add-Log "Upstream: $behind commit nuovi su origin/main." } else { Add-Log 'Upstream: nessun commit nuovo.' }
+            } catch { Add-Log 'Upstream: fetch non riuscito.' }
+        } else { Add-Log 'Upstream: git non disponibile.' }
     }
     $st = Get-BuildState $b
     if ($b.precompiled) {
@@ -936,7 +988,16 @@ function Prepare-Selected {
     if ($b.custom) {
         if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
         $repo = Get-RepoPath $b
-        try { git -C $repo pull --ff-only 2>&1 | Out-Null; Add-Log 'Build custom: sorgente aggiornato.' } catch { Add-Log ('git pull: ' + $_.Exception.Message) }
+        if ($git -and (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
+            try { & $git -C $repo pull --ff-only 2>&1 | Out-Null; Add-Log 'Build custom: sorgente aggiornato.' } catch { Add-Log ('git pull: ' + $_.Exception.Message) }
+        } elseif ($b.repoUrl) {
+            Add-Log (T 'msg.customZipUpdate')
+            try {
+                if (Test-Path -LiteralPath $repo) { Remove-Item -LiteralPath $repo -Recurse -Force -ErrorAction SilentlyContinue }
+                Expand-RepoArchive ([string]$b.repoUrl) $repo
+                Add-Log 'Build custom: sorgente aggiornato (ZIP).'
+            } catch { Add-Log ((T 'msg.customCloneFail') + $_.Exception.Message) }
+        }
         Compile-Selected
         return
     }
@@ -955,10 +1016,12 @@ function Prepare-Selected {
         if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
         Add-Log 'LARP: aggiorno il sorgente e ricompilo.'
         $repo = Get-RepoPath $b
-        try {
-            git -C $repo fetch origin 2>&1 | Out-Null
-            git -C $repo checkout -B larp-latest origin/main 2>&1 | Out-Null
-        } catch { Add-Log ('git: ' + $_.Exception.Message) }
+        if ($git) {
+            try {
+                & $git -C $repo fetch origin 2>&1 | Out-Null
+                & $git -C $repo checkout -B larp-latest origin/main 2>&1 | Out-Null
+            } catch { Add-Log ('git: ' + $_.Exception.Message) }
+        } else { Add-Log 'LARP: git non disponibile, uso il sorgente presente.' }
         Compile-Selected
     }
 }
@@ -1136,7 +1199,7 @@ $script:buildTimer.Add_Tick({
         if ($code -eq 0) {
             Add-Log (T 'msg.compileDone')
             try {
-                $head = "$(git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim()
+                if ($git) { $head = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() }
                 $bi = Get-BuildInfoPath $b
                 if ($bi) { @("commit=$head", "built=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII }
                 if ($b.launchMode -eq 'cmd') {
