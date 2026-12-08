@@ -13,7 +13,7 @@ public static class WinDrag {
 "@
 
 $ErrorActionPreference = 'Continue'
-$root = $PSScriptRoot
+$root = if ($env:SPECTRE_HOST_ROOT) { $env:SPECTRE_HOST_ROOT } else { $PSScriptRoot }
 if (-not $root) { $root = (Get-Location).Path }
 $configPath = Join-Path $root 'launcher-config.json'
 $cargo = if ($env:CARGO) { $env:CARGO } elseif (Test-Path (Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe')) { Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe' } else { 'cargo' }
@@ -31,8 +31,16 @@ else {
 $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
+# Host .exe (icona in barra, niente processo powershell). Se manca, lo scarica per il prossimo avvio.
+if (-not $env:SPECTRE_HOST_ROOT) {
+    $hostExe = Join-Path $root 'SpectreLauncherVI.exe'
+    if (-not (Test-Path -LiteralPath $hostExe)) {
+        try { Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI.exe' -OutFile $hostExe -UseBasicParsing -TimeoutSec 30 } catch { }
+    }
+}
+
 $script:lang = 'it'
-$script:appVersion = '2.1.9'
+$script:appVersion = '2.2.0'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -2117,22 +2125,20 @@ function Check-LauncherUpdate {
                 }
                 $tmp = Join-Path $env:TEMP ('spectre-launcher-' + [guid]::NewGuid().ToString('N'))
                 Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
-                foreach ($f in @('Spectre-Launcher-VI-v2.ps1','Spectre-Launcher-VI-v2.xaml','PATCH-PAGEFILE.ps1','README.md','SpectreLauncherVI.cmd','RUN-REVICTORY.ps1','Spectre-Launcher-VI.ico','ENSURE-TOOLCHAIN.ps1','TELEMETRY.ps1')) {
-                    $src = Join-Path $tmp $f
-                    if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $root $f) -Force -ErrorAction SilentlyContinue }
+                $stage = Join-Path $env:TEMP ('spectre-update-stage-' + [guid]::NewGuid().ToString('N'))
+                New-Item -ItemType Directory -Force -Path $stage | Out-Null
+                Copy-Item -Path (Join-Path $tmp '*') -Destination $stage -Recurse -Force
+                Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+                $updater = Join-Path $root 'APPLY-UPDATE.ps1'
+                if (-not (Test-Path -LiteralPath $updater)) {
+                    try {
+                        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/APPLY-UPDATE.ps1' -OutFile $updater -UseBasicParsing -TimeoutSec 30
+                    } catch { }
                 }
-                if (Test-Path -LiteralPath (Join-Path $tmp 'scripts')) {
-                    New-Item -ItemType Directory -Force -Path (Join-Path $root 'scripts') | Out-Null
-                    Copy-Item -Path (Join-Path $tmp 'scripts\*') -Destination (Join-Path $root 'scripts') -Recurse -Force -ErrorAction SilentlyContinue
-                }
-                if (Test-Path -LiteralPath (Join-Path $tmp 'assets')) {
-                    New-Item -ItemType Directory -Force -Path (Join-Path $root 'assets') | Out-Null
-                    Copy-Item -Path (Join-Path $tmp 'assets\*') -Destination (Join-Path $root 'assets') -Recurse -Force -ErrorAction SilentlyContinue
-                }
-                $script:cfg.launcherVersion = $new
-                Save-Config
-                Add-Log 'Launcher aggiornato. Riavvio...'
-                Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$root\Spectre-Launcher-VI-v2.ps1`""
+                if (-not (Test-Path -LiteralPath $updater)) { throw 'APPLY-UPDATE.ps1 non disponibile' }
+                Add-Log 'Aggiornamento pronto: chiudo e applico...'
+                Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$updater`" -Root `"$root`" -Stage `"$stage`" -Version `"$new`" -Pid $PID" -WindowStyle Hidden
+                Start-Sleep -Milliseconds 500
                 $win.Close()
             }
         } else { Add-Log (T 'msg.launcherUpToDate') }

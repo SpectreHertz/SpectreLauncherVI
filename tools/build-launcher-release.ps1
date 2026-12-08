@@ -19,7 +19,9 @@ $files = @(
     'RUN-REVICTORY.ps1',
     'Spectre-Launcher-VI.ico',
     'ENSURE-TOOLCHAIN.ps1',
-    'TELEMETRY.ps1'
+    'TELEMETRY.ps1',
+    'APPLY-UPDATE.ps1',
+    'SpectreLauncherVI.exe'
 )
 foreach ($f in $files) {
     Copy-Item -LiteralPath (Join-Path $root $f) -Destination (Join-Path $stage $f) -Force
