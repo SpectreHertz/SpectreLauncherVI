@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.0.6'
+$script:appVersion = '2.0.7'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -122,7 +122,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','BtnImportDlls','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -141,6 +141,11 @@ $script:i18n = @{
         'build.install'='Installa runtime LARP'; 'build.installDesc'='Scarica l''ultimo runtime LARP e copia l''exe compilato in bin\larp.exe.'
         'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finché non la elimini.'
         'build.customAdd'='Aggiungi build'; 'build.customExe'='Imposta exe'; 'build.customDelete'='Elimina'; 'build.customEmpty'='Nessuna build custom.'
+        'build.importDlls'='Importa DLL FSR/DLSS'
+        'msg.dllNotLarp'='Questa build non è LARP: le DLL FSR/DLSS si applicano alle build LARP/LarpCity.'
+        'msg.dllManaged'='La build LARP gestita ha già le DLL. Usa "Importa DLL" su una build custom.'
+        'msg.dllImported'='Librerie FSR/DLSS (più D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sarà disponibile.'
+        'msg.dllImportFail'='Import DLL non riuscito. Serve una build LARP/LarpCity o una release con lo zip FULL.'
         'msg.customUrlInvalid'='Link GitHub non valido. Usa https://github.com/utente/repo.'
         'msg.customCloning'='Clono la build da GitHub...'; 'msg.customCloneFail'='Clone fallito: '
         'msg.customNoBuild'='Nessun Cargo.toml o eseguibile trovato nel repository.'
@@ -217,6 +222,11 @@ $script:i18n = @{
         'build.install'='Install LARP runtime'; 'build.installDesc'='Downloads the latest LARP runtime and copies the compiled exe to bin\larp.exe.'
         'build.customTitle'='Custom build'; 'build.customDesc'='Add a GitHub fork: the launcher clones it, detects it, compiles it and prepares cache/data. The build stays in the list until you delete it.'
         'build.customAdd'='Add build'; 'build.customExe'='Set exe'; 'build.customDelete'='Delete'; 'build.customEmpty'='No custom builds.'
+        'build.importDlls'='Import FSR/DLSS DLLs'
+        'msg.dllNotLarp'='This build is not LARP: the FSR/DLSS DLLs apply to LARP/LarpCity builds.'
+        'msg.dllManaged'='The managed LARP build already has the DLLs. Use "Import DLLs" on a custom build.'
+        'msg.dllImported'='FSR/DLSS libraries (plus D3D12 and shader-replace) copied next to larp.exe. Launch the build: frame gen will be available.'
+        'msg.dllImportFail'='DLL import failed. A LARP/LarpCity build or a release with the FULL zip is required.'
         'msg.customUrlInvalid'='Invalid GitHub link. Use https://github.com/user/repo.'
         'msg.customCloning'='Cloning the build from GitHub...'; 'msg.customCloneFail'='Clone failed: '
         'msg.customNoBuild'='No Cargo.toml or executable found in the repository.'
@@ -616,6 +626,113 @@ function Get-ChiudiScriptRel {
     return 'scripts\CHIUDI-REVICTORY.ps1'
 }
 
+function Sync-LarpRuntimeLibs($b) {
+    if (-not $b -or -not $b.custom) { return }
+    $exeName = ''
+    try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
+    if ($b.process -ne 'larp' -and $exeName -ne 'larp') { return }
+    $repo = Get-RepoPath $b
+    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    if (-not $exeDir) { return }
+    New-Item -ItemType Directory -Force -Path $exeDir | Out-Null
+    $names = @('fsr', 'dlss', 'D3D12', 'shader-replace')
+    $missing = @($names | Where-Object { -not (Test-Path -LiteralPath (Join-Path $exeDir $_)) })
+    if ($missing.Count -eq 0) { return }
+    $cache = Join-Path $repo '.runtime'
+    $cacheBin = Join-Path $cache 'bin'
+    if (-not (Test-Path -LiteralPath (Join-Path $cacheBin 'fsr'))) {
+        $localBin = Join-Path $repo 'bin'
+        if (Test-Path -LiteralPath (Join-Path $localBin 'fsr')) {
+            New-Item -ItemType Directory -Force -Path $cacheBin | Out-Null
+            foreach ($n in $names) {
+                $s = Join-Path $localBin $n
+                if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination (Join-Path $cacheBin $n) -Recurse -Force }
+            }
+        } else {
+            try {
+                Add-Log "Scarico le librerie FSR/DLSS per $($b.name)..."
+                $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/latest" -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 20
+                $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch 'linux|proton' } |
+                    Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} |
+                    Select-Object -First 1
+                if (-not $asset) {
+                    $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' } | Sort-Object @{Expression={ -$_.size }} | Select-Object -First 1
+                }
+                if ($asset) {
+                    $zip = Join-Path $env:TEMP ('larp-libs-' + [guid]::NewGuid().ToString('N') + '.zip')
+                    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 900
+                    $stage = Join-Path $env:TEMP ('larp-libs-' + [guid]::NewGuid().ToString('N'))
+                    Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+                    $fsr = Get-ChildItem -LiteralPath $stage -Recurse -Directory -Filter 'fsr' -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Parent.Name -ieq 'bin' } | Select-Object -First 1
+                    if ($fsr) {
+                        $srcBin = $fsr.Parent.FullName
+                        New-Item -ItemType Directory -Force -Path $cacheBin | Out-Null
+                        foreach ($n in $names) {
+                            $s = Join-Path $srcBin $n
+                            if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination (Join-Path $cacheBin $n) -Recurse -Force }
+                        }
+                        Set-Content -LiteralPath (Join-Path $cache 'source.txt') -Value "$($rel.tag_name) $($asset.name)" -Encoding ASCII
+                        Add-Log "Librerie LARP pronte: $($rel.tag_name) ($($asset.name))"
+                    } else {
+                        Add-Log 'Librerie LARP: cartella bin/fsr non trovata nello zip.'
+                    }
+                    Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+                    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+                }
+            } catch { Add-Log ('Librerie LARP: ' + $_.Exception.Message) }
+        }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $cacheBin 'fsr'))) {
+        $donorHome = Get-HomePath $script:cfg.builds.larp
+        $donorBin = if ($donorHome) { Join-Path $donorHome 'bin' } else { '' }
+        if ($donorBin -and (Test-Path -LiteralPath (Join-Path $donorBin 'fsr'))) {
+            New-Item -ItemType Directory -Force -Path $cacheBin | Out-Null
+            foreach ($n in $names) {
+                $s = Join-Path $donorBin $n
+                if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination (Join-Path $cacheBin $n) -Recurse -Force }
+            }
+        }
+    }
+    $copied = 0
+    foreach ($n in $names) {
+        $s = Join-Path $cacheBin $n
+        $t = Join-Path $exeDir $n
+        if (Test-Path -LiteralPath $s) {
+            if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }
+            Copy-Item -LiteralPath $s -Destination $t -Recurse -Force
+            $copied++
+        }
+    }
+    if ($copied -gt 0) { Add-Log "Copiate $copied cartelle runtime (fsr/dlss/D3D12/shader-replace) in $exeDir" }
+}
+
+function Import-Dlls {
+    $b = Get-Build
+    if (-not $b) { return }
+    $exeName = ''
+    try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
+    if ($b.process -ne 'larp' -and $exeName -ne 'larp') {
+        [System.Windows.MessageBox]::Show((T 'msg.dllNotLarp'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
+    if (-not $b.custom) {
+        [System.Windows.MessageBox]::Show((T 'msg.dllManaged'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        return
+    }
+    Add-Log "Importo le DLL FSR/DLSS in $($b.name)..."
+    Sync-LarpRuntimeLibs $b
+    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    $ok = (Test-Path -LiteralPath (Join-Path $exeDir 'fsr')) -and (Test-Path -LiteralPath (Join-Path $exeDir 'dlss'))
+    Update-Status
+    if ($ok) {
+        $ui.TxtCustomStatus.Text = (T 'msg.dllImported')
+        [System.Windows.MessageBox]::Show((T 'msg.dllImported'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+    } else {
+        [System.Windows.MessageBox]::Show((T 'msg.dllImportFail'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+    }
+}
+
 function Add-CustomBuild {
     $url = ([string]$ui.TxtCustomUrl.Text).Trim()
     if ($url -notmatch '^https://github\.com/([^/]+)/([^/#?]+?)(?:\.git)?/?$') {
@@ -739,6 +856,7 @@ function Add-CustomBuild {
     } else {
         Add-Log 'Build custom pronta (exe diretto).'
     }
+    if ($process -eq 'larp') { Sync-LarpRuntimeLibs $obj }
 }
 
 function Select-CustomExe {
@@ -1160,6 +1278,12 @@ function Start-SelectedGame {
             $env:VICTORY_HOME_DIR = $homePath
             $env:LARP_DATA_DIR = $dataDir
             $env:LARP_CACHE_DIR = $cacheDir
+            if ($b.process -eq 'larp') {
+                Sync-LarpRuntimeLibs $b
+                $exeDir = Split-Path -Parent (Get-ExePath $b)
+                if (Test-Path -LiteralPath (Join-Path $exeDir 'fsr')) { $env:LARP_FSR_PATH = Join-Path $exeDir 'fsr' }
+                if (Test-Path -LiteralPath (Join-Path $exeDir 'dlss')) { $env:LARP_DLSS_PATH = Join-Path $exeDir 'dlss' }
+            }
         }
     }
     if ($b.launchMode -eq 'script') {
@@ -1545,6 +1669,7 @@ $script:buildTimer.Add_Tick({
                     if (Test-Path -LiteralPath $bin) { Copy-Item -LiteralPath (Get-ExePath $b) -Destination (Join-Path $bin 'larp.exe') -Force }
                 }
             } catch { }
+            if ($b -and $b.custom -and $b.process -eq 'larp') { Sync-LarpRuntimeLibs $b }
         } else { Add-Log ((T 'msg.compileFail') + " ($code)") }
         $script:buildProc = $null
         Start-Sleep -Milliseconds 500
@@ -1622,6 +1747,7 @@ $ui.BtnBuildInstall.Add_Click({ Install-LarpRuntime })
 $ui.BtnCustomAdd.Add_Click({ Add-CustomBuild })
 $ui.BtnCustomExe.Add_Click({ Select-CustomExe })
 $ui.BtnCustomDelete.Add_Click({ Remove-CustomBuild })
+$ui.BtnImportDlls.Add_Click({ Import-Dlls })
 $ui.BtnSaveImport.Add_Click({ Import-Saves })
 $ui.BtnSaveExport.Add_Click({ Export-Saves })
 $ui.BtnSaveFolder.Add_Click({ Open-SavesFolder })

@@ -1,6 +1,6 @@
 {
-    "version":  "2.0.6",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.6/SpectreLauncherVI-launcher.zip",
-    "sha256":  "E7A4846DF3D4C7613ADA4B8C0F7EAE113F17B8E7B7D187FD540A512AA3AEF001",
-    "notes":  "Import salvataggi: profilo corretto, build custom, blocco gioco aperto, messaggio dettagliato."
+    "version":  "2.0.7",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.7/SpectreLauncherVI-launcher.zip",
+    "sha256":  "7EF6B2FD78B1EE58A47DA868FA6B84DD45A6E0996867FE57CF8BC85ABC9853D5",
+    "notes":  "Build custom LARP: import automatico DLL FSR/DLSS + pulsante Importa DLL."
 }
