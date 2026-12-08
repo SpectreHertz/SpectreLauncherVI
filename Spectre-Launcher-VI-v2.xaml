@@ -296,6 +296,10 @@
                 <Button x:Name="BtnCustomDelete" Style="{StaticResource Btn}" Tag="build.customDelete" Content="Elimina"/>
               </StackPanel>
               <Button x:Name="BtnImportDlls" Style="{StaticResource Btn}" Tag="build.importDlls" Content="Importa DLL FSR/DLSS" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Tag="build.channel" Text="Canale:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="CmbChannel" Style="{StaticResource Combo}" Width="210"/>
+              </StackPanel>
               <ListBox x:Name="LstCustomBuilds" Height="82" Margin="0,8,0,0" Background="#CC1B1730" Foreground="#F2EFFA" BorderThickness="0" FontFamily="Segoe UI" FontSize="12" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
               <TextBlock x:Name="TxtCustomStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
               <TextBlock Style="{StaticResource Section}" Tag="saves.title" Text="Salvataggi" Margin="0,18,0,0"/>

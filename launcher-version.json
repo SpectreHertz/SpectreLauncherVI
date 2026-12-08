@@ -1,6 +1,6 @@
 {
-    "version":  "2.1.1",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.1/SpectreLauncherVI-launcher.zip",
-    "sha256":  "A8FA5442C1CCFD67B0C2DA8E54FA186BACF8F424B0EAAC6A05EFC17AB0BCD3C7",
-    "notes":  "Telemetria F8: FPS/GPU/CPU/VRAM/RAM via WMI."
+    "version":  "2.1.2",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.2/SpectreLauncherVI-launcher.zip",
+    "sha256":  "99AC0A1E7E5D163A03C0C1E62D625682FF3C792B268B209F6256C15A0CF95CB1",
+    "notes":  "Build custom: canale Stabile / Pre-release-RC (esclude Linux)."
 }

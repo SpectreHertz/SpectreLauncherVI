@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.1.1'
+$script:appVersion = '2.1.2'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -140,7 +140,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','BtnImportDlls','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -160,6 +160,7 @@ $script:i18n = @{
         'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finchÃ© non la elimini.'
         'build.customAdd'='Aggiungi build'; 'build.customExe'='Imposta exe'; 'build.customDelete'='Elimina'; 'build.customEmpty'='Nessuna build custom.'
         'build.importDlls'='Importa DLL FSR/DLSS'
+        'build.channel'='Canale:'; 'build.channelStable'='Stabile (stable)'; 'build.channelPre'='Pre-release / RC'
         'msg.dllNotLarp'='Questa build non Ã¨ LARP: le DLL FSR/DLSS si applicano alle build LARP/LarpCity.'
         'msg.dllManaged'='La build LARP gestita ha giÃ  le DLL. Usa "Importa DLL" su una build custom.'
         'msg.dllImported'='Librerie FSR/DLSS (piÃ¹ D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sarÃ  disponibile.'
@@ -243,6 +244,7 @@ $script:i18n = @{
         'build.customTitle'='Custom build'; 'build.customDesc'='Add a GitHub fork: the launcher clones it, detects it, compiles it and prepares cache/data. The build stays in the list until you delete it.'
         'build.customAdd'='Add build'; 'build.customExe'='Set exe'; 'build.customDelete'='Delete'; 'build.customEmpty'='No custom builds.'
         'build.importDlls'='Import FSR/DLSS DLLs'
+        'build.channel'='Channel:'; 'build.channelStable'='Stable'; 'build.channelPre'='Pre-release / RC'
         'msg.dllNotLarp'='This build is not LARP: the FSR/DLSS DLLs apply to LARP/LarpCity builds.'
         'msg.dllManaged'='The managed LARP build already has the DLLs. Use "Import DLLs" on a custom build.'
         'msg.dllImported'='FSR/DLSS libraries (plus D3D12 and shader-replace) copied next to larp.exe. Launch the build: frame gen will be available.'
@@ -351,6 +353,14 @@ function Apply-Language([string]$lang) {
     $dict = $script:i18n[$lang]
     Set-Texts $win $dict
     $win.Title = $dict['app.title']
+    if ($ui.CmbChannel) {
+        $idx = $ui.CmbChannel.SelectedIndex
+        $ui.CmbChannel.Items.Clear()
+        [void]$ui.CmbChannel.Items.Add($dict['build.channelStable'])
+        [void]$ui.CmbChannel.Items.Add($dict['build.channelPre'])
+        if ($idx -lt 0 -or $idx -gt 1) { $idx = 0 }
+        $ui.CmbChannel.SelectedIndex = $idx
+    }
     $script:cfg.language = $lang
     Save-Config
     Update-LangButtons
@@ -512,6 +522,13 @@ function Update-Status {
         elseif ($dllOk) { $ui.BtnImportDlls.ToolTip = T 'msg.dllAlready' }
         else { $ui.BtnImportDlls.ToolTip = T 'build.importDlls' }
     }
+    if ($ui.CmbChannel) {
+        $ui.CmbChannel.IsEnabled = [bool]$b.custom
+        if ($ui.CmbChannel.Items.Count -ge 2) {
+            $want = if ([string]$b.channel -eq 'pre') { 1 } else { 0 }
+            if ($ui.CmbChannel.SelectedIndex -ne $want) { $ui.CmbChannel.SelectedIndex = $want }
+        }
+    }
 }
 
 function Update-BuildButtons {
@@ -550,13 +567,13 @@ function Set-Build([string]$id) {
     Add-Log ("$(T 'msg.selected'): $($script:cfg.builds.$id.name)")
 }
 
-function Expand-RepoArchive([string]$repoUrl, [string]$dest) {
+function Expand-RepoArchive([string]$repoUrl, [string]$dest, [string]$ref = 'HEAD') {
     $base = ($repoUrl.TrimEnd('/') -replace '\.git$', '')
     if ($base -notmatch '^https://github\.com/[^/]+/[^/]+$') { throw 'URL GitHub non valido' }
     $zip = Join-Path $env:TEMP ('spectre-repo-' + [guid]::NewGuid().ToString('N') + '.zip')
     $tmp = Join-Path $env:TEMP ('spectre-repo-' + [guid]::NewGuid().ToString('N'))
     try {
-        Invoke-WebRequest -Uri ($base + '/archive/HEAD.zip') -OutFile $zip -UseBasicParsing -TimeoutSec 300
+        Invoke-WebRequest -Uri ($base + '/archive/' + $ref + '.zip') -OutFile $zip -UseBasicParsing -TimeoutSec 300
         New-Item -ItemType Directory -Force -Path $tmp | Out-Null
         Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
         $inner = Get-ChildItem -LiteralPath $tmp -Directory -Force -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -896,6 +913,7 @@ function Add-CustomBuild {
         translate = $scriptMode
         warm = $scriptMode
         precompiled = (-not [bool]$manifestRel)
+        channel = 'stable'
     }
     $homeAbs = Join-Path $root $obj.home
     New-Item -ItemType Directory -Force -Path $homeAbs, (Join-Path $homeAbs 'cache'), (Join-Path $homeAbs 'data') | Out-Null
@@ -1267,13 +1285,36 @@ function Open-SavesFolder {
     }
 }
 
+function Get-LatestRelease($b) {
+    $repo = [string]$b.updateRepo
+    if (-not $repo) { return $null }
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' }
+    if ([string]$b.channel -eq 'pre') {
+        $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=15" -Headers $headers -TimeoutSec 20
+        $cands = @($rels | Where-Object {
+            if ($_.draft) { return $false }
+            $isLinux = ([string]$_.tag_name -match 'linux|proton') -or ([string]$_.name -match 'linux|proton')
+            if (-not $isLinux) {
+                $zips = @($_.assets | Where-Object { $_.name -match '\.zip$' })
+                if ($zips.Count -gt 0 -and @($zips | Where-Object { $_.name -notmatch 'linux|proton' }).Count -eq 0) { $isLinux = $true }
+            }
+            -not $isLinux
+        })
+        if ($cands.Count -eq 0) { $cands = @($rels | Where-Object { -not $_.draft }) }
+        return ($cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1)
+    }
+    return (Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $headers -TimeoutSec 20)
+}
+
 function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
     Add-Log (T 'msg.checking'); Set-Bar 25; Pump
     try {        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/latest" -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 10
+        $rel = Get-LatestRelease $b
+        if (-not $rel) { Add-Log 'Nessuna release trovata.'; Set-Bar 0; return }
         $tag = [string]$rel.tag_name
         $url = [string]$rel.html_url
-        Add-Log "Ultima release: $tag"
+        $pre = if ($rel.prerelease) { ' (pre-release)' } else { '' }
+        Add-Log "Ultima release$pre`: $tag"
         if ($Prompt -and $tag -and $url -and -not ($b.precompiled -and $script:buildId -eq 'larp')) {
             $ans = [System.Windows.MessageBox]::Show("Ultima release $tag per $($b.name).`n`nAprire la pagina?", 'Spectre Launcher VI - Aggiornamento', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Information)
             if ($ans -eq [System.Windows.MessageBoxResult]::Yes) { Start-Process $url }
@@ -1282,9 +1323,18 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
     if ($Fetch -and -not $b.precompiled) {
         if ($git) {
             try {
-                & $git -C (Get-RepoPath $b) fetch --quiet origin 2>$null
-                $behind = "$(& $git -C (Get-RepoPath $b) rev-list --count 'HEAD..origin/main' 2>$null)".Trim()
-                if ($behind -and [int]$behind -gt 0) { Add-Log "Upstream: $behind commit nuovi su origin/main." } else { Add-Log 'Upstream: nessun commit nuovo.' }
+                if ([string]$b.channel -eq 'pre' -and $tag) {
+                    & $git -C (Get-RepoPath $b) fetch --tags --quiet origin 2>$null
+                    $headSha = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim()
+                    $tagSha = "$(& $git -C (Get-RepoPath $b) rev-parse "$tag^{commit}" 2>$null)".Trim()
+                    if ($headSha -and $tagSha -and $headSha -ne $tagSha) { Add-Log "Upstream: release $tag disponibile." }
+                    elseif ($tagSha) { Add-Log "Upstream: gia' al tag $tag." }
+                    else { Add-Log "Upstream: tag $tag non trovato in locale." }
+                } else {
+                    & $git -C (Get-RepoPath $b) fetch --quiet origin 2>$null
+                    $behind = "$(& $git -C (Get-RepoPath $b) rev-list --count 'HEAD..origin/main' 2>$null)".Trim()
+                    if ($behind -and [int]$behind -gt 0) { Add-Log "Upstream: $behind commit nuovi su origin/main." } else { Add-Log 'Upstream: nessun commit nuovo.' }
+                }
             } catch { Add-Log 'Upstream: fetch non riuscito.' }
         } else { Add-Log 'Upstream: git non disponibile.' }
     }
@@ -1458,24 +1508,110 @@ function Compile-Selected {
     $script:buildTimer.Start()
 }
 
+function Update-PrecompiledCustom($b) {
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
+    $chan = if ([string]$b.channel -eq 'pre') { 'pre-release/RC' } else { 'stabile' }
+    Add-Log "Aggiorno $($b.name) dal canale $chan..."
+    $zip = ''
+    $stage = ''
+    try {
+        $rel = Get-LatestRelease $b
+        if (-not $rel) { throw 'nessuna release trovata' }
+        $tag = [string]$rel.tag_name
+        $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch 'linux|proton' } |
+            Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} | Select-Object -First 1
+        if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' } | Sort-Object @{Expression={ -$_.size }} | Select-Object -First 1 }
+        if (-not $asset) { throw 'nessun asset zip nella release' }
+        $zip = Join-Path $env:TEMP ('custom-pre-' + [guid]::NewGuid().ToString('N') + '.zip')
+        $stage = Join-Path $env:TEMP ('custom-pre-' + [guid]::NewGuid().ToString('N'))
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 900
+        Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+        $exeName = [IO.Path]::GetFileName([string]$b.exe)
+        $cand = Get-ChildItem -LiteralPath $stage -Recurse -File -Filter $exeName -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $cand) { $cand = Get-ChildItem -LiteralPath $stage -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+        if (-not $cand) { throw 'exe non trovato nello zip' }
+        $destExe = Get-ExePath $b
+        $destDir = Split-Path -Parent $destExe
+        New-Item -ItemType Directory -Force -Path $destDir | Out-Null
+        Copy-Item -LiteralPath $cand.FullName -Destination $destExe -Force
+        foreach ($n in @('fsr', 'dlss', 'D3D12', 'shader-replace')) {
+            $src = Get-ChildItem -LiteralPath $stage -Recurse -Directory -Filter $n -ErrorAction SilentlyContinue |
+                Where-Object { $_.Parent.Name -ieq 'bin' } | Select-Object -First 1
+            if ($src) {
+                $t = Join-Path $destDir $n
+                if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }
+                Copy-Item -LiteralPath $src.FullName -Destination $t -Recurse -Force
+            }
+        }
+        $bi = Get-BuildInfoPath $b
+        if ($bi) { @("tag=$tag", "updated=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII }
+        Add-Log "Build custom aggiornata a $tag ($($cand.Name))."
+        Update-Status
+    } catch {
+        Add-Log ('Update custom: ' + $_.Exception.Message)
+    } finally {
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Prepare-Selected {
     $b = Get-Build
     if ($b.precompiled) {
-        if ($script:buildId -eq 'larp') { Install-LarpRuntime } else { Add-Log (T 'msg.precompiled') }
+        if ($script:buildId -eq 'larp') { Install-LarpRuntime }
+        elseif ($b.custom) { Update-PrecompiledCustom $b }
+        else { Add-Log (T 'msg.precompiled') }
         return
     }
     if ($b.custom) {
         if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
         $repo = Get-RepoPath $b
+        $rel = $null
+        try { $rel = Get-LatestRelease $b } catch { }
+        $tag = if ($rel) { [string]$rel.tag_name } else { '' }
+        $channel = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
         if ($git -and (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
-            try { & $git -C $repo pull --ff-only 2>&1 | Out-Null; Add-Log 'Build custom: sorgente aggiornato.' } catch { Add-Log ('git pull: ' + $_.Exception.Message) }
+            try {
+                & $git -C $repo fetch --tags --prune origin 2>&1 | Out-Null
+                if ($channel -eq 'pre' -and $tag) {
+                    & $git -C $repo checkout --force $tag 2>&1 | Out-Null
+                    if ($LASTEXITCODE -eq 0) { Add-Log "Build custom aggiornata al tag $tag (pre-release/RC)." }
+                    else { Add-Log "Checkout tag $tag non riuscito: uso il branch."; & $git -C $repo pull --ff-only 2>&1 | Out-Null }
+                } else {
+                    & $git -C $repo remote set-head origin -a 2>&1 | Out-Null
+                    $def = "$(& $git -C $repo symbolic-ref --short refs/remotes/origin/HEAD 2>$null)".Trim()
+                    if ($def -like 'origin/*') { & $git -C $repo checkout --force ($def.Substring(7)) 2>&1 | Out-Null }
+                    else { & $git -C $repo checkout --force main 2>&1 | Out-Null }
+                    & $git -C $repo pull --ff-only 2>&1 | Out-Null
+                    Add-Log 'Build custom: sorgente aggiornato (branch).'
+                }
+            } catch { Add-Log ('git update: ' + $_.Exception.Message) }
         } elseif ($b.repoUrl) {
             Add-Log (T 'msg.customZipUpdate')
             try {
+                $rt = Join-Path $repo '.runtime'
+                $rtBak = "$rt.bak"
+                if (Test-Path -LiteralPath $rt) {
+                    if (Test-Path -LiteralPath $rtBak) { Remove-Item -LiteralPath $rtBak -Recurse -Force -ErrorAction SilentlyContinue }
+                    Move-Item -LiteralPath $rt -Destination $rtBak -Force
+                }
                 if (Test-Path -LiteralPath $repo) { Remove-Item -LiteralPath $repo -Recurse -Force -ErrorAction SilentlyContinue }
-                Expand-RepoArchive ([string]$b.repoUrl) $repo
-                Add-Log 'Build custom: sorgente aggiornato (ZIP).'
+                if ($tag) { Expand-RepoArchive ([string]$b.repoUrl) $repo ("refs/tags/" + $tag) } else { Expand-RepoArchive ([string]$b.repoUrl) $repo }
+                if (Test-Path -LiteralPath $rtBak) {
+                    if (Test-Path -LiteralPath $rt) { Remove-Item -LiteralPath $rt -Recurse -Force -ErrorAction SilentlyContinue }
+                    Move-Item -LiteralPath $rtBak -Destination $rt -Force
+                }
+                $tagText = if ($tag) { " $tag" } else { '' }
+                Add-Log "Build custom: sorgente aggiornato (ZIP$tagText)."
             } catch { Add-Log ((T 'msg.customCloneFail') + $_.Exception.Message) }
+        }
+        if ($tag) {
+            $bi = Get-BuildInfoPath $b
+            if ($bi) {
+                $keep = @()
+                if (Test-Path -LiteralPath $bi) { $keep = @(Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^(tag|commit|built|updated)=' }) }
+                @($keep + "tag=$tag" + "updated=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII
+            }
         }
         Compile-Selected
         return
@@ -1745,7 +1881,11 @@ $script:buildTimer.Add_Tick({
             try {
                 if ($git) { $head = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() }
                 $bi = Get-BuildInfoPath $b
-                if ($bi) { @("commit=$head", "built=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII }
+                if ($bi) {
+                    $keep = @()
+                    if (Test-Path -LiteralPath $bi) { $keep = @(Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^(commit|built)=' }) }
+                    @($keep + "commit=$head" + "built=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII
+                }
                 if ($b.launchMode -eq 'cmd') {
                     $rt = Get-RuntimePath $b
                     $bin = Join-Path $rt 'bin'
@@ -1831,6 +1971,15 @@ $ui.BtnCustomAdd.Add_Click({ Add-CustomBuild })
 $ui.BtnCustomExe.Add_Click({ Select-CustomExe })
 $ui.BtnCustomDelete.Add_Click({ Remove-CustomBuild })
 $ui.BtnImportDlls.Add_Click({ Import-Dlls })
+$ui.CmbChannel.Add_SelectionChanged({
+    $b = Get-Build
+    if ($b -and $b.custom) {
+        $b.channel = if ($ui.CmbChannel.SelectedIndex -eq 1) { 'pre' } else { 'stable' }
+        Save-Config
+        $ch = if ($b.channel -eq 'pre') { 'pre-release/RC' } else { 'stable' }
+        Add-Log ("Canale aggiornamenti $($b.name): $ch")
+    }
+})
 $ui.BtnSaveImport.Add_Click({ Import-Saves })
 $ui.BtnSaveExport.Add_Click({ Export-Saves })
 $ui.BtnSaveFolder.Add_Click({ Open-SavesFolder })
