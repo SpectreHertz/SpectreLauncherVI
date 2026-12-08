@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.0.4'
+$script:appVersion = '2.0.5'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -198,7 +198,7 @@ $script:i18n = @{
         'msg.selectGame'='Seleziona la cartella del gioco per iniziare.'; 'msg.gameMissing'='Cartella del gioco non impostata. Vai in Impostazioni.'
         'msg.precompiled'='Build precompilata: usa l''installer o la release per aggiornarla.'
         'msg.precompiledUpdated'='Build precompilata: installata {0} - aggiornata (ultima release {1}).'
-        'msg.precompiledNew'='Build precompilata: installata {0} - nuova release {1} disponibile; usa installer o release.'
+        'msg.precompiledNew'='Build precompilata: installata {0} - nuova release {1} disponibile.'
         'msg.larpClose'='LARP: chiudilo con Alt+F4 o dalla X. Il launcher non forza la chiusura, per non perdere la cache delle pipeline.'
     }
     en = @{
@@ -272,7 +272,7 @@ $script:i18n = @{
         'msg.selectGame'='Select the game folder to start.'; 'msg.gameMissing'='Game folder not set. Open Settings.'
         'msg.precompiled'='Precompiled build: use the installer or release to update it.'
         'msg.precompiledUpdated'='Precompiled build: installed {0} - up to date (latest release {1}).'
-        'msg.precompiledNew'='Precompiled build: installed {0} - new release {1} available; use the installer or release.'
+        'msg.precompiledNew'='Precompiled build: installed {0} - new release {1} available.'
         'msg.larpClose'='LARP: close it with Alt+F4 or the X. The launcher does not force-close it, to avoid losing the pipeline cache.'
     }
 }
@@ -456,13 +456,13 @@ function Update-Status {
     $pre = [bool]$b.precompiled
     $manifestExists = Test-Path -LiteralPath (Get-ManifestPath $b)
     $ui.BtnBuildCompile.IsEnabled = (-not $pre) -and $manifestExists
-    $ui.BtnUpdateAll.IsEnabled = (-not $pre) -and $manifestExists
+    $ui.BtnUpdateAll.IsEnabled = ((-not $pre) -and $manifestExists) -or ($script:buildId -eq 'larp')
 
     $ui.BtnPlay.IsEnabled = -not $running
     $ui.BtnClose.IsEnabled = $running
     $larp = ($script:buildId -eq 'larp')
-    $ui.BtnBuildInstall.IsEnabled = $larp -and -not $pre
-    if ($larp -and $pre) { $ui.BtnBuildInstall.ToolTip = T 'msg.precompiled' } else { $ui.BtnBuildInstall.ToolTip = '' }
+    $ui.BtnBuildInstall.IsEnabled = $larp
+    $ui.BtnBuildInstall.ToolTip = if ($larp) { T 'build.installDesc' } else { '' }
     $scriptMode = ($b.launchMode -eq 'script')
     $ui.BtnTranslate.IsEnabled = $scriptMode
     $ui.BtnWarm.IsEnabled = $scriptMode
@@ -1046,7 +1046,7 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
         $tag = [string]$rel.tag_name
         $url = [string]$rel.html_url
         Add-Log "Ultima release: $tag"
-        if ($Prompt -and $tag -and $url) {
+        if ($Prompt -and $tag -and $url -and -not ($b.precompiled -and $script:buildId -eq 'larp')) {
             $ans = [System.Windows.MessageBox]::Show("Ultima release $tag per $($b.name).`n`nAprire la pagina?", 'Spectre Launcher VI - Aggiornamento', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Information)
             if ($ans -eq [System.Windows.MessageBoxResult]::Yes) { Start-Process $url }
         }
@@ -1077,7 +1077,13 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
                 }
             }
             if ($updated) { Add-Log ((T 'msg.precompiledUpdated') -f $installed, $tag) }
-            else { Add-Log ((T 'msg.precompiledNew') -f $installed, $tag) }
+            else {
+                Add-Log ((T 'msg.precompiledNew') -f $installed, $tag)
+                if ($Prompt -and $b.precompiled -and $script:buildId -eq 'larp') {
+                    $ans = [System.Windows.MessageBox]::Show("Aggiornamento LARP disponibile: $tag (installato $installed).`n`nAggiornare ora? Salvataggi, cache e impostazioni restano.", 'Spectre Launcher VI - LARP', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
+                    if ($ans -eq [System.Windows.MessageBoxResult]::Yes) { Install-LarpRuntime }
+                }
+            }
         } else { Add-Log (T 'msg.precompiled') }
     } else {
         if ($st.Need) { Add-Log ((T 'msg.buildNeed') + ': ' + $st.Why) } else { Add-Log (T 'msg.buildOK') }
@@ -1189,7 +1195,10 @@ function Compile-Selected {
 
 function Prepare-Selected {
     $b = Get-Build
-    if ($b.precompiled) { Add-Log (T 'msg.precompiled'); return }
+    if ($b.precompiled) {
+        if ($script:buildId -eq 'larp') { Install-LarpRuntime } else { Add-Log (T 'msg.precompiled') }
+        return
+    }
     if ($b.custom) {
         if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
         $repo = Get-RepoPath $b
@@ -1290,47 +1299,108 @@ function Open-LauncherFolder { Start-Process explorer.exe $root }
 
 function Install-LarpRuntime {
     $b = $script:cfg.builds.larp
+    if (-not $b) { Add-Log 'Build LARP non configurata.'; return }
+    if (Get-Process -Name 'larp' -ErrorAction SilentlyContinue) {
+        Add-Log 'Chiudi LARP prima di aggiornare il runtime.'
+        [System.Windows.MessageBox]::Show('Chiudi LARP prima di aggiornare il runtime.', 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
     Add-Log 'Download runtime LARP...'
     Set-Bar 10; Pump
+    $tmp = ''
+    $stage = ''
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/latest" -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 15
+        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/latest" -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 20
         $tag = [string]$rel.tag_name
-        $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' } | Sort-Object { if ($_.name -match 'fix|FULL') { 0 } else { 1 } } | Select-Object -First 1
+        $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' } | Sort-Object { if ($_.name -match 'FULL') { 0 } else { 1 } } | Select-Object -First 1
         if (-not $asset) { throw 'nessun asset zip nella release' }
         $tmp = Join-Path $env:TEMP ('larp-runtime-' + [guid]::NewGuid().ToString('N') + '.zip')
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmp -UseBasicParsing -TimeoutSec 600
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmp -UseBasicParsing -TimeoutSec 900
         Set-Bar 55; Pump
+        $stage = Join-Path $env:TEMP ('larp-runtime-' + [guid]::NewGuid().ToString('N'))
+        Expand-Archive -LiteralPath $tmp -DestinationPath $stage -Force
+        $srcRoot = $stage
+        if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'series-s.cmd'))) {
+            $sub = Get-ChildItem -LiteralPath $stage -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'series-s.cmd') } | Select-Object -First 1
+            if ($sub) { $srcRoot = $sub.FullName }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'series-s.cmd'))) { throw 'series-s.cmd non trovato nello zip' }
+
         $dest = if ($b.runtime) { Join-Path $root $b.runtime } else { Join-Path $root 'run-larp' }
-        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
         New-Item -ItemType Directory -Force -Path $dest | Out-Null
-        Expand-Archive -LiteralPath $tmp -DestinationPath $dest -Force
-        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+
+        # Backup leggero dei file utente (niente cache) prima dell'update.
+        $oldTag = Get-BuildInfoTag $b
+        if (-not $oldTag) { $oldTag = Get-BuildVersion $b }
+        $bk = Join-Path $root ('backup\larp-' + (($oldTag -replace '[^A-Za-z0-9._-]', '-')) + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        New-Item -ItemType Directory -Force -Path $bk | Out-Null
+        foreach ($f in @('options.ini', 'bindings.ini', 'game-dir.txt', 'BUILD.txt')) {
+            $p = Join-Path $dest $f
+            if (Test-Path -LiteralPath $p) { Copy-Item -LiteralPath $p -Destination (Join-Path $bk $f) -Force -ErrorAction SilentlyContinue }
+        }
+        $lpOld = Join-Path $dest 'bin\launch.ps1'
+        if (Test-Path -LiteralPath $lpOld) { Copy-Item -LiteralPath $lpOld -Destination (Join-Path $bk 'launch.ps1') -Force -ErrorAction SilentlyContinue }
+
+        # Copia i file nuovi preservando dati, cache, log, backup e configurazioni utente.
+        # bin\launch.ps1 NON viene sovrascritto: contiene la patch FSR 3.1/borderless/overlay.
+        $preserve = @('data', 'cache', 'logs', 'backups', 'game-dir.txt', 'options.ini', 'bindings.ini')
+        $binDest = Join-Path $dest 'bin'
+        Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
+            if ($preserve -contains $_.Name) { return }
+            if ($_.Name -ieq 'bin') {
+                New-Item -ItemType Directory -Force -Path $binDest | Out-Null
+                Get-ChildItem -LiteralPath $_.FullName -Force | ForEach-Object {
+                    if ($_.Name -ieq 'launch.ps1') { return }
+                    $target = Join-Path $binDest $_.Name
+                    if ($_.PSIsContainer) {
+                        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
+                        Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force
+                    } else {
+                        Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+                    }
+                }
+            } else {
+                $target = Join-Path $dest $_.Name
+                if ($_.PSIsContainer) {
+                    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
+                    Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force
+                } else {
+                    Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+                }
+            }
+        }
+
         $rt = $dest
         if (-not (Test-Path -LiteralPath (Join-Path $rt 'series-s.cmd'))) {
             $sub = Get-ChildItem -LiteralPath $dest -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'series-s.cmd') } | Select-Object -First 1
             if ($sub) { $rt = $sub.FullName }
         }
-        if (-not (Test-Path -LiteralPath (Join-Path $rt 'series-s.cmd'))) { throw 'series-s.cmd non trovato nello zip' }
         $b.runtime = $rt.Replace($root + '\', '')
         $gd = Join-Path $rt 'game-dir.txt'
         if (-not (Test-Path -LiteralPath $gd)) { Set-Content -LiteralPath $gd -Value $script:cfg.gameDir -Encoding ASCII }
-        $built = Get-ExePath $b
-        if (Test-Path -LiteralPath $built) {
-            $bin = Join-Path $rt 'bin'
-            New-Item -ItemType Directory -Force -Path $bin | Out-Null
-            Copy-Item -LiteralPath $built -Destination (Join-Path $bin 'larp.exe') -Force
-            Add-Log 'larp.exe compilato copiato nel runtime.'
-        }
+
+        $exe = Join-Path $rt 'bin\larp.exe'
+        $sha = if (Test-Path -LiteralPath $exe) { (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash } else { '' }
+        $ver = ($tag -replace '^v', '' -replace '^amd-', '')
         $bi = Get-BuildInfoPath $b
-        @("release=$tag", "installed=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII
+        $lines = @("version=$ver", "tag=$tag", "installed=$((Get-Date).ToString('o'))")
+        if ($sha) { $lines += "exe_sha256=$sha" }
+        $lines += 'note=FSR 3.1 forced; borderless; perf overlay; settings preserved'
+        Set-Content -LiteralPath $bi -Value $lines -Encoding ASCII
         Save-Config
         Set-Bar 100; Pump
-        Add-Log "Runtime LARP installato: $tag ($rt)"
+        Add-Log "Runtime LARP aggiornato: $tag ($rt)"
+        Add-Log "Backup configurazioni precedenti: $bk"
         Update-Status
+        [System.Windows.MessageBox]::Show("LARP aggiornato a $tag.`n`nSalvataggi, cache e impostazioni sono stati preservati.", 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
     } catch {
         Add-Log ('Runtime LARP: ' + $_.Exception.Message)
+        [System.Windows.MessageBox]::Show(('Aggiornamento LARP non riuscito: ' + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
         Set-Bar 0
+    } finally {
+        if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+        if ($stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
