@@ -2,7 +2,9 @@ param(
     [ValidateSet('translate', 'warm', 'play')]
     [string]$Mode = 'play',
     [switch]$WarmAll,
-    [string]$BuildId = 'revictory'
+    [string]$BuildId = 'revictory',
+    [ValidateSet('series-s', 'series-x')]
+    [string]$Console = 'series-s'
 )
 $ErrorActionPreference = 'Stop'
 $root = if ((Split-Path -Leaf $PSScriptRoot) -eq 'scripts') { Split-Path -Parent $PSScriptRoot } else { $PSScriptRoot }
@@ -33,7 +35,7 @@ else { Remove-Item Env:VICTORY_FIDELITYFX_DIR -ErrorAction SilentlyContinue }
 
 New-Item -ItemType Directory -Force -Path $home_, (Join-Path $home_ 'cache'), (Join-Path $home_ 'data') | Out-Null
 
-$args = @('-Exe', $game, '-Console', 'series-s', '-Fsr3', 'quality', '-Build', 'release')
+$args = @('-Exe', $game, '-Console', $Console, '-Fsr3', 'quality', '-Build', 'release')
 switch ($Mode) {
     'translate' { $args += '-Shaders' }
     'warm' {

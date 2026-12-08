@@ -2,7 +2,9 @@ param(
     [switch]$ClearCaches,
     [switch]$NoBackup,
     [switch]$NoUpdateCheck,
-    [string]$BuildId = 'revictory'
+    [string]$BuildId = 'revictory',
+    [ValidateSet('series-s', 'series-x')]
+    [string]$Console = 'series-s'
 )
 $ErrorActionPreference = 'Continue'
 
@@ -134,7 +136,7 @@ if (-not $NoUpdateCheck) {
 # La traduzione shader e il warm delle pipeline restano nella pagina
 # "Pipelines e Shader" del launcher. Al primo avvio il gioco compila da solo
 # quello che serve, mostrando l'avanzamento.
-& (Join-Path $repo 'scripts\play.ps1') -Exe $game -Console series-s -Fsr3 quality -Build release -Log -Borderless -DualSense -More @{
+& (Join-Path $repo 'scripts\play.ps1') -Exe $game -Console $Console -Fsr3 quality -Build release -Log -Borderless -DualSense -More @{
     VICTORY_FSR_FRAMEGEN = '0'
     VICTORY_DSTORAGE_PRIORITY = 'normal'
     VICTORY_LOD_SCALE = '0.65'

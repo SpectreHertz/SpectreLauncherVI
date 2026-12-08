@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.1.6'
+$script:appVersion = '2.1.7'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -140,7 +140,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbConsole','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -164,6 +164,7 @@ $script:i18n = @{
         'msg.customZipInvalid'='Lo ZIP non contiene un Cargo.toml ne'' un eseguibile.'
         'build.importDlls'='Importa DLL FSR/DLSS'
         'build.channel'='Canale:'; 'build.channelStable'='Stabile (stable)'; 'build.channelPre'='Pre-release / RC'
+        'build.console'='Avvio:'; 'build.consoleS'='Series S'; 'build.consoleX'='Series X'
         'build.releaseLink'='Link release/tag (facoltativo):'
         'build.installRelease'='Installa release da link'
         'msg.releaseOnlyCustom'='Seleziona una build custom.'
@@ -257,6 +258,7 @@ $script:i18n = @{
         'msg.customZipInvalid'='The ZIP contains neither a Cargo.toml nor an executable.'
         'build.importDlls'='Import FSR/DLSS DLLs'
         'build.channel'='Channel:'; 'build.channelStable'='Stable'; 'build.channelPre'='Pre-release / RC'
+        'build.console'='Launch:'; 'build.consoleS'='Series S'; 'build.consoleX'='Series X'
         'build.releaseLink'='Release/tag link (optional):'
         'build.installRelease'='Install release from link'
         'msg.releaseOnlyCustom'='Select a custom build.'
@@ -378,6 +380,14 @@ function Apply-Language([string]$lang) {
         [void]$ui.CmbChannel.Items.Add($dict['build.channelPre'])
         if ($idx -lt 0 -or $idx -gt 1) { $idx = 0 }
         $ui.CmbChannel.SelectedIndex = $idx
+    }
+    if ($ui.CmbConsole) {
+        $ci = $ui.CmbConsole.SelectedIndex
+        $ui.CmbConsole.Items.Clear()
+        [void]$ui.CmbConsole.Items.Add($dict['build.consoleS'])
+        [void]$ui.CmbConsole.Items.Add($dict['build.consoleX'])
+        if ($ci -lt 0 -or $ci -gt 1) { $ci = 0 }
+        $ui.CmbConsole.SelectedIndex = $ci
     }
     $script:cfg.language = $lang
     Save-Config
@@ -545,6 +555,14 @@ function Update-Status {
         if ($ui.CmbChannel.Items.Count -ge 2) {
             $want = if ([string]$b.channel -eq 'pre') { 1 } else { 0 }
             if ($ui.CmbChannel.SelectedIndex -ne $want) { $ui.CmbChannel.SelectedIndex = $want }
+        }
+    }
+    if ($ui.CmbConsole) {
+        $supportsConsole = @('larp', 'victory') -contains [string]$b.process
+        $ui.CmbConsole.IsEnabled = $supportsConsole
+        if ($ui.CmbConsole.Items.Count -ge 2) {
+            $wantC = if ([string]$b.console -eq 'series-x') { 1 } else { 0 }
+            if ($ui.CmbConsole.SelectedIndex -ne $wantC) { $ui.CmbConsole.SelectedIndex = $wantC }
         }
     }
 }
@@ -932,6 +950,7 @@ function Add-CustomBuild {
         warm = $scriptMode
         precompiled = (-not [bool]$manifestRel)
         channel = 'stable'
+        console = 'series-s'
     }
     $homeAbs = Join-Path $root $obj.home
     New-Item -ItemType Directory -Force -Path $homeAbs, (Join-Path $homeAbs 'cache'), (Join-Path $homeAbs 'data') | Out-Null
@@ -1055,6 +1074,7 @@ function Add-CustomZip {
         warm = $scriptMode
         precompiled = (-not [bool]$manifestRel)
         channel = 'stable'
+        console = 'series-s'
     }
     $homeAbs = Join-Path $root $obj.home
     New-Item -ItemType Directory -Force -Path $homeAbs, (Join-Path $homeAbs 'cache'), (Join-Path $homeAbs 'data') | Out-Null
@@ -1574,14 +1594,15 @@ function Start-SelectedGame {
             }
         }
     }
+    $console = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }
     if ($b.launchMode -eq 'script') {
         $script = Join-Path $root $b.launchScript
         if (-not (Test-Path -LiteralPath $script)) { Add-Log "Script assente: $script"; return }
         $env:VICTORY_GAME_DIR = [string]$script:cfg.gameDir
         $env:VICTORY_REPO_DIR = (Get-RepoPath $b)
         $env:VICTORY_HOME_DIR = (Get-HomePath $b)
-        Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -NoBackup -NoUpdateCheck -BuildId $script:buildId" -WindowStyle Hidden
-        Add-Log "Avvio $($b.name)..."
+        Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -NoBackup -NoUpdateCheck -BuildId $script:buildId -Console $console" -WindowStyle Hidden
+        Add-Log "Avvio $($b.name) ($console)..."
     } elseif ($b.launchMode -eq 'exe') {
         $exe = Get-ExePath $b
         if (-not (Test-Path -LiteralPath $exe)) { Add-Log ("Exe assente: " + $exe); return }
@@ -1589,14 +1610,29 @@ function Start-SelectedGame {
         $argLine = [string]$b.launchArgs
         if ($argLine) {
             $argLine = $argLine.Replace('{game}', $gameExe).Replace('{gameDir}', [string]$script:cfg.gameDir).Replace('{repo}', (Get-RepoPath $b))
+        }
+        if (@('larp', 'victory') -contains [string]$b.process) {
+            if ($argLine -match '--console\s+\S+') {
+                $argLine = $argLine -replace '--console\s+\S+', "--console $console"
+            } elseif ($argLine -match '^\s*run\b') {
+                $argLine = [regex]::Replace($argLine, '^(\s*run)\b', ('$1' + ' --console ' + $console))
+            }
+        }
+        if ($argLine) {
             Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory (Get-RepoPath $b)
         } else {
             Start-Process -FilePath $exe -WorkingDirectory (Get-RepoPath $b)
         }
-        Add-Log "Avvio $($b.name)..."
+        Add-Log "Avvio $($b.name) ($console)..."
     } else {
         $rt = Get-RuntimePath $b
-        $cmd = Join-Path $rt $b.launchScript
+        $launchFile = [string]$b.launchScript
+        if ($console -eq 'series-x' -and (Test-Path -LiteralPath (Join-Path $rt 'series-x.cmd'))) {
+            $launchFile = 'series-x.cmd'
+        } elseif ($console -eq 'series-x') {
+            Add-Log "series-x.cmd assente: uso la modalita' Series S."
+        }
+        $cmd = Join-Path $rt $launchFile
         if (-not (Test-Path -LiteralPath $cmd)) { Add-Log (T 'msg.larpMissing'); [System.Windows.MessageBox]::Show((T 'msg.larpMissing'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null; return }
         $gd = Join-Path $rt 'game-dir.txt'
         $gdNow = if (Test-Path -LiteralPath $gd) { (Get-Content -LiteralPath $gd -TotalCount 1) } else { '' }
@@ -1606,7 +1642,7 @@ function Start-SelectedGame {
         }
         Add-Log 'LARP: FSR 3.1 forzato (LARP_FSR_VERSION=3).'
         Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "`"$cmd`"" -WorkingDirectory $rt -WindowStyle Normal
-        Add-Log "Avvio $($b.name)..."
+        Add-Log "Avvio $($b.name) ($console)..."
     }
     Set-Bar 100; Pump
     Start-Sleep -Milliseconds 600
@@ -1642,9 +1678,10 @@ function Rebuild-Selected {
     if ($b.launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }
     $run = Join-Path $root 'RUN-REVICTORY.ps1'
     $bid = $script:buildId
-    $cmd = "& '$run' -Mode translate -BuildId '$bid'; & '$run' -Mode warm -WarmAll -BuildId '$bid'"
+    $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }
+    $cmd = "& '$run' -Mode translate -BuildId '$bid' -Console '$con'; & '$run' -Mode warm -WarmAll -BuildId '$bid' -Console '$con'"
     Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"$cmd`""
-    Add-Log 'Rigenerazione avviata (translate + warm).'
+    Add-Log "Rigenerazione avviata (translate + warm, $con)."
 }
 
 function Compile-Selected {
@@ -2225,6 +2262,15 @@ $ui.CmbChannel.Add_SelectionChanged({
         Add-Log ("Canale aggiornamenti $($b.name): $ch")
     }
 })
+$ui.CmbConsole.Add_SelectionChanged({
+    $b = Get-Build
+    if ($b) {
+        $b.console = if ($ui.CmbConsole.SelectedIndex -eq 1) { 'series-x' } else { 'series-s' }
+        Save-Config
+        $cn = if ($b.console -eq 'series-x') { 'Series X' } else { 'Series S' }
+        Add-Log ("Avvio $($b.name): $cn")
+    }
+})
 $ui.BtnInstallRelease.Add_Click({ Install-ReleaseFromLink })
 $ui.BtnSaveImport.Add_Click({ Import-Saves })
 $ui.BtnSaveExport.Add_Click({ Export-Saves })
@@ -2233,8 +2279,8 @@ $ui.LstCustomBuilds.Add_SelectionChanged({ $it = $ui.LstCustomBuilds.SelectedIte
 $ui.BtnCheckUpdates.Add_Click({ Check-BuildUpdate (Get-Build) -Fetch -Prompt })
 $ui.BtnUpdateAll.Add_Click({ Prepare-Selected })
 $ui.BtnBackup.Add_Click({ Add-Log 'Backup salvataggi...'; Set-Bar 30; Pump; Backup-Saves (Get-Build); Set-Bar 100; Add-Log (T 'msg.backupDone'); Update-Status; Start-Sleep -Milliseconds 400; Set-Bar 0 })
-$ui.BtnTranslate.Add_Click({ if ((Get-Build).launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode translate -BuildId '$($script:buildId)'`"" })
-$ui.BtnWarm.Add_Click({ if ((Get-Build).launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode warm -WarmAll -BuildId '$($script:buildId)'`"" })
+$ui.BtnTranslate.Add_Click({ $b = Get-Build; if ($b.launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode translate -BuildId '$($script:buildId)' -Console '$con'`"" })
+$ui.BtnWarm.Add_Click({ $b = Get-Build; if ($b.launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode warm -WarmAll -BuildId '$($script:buildId)' -Console '$con'`"" })
 $ui.BtnRebuild.Add_Click({ Rebuild-Selected })
 $ui.BtnClear.Add_Click({ Clear-Caches })
 $ui.BtnPaging.Add_Click({ Patch-Paging })
