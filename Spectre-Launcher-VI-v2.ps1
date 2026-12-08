@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.0.7'
+$script:appVersion = '2.0.8'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -113,6 +113,15 @@ if ($bgPath -and (Test-Path -LiteralPath $bgPath)) {
         $brush.Stretch = [System.Windows.Media.Stretch]::UniformToFill
         $win.FindName('BgBorder').Background = $brush
     } catch { }
+} else {
+    try {
+        $bg = New-Object System.Windows.Media.LinearGradientBrush
+        $bg.StartPoint = New-Object System.Windows.Point(0, 0)
+        $bg.EndPoint = New-Object System.Windows.Point(1, 1)
+        $bg.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString('#1B1730'), 0)))
+        $bg.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString('#0B0A14'), 1)))
+        $win.FindName('BgBorder').Background = $bg
+    } catch { }
 }
 if (Test-Path -LiteralPath $icoPath) {
     try {
@@ -146,6 +155,7 @@ $script:i18n = @{
         'msg.dllManaged'='La build LARP gestita ha già le DLL. Usa "Importa DLL" su una build custom.'
         'msg.dllImported'='Librerie FSR/DLSS (più D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sarà disponibile.'
         'msg.dllImportFail'='Import DLL non riuscito. Serve una build LARP/LarpCity o una release con lo zip FULL.'
+        'msg.dllAlready'='Le DLL FSR/DLSS sono già presenti e corrette per questa build.'
         'msg.customUrlInvalid'='Link GitHub non valido. Usa https://github.com/utente/repo.'
         'msg.customCloning'='Clono la build da GitHub...'; 'msg.customCloneFail'='Clone fallito: '
         'msg.customNoBuild'='Nessun Cargo.toml o eseguibile trovato nel repository.'
@@ -154,7 +164,7 @@ $script:i18n = @{
         'msg.customNoGitZip'='Git non disponibile: scarico lo ZIP del repository da GitHub...'
         'msg.customZipFallback'='Clone git non riuscito: scarico lo ZIP da GitHub...'
         'msg.customZipUpdate'='Aggiornamento build custom via ZIP GitHub...'
-        'saves.title'='Salvataggi'; 'saves.desc'='Importa da una cartella o ZIP (anche un backup) oppure esporta i salvataggi della build selezionata.'
+        'saves.title'='Salvataggi'; 'saves.desc'='Importa da una cartella o ZIP (anche un backup) oppure esporta i salvataggi della build selezionata. Per un profilo completo servono sia "saves" sia "storage".'
         'saves.import'='Importa salvataggi'; 'saves.export'='Esporta salvataggi'; 'saves.folder'='Apri cartella'
         'msg.savesChoose'='Importare da un file ZIP (Sì) o da una cartella (No)?'
         'msg.savesPickZip'='Scegli il file ZIP dei salvataggi'
@@ -168,6 +178,7 @@ $script:i18n = @{
         'msg.savesNone'='Nessun salvataggio trovato per questa build. Avvia il gioco almeno una volta o importa un backup.'
         'msg.savesCloseGame'='Chiudi il gioco prima di importare i salvataggi.'
         'msg.savesNoProfile'='Profilo di salvataggio non trovato. Avvia il gioco almeno una volta, poi reimporta; oppure zippa la cartella del profilo che contiene "saves".'
+        'msg.savesStorageMissing'='Manca la cartella "storage": il gioco puo'' vedere il profilo come vuoto e sovrascriverlo. Zippa la cartella profilo completa (che contiene "saves" e "storage") e reimporta.'
         'msg.customToolchain'='Per compilare servono Rust e Visual Studio Build Tools (C++).'
         'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Può richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Installazione prerequisiti non completata.'
@@ -227,6 +238,7 @@ $script:i18n = @{
         'msg.dllManaged'='The managed LARP build already has the DLLs. Use "Import DLLs" on a custom build.'
         'msg.dllImported'='FSR/DLSS libraries (plus D3D12 and shader-replace) copied next to larp.exe. Launch the build: frame gen will be available.'
         'msg.dllImportFail'='DLL import failed. A LARP/LarpCity build or a release with the FULL zip is required.'
+        'msg.dllAlready'='The FSR/DLSS DLLs are already present and correct for this build.'
         'msg.customUrlInvalid'='Invalid GitHub link. Use https://github.com/user/repo.'
         'msg.customCloning'='Cloning the build from GitHub...'; 'msg.customCloneFail'='Clone failed: '
         'msg.customNoBuild'='No Cargo.toml or executable found in the repository.'
@@ -235,7 +247,7 @@ $script:i18n = @{
         'msg.customNoGitZip'='Git not available: downloading the repository ZIP from GitHub...'
         'msg.customZipFallback'='Git clone failed: downloading the ZIP from GitHub...'
         'msg.customZipUpdate'='Updating custom build via GitHub ZIP...'
-        'saves.title'='Saves'; 'saves.desc'='Import from a folder or ZIP (even a backup) or export the selected build saves.'
+        'saves.title'='Saves'; 'saves.desc'='Import from a folder or ZIP (even a backup) or export the selected build saves. A full profile needs both "saves" and "storage".'
         'saves.import'='Import saves'; 'saves.export'='Export saves'; 'saves.folder'='Open folder'
         'msg.savesChoose'='Import from a ZIP file (Yes) or from a folder (No)?'
         'msg.savesPickZip'='Choose the saves ZIP file'
@@ -249,6 +261,7 @@ $script:i18n = @{
         'msg.savesNone'='No saves found for this build. Start the game once or import a backup.'
         'msg.savesCloseGame'='Close the game before importing saves.'
         'msg.savesNoProfile'='Save profile not found. Start the game once, then import again; or zip the profile folder that contains "saves".'
+        'msg.savesStorageMissing'='The "storage" folder is missing: the game may see the profile as empty and overwrite it. Zip the full profile folder (containing both "saves" and "storage") and import again.'
         'msg.customToolchain'='Rust and Visual Studio Build Tools (C++) are required to compile.'
         'msg.customToolchainInstall'='Missing prerequisites. Install them now with winget? This may require admin, several GB and a restart.'
         'msg.customToolchainFail'='Prerequisite installation did not complete.'
@@ -482,6 +495,14 @@ function Update-Status {
     $ui.BtnWarm.IsEnabled = $scriptMode
     $ui.BtnRebuild.IsEnabled = $scriptMode
     $ui.BtnClear.IsEnabled = $true
+    $isLarpCustom = [bool]$b.custom -and ($b.process -eq 'larp' -or ([IO.Path]::GetFileNameWithoutExtension([string]$b.exe) -eq 'larp'))
+    $dllOk = $isLarpCustom -and (Test-LarpRuntimeLibs $b)
+    if ($ui.BtnImportDlls) {
+        $ui.BtnImportDlls.IsEnabled = $isLarpCustom -and -not $dllOk
+        if (-not $isLarpCustom) { $ui.BtnImportDlls.ToolTip = T 'msg.dllNotLarp' }
+        elseif ($dllOk) { $ui.BtnImportDlls.ToolTip = T 'msg.dllAlready' }
+        else { $ui.BtnImportDlls.ToolTip = T 'build.importDlls' }
+    }
 }
 
 function Update-BuildButtons {
@@ -626,6 +647,28 @@ function Get-ChiudiScriptRel {
     return 'scripts\CHIUDI-REVICTORY.ps1'
 }
 
+function Test-LarpRuntimeLibs($b) {
+    if (-not $b) { return $false }
+    $exeName = ''
+    try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
+    if ($b.process -ne 'larp' -and $exeName -ne 'larp') { return $false }
+    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    if (-not $exeDir -or -not (Test-Path -LiteralPath $exeDir)) { return $false }
+    $required = @(
+        'fsr\amd_fidelityfx_framegeneration_dx12.dll',
+        'fsr\amd_fidelityfx_upscaler_dx12.dll',
+        'fsr\amd_fidelityfx_loader_dx12.dll',
+        'D3D12\D3D12Core.dll'
+    )
+    foreach ($r in $required) {
+        if (-not (Test-Path -LiteralPath (Join-Path $exeDir $r))) { return $false }
+    }
+    $sr = Join-Path $exeDir 'shader-replace'
+    if (-not (Test-Path -LiteralPath $sr)) { return $false }
+    if (-not (Test-Path -Path (Join-Path $sr '*.dxil'))) { return $false }
+    return $true
+}
+
 function Sync-LarpRuntimeLibs($b) {
     if (-not $b -or -not $b.custom) { return }
     $exeName = ''
@@ -636,11 +679,11 @@ function Sync-LarpRuntimeLibs($b) {
     if (-not $exeDir) { return }
     New-Item -ItemType Directory -Force -Path $exeDir | Out-Null
     $names = @('fsr', 'dlss', 'D3D12', 'shader-replace')
-    $missing = @($names | Where-Object { -not (Test-Path -LiteralPath (Join-Path $exeDir $_)) })
-    if ($missing.Count -eq 0) { return }
+    if (Test-LarpRuntimeLibs $b) { return }
     $cache = Join-Path $repo '.runtime'
     $cacheBin = Join-Path $cache 'bin'
-    if (-not (Test-Path -LiteralPath (Join-Path $cacheBin 'fsr'))) {
+    $cacheFsr = Join-Path $cacheBin 'fsr\amd_fidelityfx_framegeneration_dx12.dll'
+    if (-not (Test-Path -LiteralPath $cacheFsr)) {
         $localBin = Join-Path $repo 'bin'
         if (Test-Path -LiteralPath (Join-Path $localBin 'fsr')) {
             New-Item -ItemType Directory -Force -Path $cacheBin | Out-Null
@@ -683,7 +726,7 @@ function Sync-LarpRuntimeLibs($b) {
             } catch { Add-Log ('Librerie LARP: ' + $_.Exception.Message) }
         }
     }
-    if (-not (Test-Path -LiteralPath (Join-Path $cacheBin 'fsr'))) {
+    if (-not (Test-Path -LiteralPath $cacheFsr)) {
         $donorHome = Get-HomePath $script:cfg.builds.larp
         $donorBin = if ($donorHome) { Join-Path $donorHome 'bin' } else { '' }
         if ($donorBin -and (Test-Path -LiteralPath (Join-Path $donorBin 'fsr'))) {
@@ -720,10 +763,14 @@ function Import-Dlls {
         [System.Windows.MessageBox]::Show((T 'msg.dllManaged'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
         return
     }
+    if (Test-LarpRuntimeLibs $b) {
+        [System.Windows.MessageBox]::Show((T 'msg.dllAlready'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Update-Status
+        return
+    }
     Add-Log "Importo le DLL FSR/DLSS in $($b.name)..."
     Sync-LarpRuntimeLibs $b
-    $exeDir = Split-Path -Parent (Get-ExePath $b)
-    $ok = (Test-Path -LiteralPath (Join-Path $exeDir 'fsr')) -and (Test-Path -LiteralPath (Join-Path $exeDir 'dlss'))
+    $ok = Test-LarpRuntimeLibs $b
     Update-Status
     if ($ok) {
         $ui.TxtCustomStatus.Text = (T 'msg.dllImported')
@@ -1060,7 +1107,11 @@ function Find-SavesSource([string]$path) {
     if ($parent -like 'spectre-saves-*' -or $parent -match '^[0-9a-fA-F]{32}$') { $parent = '' }
     if ($item.Name -ieq 'saves') { $parent = Split-Path -Leaf (Split-Path -Parent $path) }
     $profileId = Get-ProfileIdFromSaves $savesDir
-    return @{ Profile = $parent; ProfileId = $profileId; Saves = $savesDir }
+    $profileDir = Split-Path -Parent $savesDir
+    if ($item.Name -ieq 'saves') { $profileDir = Split-Path -Parent $path }
+    $storage = Join-Path $profileDir 'storage'
+    if (-not (Test-Path -LiteralPath $storage)) { $storage = '' }
+    return @{ Profile = $parent; ProfileId = $profileId; Saves = $savesDir; ProfileDir = $profileDir; Storage = $storage }
 }
 
 function Backup-SavesFolder($b, [string]$profileDir) {
@@ -1127,15 +1178,26 @@ function Import-Saves {
             Copy-Item -LiteralPath $_.FullName -Destination $targetSaves -Recurse -Force -ErrorAction SilentlyContinue
         }
         $n = @(Get-ChildItem -LiteralPath $found.Saves -Recurse -File -Force -ErrorAction SilentlyContinue).Count
+        $storageCopied = $false
+        if ($found.Storage -and (Test-Path -LiteralPath $found.Storage)) {
+            $targetStorage = Join-Path $target 'storage'
+            New-Item -ItemType Directory -Force -Path $targetStorage | Out-Null
+            Get-ChildItem -LiteralPath $found.Storage -Force -ErrorAction SilentlyContinue | ForEach-Object {
+                Copy-Item -LiteralPath $_.FullName -Destination $targetStorage -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            $storageCopied = $true
+        }
         $slots = @(Get-ChildItem -LiteralPath $targetSaves -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
         $slotText = if ($slots.Count -gt 0) { (($slots | Select-Object -First 8) -join ', ') } else { '-' }
         $buildName = [string]$b.name
         $profName = Split-Path -Leaf $target
-        Add-Log ("Salvataggi importati in $buildName (profilo $profName, $n file, slot: $slotText) -> $targetSaves")
+        $stText = if ($storageCopied) { 'storage OK' } else { 'storage mancante' }
+        Add-Log ("Salvataggi importati in $buildName (profilo $profName, $n file, $stText, slot: $slotText) -> $targetSaves")
         $ui.TxtSavesStatus.Text = (T 'msg.savesImported')
         Update-Status
-        $msg = (T 'msg.savesImported') + "`n`nBuild: $buildName`nProfilo: $profName`nFile: $n`nSlot: $slotText`n`n$targetSaves"
-        [System.Windows.MessageBox]::Show($msg, 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        $msg = (T 'msg.savesImported') + "`n`nBuild: $buildName`nProfilo: $profName`nFile: $n`n$stText`nSlot: $slotText`n`n$targetSaves"
+        if (-not $storageCopied) { $msg += "`n`n" + (T 'msg.savesStorageMissing') }
+        [System.Windows.MessageBox]::Show($msg, 'Spectre Launcher VI', 'OK', $(if ($storageCopied) { 'Information' } else { 'Warning' })) | Out-Null
         if ($n -eq 0) { [System.Windows.MessageBox]::Show((T 'msg.savesNotFound'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null }
     } catch {
         Add-Log ((T 'msg.savesImportFail') + $_.Exception.Message)
@@ -1170,6 +1232,8 @@ function Export-Saves {
     try {
         New-Item -ItemType Directory -Force -Path $stage | Out-Null
         Copy-Item -LiteralPath $saves -Destination (Join-Path $stage 'saves') -Recurse -Force
+        $storage = Join-Path $profile.FullName 'storage'
+        if (Test-Path -LiteralPath $storage) { Copy-Item -LiteralPath $storage -Destination (Join-Path $stage 'storage') -Recurse -Force }
         if (Test-Path -LiteralPath $dlg.FileName) { Remove-Item -LiteralPath $dlg.FileName -Force -ErrorAction SilentlyContinue }
         Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $dlg.FileName -Force
         Add-Log ((T 'msg.savesExportDone') + $dlg.FileName)
@@ -1628,6 +1692,10 @@ function Check-LauncherUpdate {
                 if (Test-Path -LiteralPath (Join-Path $tmp 'scripts')) {
                     New-Item -ItemType Directory -Force -Path (Join-Path $root 'scripts') | Out-Null
                     Copy-Item -Path (Join-Path $tmp 'scripts\*') -Destination (Join-Path $root 'scripts') -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                if (Test-Path -LiteralPath (Join-Path $tmp 'assets')) {
+                    New-Item -ItemType Directory -Force -Path (Join-Path $root 'assets') | Out-Null
+                    Copy-Item -Path (Join-Path $tmp 'assets\*') -Destination (Join-Path $root 'assets') -Recurse -Force -ErrorAction SilentlyContinue
                 }
                 $script:cfg.launcherVersion = $new
                 Save-Config
