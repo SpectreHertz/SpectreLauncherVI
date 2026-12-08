@@ -1,6 +1,6 @@
 {
-    "version":  "2.1.4",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.4/SpectreLauncherVI-launcher.zip",
-    "sha256":  "AC156263B2DB33071A827CF955152AC34CA8E3606980D5058EDD85992E510CDF",
-    "notes":  "Build custom da ZIP (sorgente o eseguibile) con rilevamento radice."
+    "version":  "2.1.5",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.5/SpectreLauncherVI-launcher.zip",
+    "sha256":  "F02E718C80E6862ED52A090F1BF5267878C1C9A57C0AB04FEE8421E60F67DE58",
+    "notes":  "Telemetria F8 anche per le build custom."
 }

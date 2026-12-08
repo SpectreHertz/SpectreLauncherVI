@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.1.4'
+$script:appVersion = '2.1.5'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -1518,10 +1518,11 @@ function Start-SelectedGame {
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.gameOpen'); return }
     Backup-Saves $b
     Check-BuildUpdate $b
-    if ($b.process -eq 'larp') {
+    $telProc = [string]$b.process
+    if ($telProc -and ($b.custom -or $telProc -eq 'larp')) {
         $tel = Join-Path $root 'TELEMETRY.ps1'
         if (Test-Path -LiteralPath $tel) {
-            Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$tel`" -ProcessName larp" -WindowStyle Hidden
+            Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$tel`" -ProcessName $telProc" -WindowStyle Hidden
         }
     }
     if ($b.custom) {
