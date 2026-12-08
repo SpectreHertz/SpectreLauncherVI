@@ -297,6 +297,14 @@
               </StackPanel>
               <ListBox x:Name="LstCustomBuilds" Height="82" Margin="0,8,0,0" Background="#CC1B1730" Foreground="#F2EFFA" BorderThickness="0" FontFamily="Segoe UI" FontSize="12" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
               <TextBlock x:Name="TxtCustomStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              <TextBlock Style="{StaticResource Section}" Tag="saves.title" Text="Salvataggi" Margin="0,18,0,0"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="saves.desc" Text=""/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,0">
+                <Button x:Name="BtnSaveImport" Style="{StaticResource Btn}" Tag="saves.import" Content="Importa salvataggi" Margin="0,0,8,0"/>
+                <Button x:Name="BtnSaveExport" Style="{StaticResource Btn}" Tag="saves.export" Content="Esporta salvataggi" Margin="0,0,8,0"/>
+                <Button x:Name="BtnSaveFolder" Style="{StaticResource Btn}" Tag="saves.folder" Content="Apri cartella"/>
+              </StackPanel>
+              <TextBlock x:Name="TxtSavesStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
             </StackPanel>
 
             <StackPanel x:Name="PageUpdates" Visibility="Collapsed">

@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.0.3'
+$script:appVersion = '2.0.4'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -122,7 +122,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','LstCustomBuilds','TxtCustomStatus','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -149,6 +149,18 @@ $script:i18n = @{
         'msg.customNoGitZip'='Git non disponibile: scarico lo ZIP del repository da GitHub...'
         'msg.customZipFallback'='Clone git non riuscito: scarico lo ZIP da GitHub...'
         'msg.customZipUpdate'='Aggiornamento build custom via ZIP GitHub...'
+        'saves.title'='Salvataggi'; 'saves.desc'='Importa da una cartella o ZIP (anche un backup) oppure esporta i salvataggi della build selezionata.'
+        'saves.import'='Importa salvataggi'; 'saves.export'='Esporta salvataggi'; 'saves.folder'='Apri cartella'
+        'msg.savesChoose'='Importare da un file ZIP (Sì) o da una cartella (No)?'
+        'msg.savesPickZip'='Scegli il file ZIP dei salvataggi'
+        'msg.savesPickFolder'='Scegli la cartella dei salvataggi'
+        'msg.savesExportTitle'='Salva lo ZIP dei salvataggi'
+        'msg.savesNotFound'='Nessuna cartella "saves" trovata nella selezione.'
+        'msg.savesImported'='Salvataggi importati nella build selezionata.'
+        'msg.savesImportFail'='Importazione salvataggi non riuscita: '
+        'msg.savesExportDone'='Salvataggi esportati: '
+        'msg.savesExportFail'='Esportazione non riuscita: '
+        'msg.savesNone'='Nessun salvataggio trovato per questa build. Avvia il gioco almeno una volta o importa un backup.'
         'msg.customToolchain'='Per compilare servono Rust e Visual Studio Build Tools (C++).'
         'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Può richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Installazione prerequisiti non completata.'
@@ -211,6 +223,18 @@ $script:i18n = @{
         'msg.customNoGitZip'='Git not available: downloading the repository ZIP from GitHub...'
         'msg.customZipFallback'='Git clone failed: downloading the ZIP from GitHub...'
         'msg.customZipUpdate'='Updating custom build via GitHub ZIP...'
+        'saves.title'='Saves'; 'saves.desc'='Import from a folder or ZIP (even a backup) or export the selected build saves.'
+        'saves.import'='Import saves'; 'saves.export'='Export saves'; 'saves.folder'='Open folder'
+        'msg.savesChoose'='Import from a ZIP file (Yes) or from a folder (No)?'
+        'msg.savesPickZip'='Choose the saves ZIP file'
+        'msg.savesPickFolder'='Choose the saves folder'
+        'msg.savesExportTitle'='Save the saves ZIP'
+        'msg.savesNotFound'='No "saves" folder found in the selection.'
+        'msg.savesImported'='Saves imported into the selected build.'
+        'msg.savesImportFail'='Saves import failed: '
+        'msg.savesExportDone'='Saves exported: '
+        'msg.savesExportFail'='Export failed: '
+        'msg.savesNone'='No saves found for this build. Start the game once or import a backup.'
         'msg.customToolchain'='Rust and Visual Studio Build Tools (C++) are required to compile.'
         'msg.customToolchainInstall'='Missing prerequisites. Install them now with winget? This may require admin, several GB and a restart.'
         'msg.customToolchainFail'='Prerequisite installation did not complete.'
@@ -833,10 +857,191 @@ function Backup-Saves($b) {
     Get-ChildItem -LiteralPath $bk -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -Skip 10 | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# ----- Salvataggi: import / export -----
+function Get-SavesDataDir($b) {
+    $homePath = Get-HomePath $b
+    if (-not $homePath) { return '' }
+    return (Join-Path $homePath $b.data)
+}
+
+function Get-ProfileDirs([string]$dataDir) {
+    if (-not $dataDir -or -not (Test-Path -LiteralPath $dataDir)) { return @() }
+    return @(Get-ChildItem -LiteralPath $dataDir -Directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'saves') })
+}
+
+function Resolve-TargetProfile($b, [string]$sourceProfileName) {
+    $data = Get-SavesDataDir $b
+    if (-not $data) { return '' }
+    if (-not (Test-Path -LiteralPath $data)) { New-Item -ItemType Directory -Force -Path $data | Out-Null }
+    $profiles = Get-ProfileDirs $data
+    if ($sourceProfileName) {
+        $match = $profiles | Where-Object { $_.Name -eq $sourceProfileName } | Select-Object -First 1
+        if ($match) { return $match.FullName }
+    }
+    if ($profiles.Count -ge 1) {
+        return ($profiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+    }
+    $name = $sourceProfileName
+    if (-not $name -or $name -like 'spectre-saves-*' -or $name -match '^[0-9a-fA-F]{32}$') { $name = 'Default' }
+    $p = Join-Path $data $name
+    New-Item -ItemType Directory -Force -Path $p | Out-Null
+    return $p
+}
+
+function Find-SavesSource([string]$path) {
+    if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $null }
+    $item = Get-Item -LiteralPath $path
+    if (-not $item.PSIsContainer) { return $null }
+    $direct = Join-Path $path 'saves'
+    if (Test-Path -LiteralPath $direct) {
+        $prof = if ($item.Name -like 'spectre-saves-*') { '' } else { $item.Name }
+        return @{ Profile = $prof; Saves = $direct }
+    }
+    if ($item.Name -ieq 'saves') {
+        return @{ Profile = (Split-Path -Leaf (Split-Path -Parent $path)); Saves = $path }
+    }
+    foreach ($d in @(Get-ChildItem -LiteralPath $path -Directory -Force -ErrorAction SilentlyContinue)) {
+        if (Test-Path -LiteralPath (Join-Path $d.FullName 'saves')) { return @{ Profile = $d.Name; Saves = (Join-Path $d.FullName 'saves') } }
+    }
+    foreach ($d in @(Get-ChildItem -LiteralPath $path -Directory -Force -ErrorAction SilentlyContinue)) {
+        foreach ($d2 in @(Get-ChildItem -LiteralPath $d.FullName -Directory -Force -ErrorAction SilentlyContinue)) {
+            if (Test-Path -LiteralPath (Join-Path $d2.FullName 'saves')) { return @{ Profile = $d2.Name; Saves = (Join-Path $d2.FullName 'saves') } }
+        }
+    }
+    # euristica: la cartella scelta contiene direttamente gli slot (è una "saves")
+    $sub = @(Get-ChildItem -LiteralPath $path -Directory -Force -ErrorAction SilentlyContinue)
+    if ($sub.Count -gt 0) {
+        $prof = if ($item.Name -like 'spectre-saves-*') { '' } else { $item.Name }
+        return @{ Profile = $prof; Saves = $path }
+    }
+    return $null
+}
+
+function Backup-SavesFolder($b, [string]$profileDir) {
+    $src = Join-Path $profileDir 'saves'
+    if (-not (Test-Path -LiteralPath $src)) { return }
+    $homePath = Get-HomePath $b
+    if (-not $homePath) { return }
+    $bk = Join-Path $homePath 'backups'
+    New-Item -ItemType Directory -Force -Path $bk | Out-Null
+    $dest = Join-Path $bk ('saves-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    Copy-Item -LiteralPath $src -Destination $dest -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $bk -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'saves-*' } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -Skip 10 |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+function Import-Saves {
+    $b = Get-Build
+    $ans = [System.Windows.MessageBox]::Show((T 'msg.savesChoose'), 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNoCancel, [System.Windows.MessageBoxImage]::Question)
+    if ($ans -eq [System.Windows.MessageBoxResult]::Cancel) { return }
+    Add-Type -AssemblyName System.Windows.Forms
+    $useZip = ($ans -eq [System.Windows.MessageBoxResult]::Yes)
+    $source = ''
+    if ($useZip) {
+        $dlg = New-Object System.Windows.Forms.OpenFileDialog
+        $dlg.Title = T 'msg.savesPickZip'
+        $dlg.Filter = 'ZIP|*.zip|Tutti i file|*.*'
+        if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+        $source = $dlg.FileName
+    } else {
+        $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dlg.Description = T 'msg.savesPickFolder'
+        if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+        $source = $dlg.SelectedPath
+    }
+    $temp = ''
+    try {
+        if ($useZip) {
+            $temp = Join-Path $env:TEMP ('spectre-saves-' + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Force -Path $temp | Out-Null
+            Expand-Archive -LiteralPath $source -DestinationPath $temp -Force
+            $source = $temp
+        }
+        $found = Find-SavesSource $source
+        if (-not $found) {
+            [System.Windows.MessageBox]::Show((T 'msg.savesNotFound'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+            return
+        }
+        $target = Resolve-TargetProfile $b ([string]$found.Profile)
+        if (-not $target) {
+            [System.Windows.MessageBox]::Show((T 'msg.savesImportFail') + 'profilo non trovato', 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+            return
+        }
+        Backup-SavesFolder $b $target
+        $targetSaves = Join-Path $target 'saves'
+        New-Item -ItemType Directory -Force -Path $targetSaves | Out-Null
+        Get-ChildItem -LiteralPath $found.Saves -Force -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $targetSaves -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        $n = @(Get-ChildItem -LiteralPath $found.Saves -Recurse -File -Force -ErrorAction SilentlyContinue).Count
+        Add-Log ((T 'msg.savesImported') + " ($n file) -> $targetSaves")
+        $ui.TxtSavesStatus.Text = (T 'msg.savesImported')
+        Update-Status
+        [System.Windows.MessageBox]::Show(((T 'msg.savesImported') + "`n`n$targetSaves"), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+    } catch {
+        Add-Log ((T 'msg.savesImportFail') + $_.Exception.Message)
+        [System.Windows.MessageBox]::Show(((T 'msg.savesImportFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+    } finally {
+        if ($temp) { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Export-Saves {
+    $b = Get-Build
+    $data = Get-SavesDataDir $b
+    $profiles = Get-ProfileDirs $data
+    if ($profiles.Count -eq 0) {
+        [System.Windows.MessageBox]::Show((T 'msg.savesNone'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        return
+    }
+    $profile = $profiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $saves = Join-Path $profile.FullName 'saves'
+    if (-not (Test-Path -LiteralPath $saves)) {
+        [System.Windows.MessageBox]::Show((T 'msg.savesNone'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        return
+    }
+    Add-Type -AssemblyName System.Windows.Forms
+    $dlg = New-Object System.Windows.Forms.SaveFileDialog
+    $dlg.Title = T 'msg.savesExportTitle'
+    $dlg.Filter = 'ZIP|*.zip'
+    $safe = ($b.name -replace '[^A-Za-z0-9._-]', '-')
+    $dlg.FileName = "$safe-saves-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip'
+    if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+    $stage = Join-Path $env:TEMP ('spectre-saves-' + [guid]::NewGuid().ToString('N'))
+    try {
+        New-Item -ItemType Directory -Force -Path $stage | Out-Null
+        Copy-Item -LiteralPath $saves -Destination (Join-Path $stage 'saves') -Recurse -Force
+        if (Test-Path -LiteralPath $dlg.FileName) { Remove-Item -LiteralPath $dlg.FileName -Force -ErrorAction SilentlyContinue }
+        Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $dlg.FileName -Force
+        Add-Log ((T 'msg.savesExportDone') + $dlg.FileName)
+        $ui.TxtSavesStatus.Text = (T 'msg.savesExportDone') + (Split-Path -Leaf $dlg.FileName)
+        [System.Windows.MessageBox]::Show(((T 'msg.savesExportDone') + "`n`n$($dlg.FileName)"), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        try { Start-Process explorer.exe "/select,`"$($dlg.FileName)`"" } catch { }
+    } catch {
+        Add-Log ((T 'msg.savesExportFail') + $_.Exception.Message)
+        [System.Windows.MessageBox]::Show(((T 'msg.savesExportFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+    } finally {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Open-SavesFolder {
+    $b = Get-Build
+    $data = Get-SavesDataDir $b
+    if ($data -and (Test-Path -LiteralPath $data)) {
+        Start-Process explorer.exe $data
+    } else {
+        [System.Windows.MessageBox]::Show((T 'msg.savesNone'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+    }
+}
+
 function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
     Add-Log (T 'msg.checking'); Set-Bar 25; Pump
-    try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    try {        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/latest" -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 10
         $tag = [string]$rel.tag_name
         $url = [string]$rel.html_url
@@ -1285,6 +1490,9 @@ $ui.BtnBuildInstall.Add_Click({ Install-LarpRuntime })
 $ui.BtnCustomAdd.Add_Click({ Add-CustomBuild })
 $ui.BtnCustomExe.Add_Click({ Select-CustomExe })
 $ui.BtnCustomDelete.Add_Click({ Remove-CustomBuild })
+$ui.BtnSaveImport.Add_Click({ Import-Saves })
+$ui.BtnSaveExport.Add_Click({ Export-Saves })
+$ui.BtnSaveFolder.Add_Click({ Open-SavesFolder })
 $ui.LstCustomBuilds.Add_SelectionChanged({ $it = $ui.LstCustomBuilds.SelectedItem; if ($it -and $it.Tag -and ([string]$it.Tag -ne [string]$script:buildId)) { Set-Build ([string]$it.Tag) } })
 $ui.BtnCheckUpdates.Add_Click({ Check-BuildUpdate (Get-Build) -Fetch -Prompt })
 $ui.BtnUpdateAll.Add_Click({ Prepare-Selected })

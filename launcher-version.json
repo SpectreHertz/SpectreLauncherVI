@@ -1,6 +1,6 @@
 {
-    "version":  "2.0.3",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.3/SpectreLauncherVI-launcher.zip",
-    "sha256":  "C1874CC7568B574E14BA06AD210B68A2A18582D49125EE873575C4C1F1F082F7",
-    "notes":  "Build custom senza git: fallback ZIP GitHub; fix self-update/versione; scroll Build."
+    "version":  "2.0.4",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.4/SpectreLauncherVI-launcher.zip",
+    "sha256":  "8BEFBFC2C46A107046BE3A21FA4002E7BB509B1C511540D5E6632E742553C87E",
+    "notes":  "Import/export salvataggi per build + build custom senza git + fix vari."
 }
