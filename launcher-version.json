@@ -1,6 +1,6 @@
 {
-    "version":  "2.1.2",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.2/SpectreLauncherVI-launcher.zip",
-    "sha256":  "99AC0A1E7E5D163A03C0C1E62D625682FF3C792B268B209F6256C15A0CF95CB1",
-    "notes":  "Build custom: canale Stabile / Pre-release-RC (esclude Linux)."
+    "version":  "2.1.3",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.3/SpectreLauncherVI-launcher.zip",
+    "sha256":  "BA62AA8596ED1E84CB11B4ADAC90EC7D8B3502A86DD717E59ADF344EFE086BAA",
+    "notes":  "Build custom: installa una release/RC specifica da link o tag."
 }

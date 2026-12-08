@@ -300,6 +300,9 @@
                 <TextBlock Tag="build.channel" Text="Canale:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="CmbChannel" Style="{StaticResource Combo}" Width="210"/>
               </StackPanel>
+              <TextBlock Tag="build.releaseLink" Text="Link release/tag (facoltativo):" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" Margin="0,10,0,4"/>
+              <TextBox x:Name="TxtReleaseUrl" Style="{StaticResource Input}" ToolTip="https://github.com/larpcity/larp/releases/tag/v1.2.6-rc.1"/>
+              <Button x:Name="BtnInstallRelease" Style="{StaticResource Btn}" Tag="build.installRelease" Content="Installa release da link" HorizontalAlignment="Left" Margin="0,8,0,0"/>
               <ListBox x:Name="LstCustomBuilds" Height="82" Margin="0,8,0,0" Background="#CC1B1730" Foreground="#F2EFFA" BorderThickness="0" FontFamily="Segoe UI" FontSize="12" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
               <TextBlock x:Name="TxtCustomStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
               <TextBlock Style="{StaticResource Section}" Tag="saves.title" Text="Salvataggi" Margin="0,18,0,0"/>

@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.1.2'
+$script:appVersion = '2.1.3'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -140,7 +140,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -161,6 +161,12 @@ $script:i18n = @{
         'build.customAdd'='Aggiungi build'; 'build.customExe'='Imposta exe'; 'build.customDelete'='Elimina'; 'build.customEmpty'='Nessuna build custom.'
         'build.importDlls'='Importa DLL FSR/DLSS'
         'build.channel'='Canale:'; 'build.channelStable'='Stabile (stable)'; 'build.channelPre'='Pre-release / RC'
+        'build.releaseLink'='Link release/tag (facoltativo):'
+        'build.installRelease'='Installa release da link'
+        'msg.releaseOnlyCustom'='Seleziona una build custom.'
+        'msg.releaseUrlInvalid'='Link release/tag non valido. Es: https://github.com/larpcity/larp/releases/tag/v1.2.6-rc.1 oppure solo il tag.'
+        'msg.releaseRepoMismatch'='Il link e'' per {0}, ma la build usa {1}. Continuare comunque?'
+        'msg.releaseInstallFail'='Installazione release non riuscita: '
         'msg.dllNotLarp'='Questa build non Ã¨ LARP: le DLL FSR/DLSS si applicano alle build LARP/LarpCity.'
         'msg.dllManaged'='La build LARP gestita ha giÃ  le DLL. Usa "Importa DLL" su una build custom.'
         'msg.dllImported'='Librerie FSR/DLSS (piÃ¹ D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sarÃ  disponibile.'
@@ -245,6 +251,12 @@ $script:i18n = @{
         'build.customAdd'='Add build'; 'build.customExe'='Set exe'; 'build.customDelete'='Delete'; 'build.customEmpty'='No custom builds.'
         'build.importDlls'='Import FSR/DLSS DLLs'
         'build.channel'='Channel:'; 'build.channelStable'='Stable'; 'build.channelPre'='Pre-release / RC'
+        'build.releaseLink'='Release/tag link (optional):'
+        'build.installRelease'='Install release from link'
+        'msg.releaseOnlyCustom'='Select a custom build.'
+        'msg.releaseUrlInvalid'='Invalid release/tag link. Example: https://github.com/larpcity/larp/releases/tag/v1.2.6-rc.1 or just the tag.'
+        'msg.releaseRepoMismatch'='The link is for {0}, but the build uses {1}. Continue anyway?'
+        'msg.releaseInstallFail'='Release install failed: '
         'msg.dllNotLarp'='This build is not LARP: the FSR/DLSS DLLs apply to LARP/LarpCity builds.'
         'msg.dllManaged'='The managed LARP build already has the DLLs. Use "Import DLLs" on a custom build.'
         'msg.dllImported'='FSR/DLSS libraries (plus D3D12 and shader-replace) copied next to larp.exe. Launch the build: frame gen will be available.'
@@ -1508,16 +1520,55 @@ function Compile-Selected {
     $script:buildTimer.Start()
 }
 
-function Update-PrecompiledCustom($b) {
+function Set-CustomSourceTag($b, [string]$tag) {
+    if (-not $tag) { throw 'tag vuoto' }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { throw 'Chiudi prima il gioco.' }
+    $repo = Get-RepoPath $b
+    if ($git -and (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
+        & $git -C $repo fetch --tags --prune origin 2>&1 | Out-Null
+        & $git -C $repo checkout --force $tag 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "checkout del tag $tag non riuscito" }
+        Add-Log "Build custom: checkout tag $tag."
+    } elseif ($b.repoUrl) {
+        $rt = Join-Path $repo '.runtime'
+        $rtBak = "$rt.bak"
+        if (Test-Path -LiteralPath $rt) {
+            if (Test-Path -LiteralPath $rtBak) { Remove-Item -LiteralPath $rtBak -Recurse -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $rt -Destination $rtBak -Force
+        }
+        if (Test-Path -LiteralPath $repo) { Remove-Item -LiteralPath $repo -Recurse -Force -ErrorAction SilentlyContinue }
+        Expand-RepoArchive ([string]$b.repoUrl) $repo ("refs/tags/" + $tag)
+        if (Test-Path -LiteralPath $rtBak) {
+            if (Test-Path -LiteralPath $rt) { Remove-Item -LiteralPath $rt -Recurse -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $rtBak -Destination $rt -Force
+        }
+        Add-Log "Build custom: sorgente del tag $tag scaricato (ZIP)."
+    } else {
+        throw 'repo non aggiornabile'
+    }
+    $bi = Get-BuildInfoPath $b
+    if ($bi) {
+        $keep = @()
+        if (Test-Path -LiteralPath $bi) { $keep = @(Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^(tag|commit|built|updated)=' }) }
+        @($keep + "tag=$tag" + "updated=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII
+    }
+}
+
+function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
     $chan = if ([string]$b.channel -eq 'pre') { 'pre-release/RC' } else { 'stabile' }
     Add-Log "Aggiorno $($b.name) dal canale $chan..."
     $zip = ''
     $stage = ''
     try {
-        $rel = Get-LatestRelease $b
+        $rel = $null
+        if ($tagOverride) {
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/tags/$tagOverride" -Headers @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 20
+        } else {
+            $rel = Get-LatestRelease $b
+        }
         if (-not $rel) { throw 'nessuna release trovata' }
-        $tag = [string]$rel.tag_name
+        $tag = if ($tagOverride) { $tagOverride } else { [string]$rel.tag_name }
         $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch 'linux|proton' } |
             Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} | Select-Object -First 1
         if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' } | Sort-Object @{Expression={ -$_.size }} | Select-Object -First 1 }
@@ -1552,6 +1603,52 @@ function Update-PrecompiledCustom($b) {
     } finally {
         Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Install-ReleaseFromLink {
+    $b = Get-Build
+    if (-not $b -or -not $b.custom) {
+        [System.Windows.MessageBox]::Show((T 'msg.releaseOnlyCustom'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
+    $text = ([string]$ui.TxtReleaseUrl.Text).Trim()
+    if (-not $text) {
+        [System.Windows.MessageBox]::Show((T 'msg.releaseUrlInvalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
+    $tag = ''
+    $owner = ''
+    $repoName = ''
+    if ($text -match 'github\.com/([^/]+)/([^/]+)/releases/tag/([^/?#]+)') {
+        $owner = $Matches[1]; $repoName = $Matches[2]; $tag = $Matches[3]
+    } elseif ($text -match 'github\.com/([^/]+)/([^/]+)/releases/download/([^/?#]+)/') {
+        $owner = $Matches[1]; $repoName = $Matches[2]; $tag = $Matches[3]
+    } elseif ($text -match '^[A-Za-z0-9._-]+$') {
+        $tag = $text
+    } else {
+        [System.Windows.MessageBox]::Show((T 'msg.releaseUrlInvalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
+    if ($owner -and $b.updateRepo -and ("$owner/$repoName" -ne [string]$b.updateRepo)) {
+        $ans = [System.Windows.MessageBox]::Show(((T 'msg.releaseRepoMismatch') -f "$owner/$repoName", [string]$b.updateRepo), 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+        if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+    }
+    try {
+        Add-Log "Installo la release/tag $tag per $($b.name)..."
+        if ($b.precompiled) {
+            Update-PrecompiledCustom $b $tag
+            Add-Log "Release $tag installata (build precompilata)."
+        } else {
+            Set-CustomSourceTag $b $tag
+            Compile-Selected
+            Add-Log "Release $tag impostata; compilazione avviata."
+        }
+        $ui.TxtReleaseUrl.Text = ''
+        Update-Status
+    } catch {
+        Add-Log ((T 'msg.releaseInstallFail') + $_.Exception.Message)
+        [System.Windows.MessageBox]::Show(((T 'msg.releaseInstallFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
     }
 }
 
@@ -1980,6 +2077,7 @@ $ui.CmbChannel.Add_SelectionChanged({
         Add-Log ("Canale aggiornamenti $($b.name): $ch")
     }
 })
+$ui.BtnInstallRelease.Add_Click({ Install-ReleaseFromLink })
 $ui.BtnSaveImport.Add_Click({ Import-Saves })
 $ui.BtnSaveExport.Add_Click({ Export-Saves })
 $ui.BtnSaveFolder.Add_Click({ Open-SavesFolder })
