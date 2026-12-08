@@ -1,6 +1,6 @@
 {
-    "version":  "2.2.0",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.2.0/SpectreLauncherVI-launcher.zip",
-    "sha256":  "42661524ED605A2CC734165F179E0E9C81719D4C1051C980C99F537C200D90EC",
-    "notes":  "Host .exe con icona + updater esterno."
+    "version":  "2.2.1",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.2.1/SpectreLauncherVI-launcher.zip",
+    "sha256":  "9309E417B1E26B990223926CEA9567491FF28BABDCD0E63A4092A0D351252C5F",
+    "notes":  "Monitor crash nel log per build default e custom."
 }

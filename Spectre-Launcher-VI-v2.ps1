@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.2.0'
+$script:appVersion = '2.2.1'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -54,6 +54,9 @@ $script:updateProc = $null
 $script:updateStatusPath = ''
 $script:updateRunning = $false
 $script:lastUpdateMsg = ''
+$script:crashWatch = @{}
+$script:crashWatchBuild = ''
+$script:crashBaseline = $true
 
 function Save-Config {
     try { $script:cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8 } catch { }
@@ -246,6 +249,8 @@ $script:i18n = @{
         'msg.precompiledUpdated'='Build precompilata: installata {0} - aggiornata (ultima release {1}).'
         'msg.precompiledNew'='Build precompilata: installata {0} - nuova release {1} disponibile.'
         'msg.larpClose'='LARP: chiudilo con Alt+F4 o dalla X. Il launcher non forza la chiusura, per non perdere la cache delle pipeline.'
+        'log.crash'='CRASH'; 'log.crashMonitor'='Monitor crash attivo: {0} file di log controllati.'
+        'log.crashDump'='Nuovo crash dump rilevato: {0}'
     }
     en = @{
         'app.title'='Spectre Launcher VI'
@@ -340,6 +345,8 @@ $script:i18n = @{
         'msg.precompiledUpdated'='Precompiled build: installed {0} - up to date (latest release {1}).'
         'msg.precompiledNew'='Precompiled build: installed {0} - new release {1} available.'
         'msg.larpClose'='LARP: close it with Alt+F4 or the X. The launcher does not force-close it, to avoid losing the pipeline cache.'
+        'log.crash'='CRASH'; 'log.crashMonitor'='Crash monitor active: {0} log files watched.'
+        'log.crashDump'='New crash dump detected: {0}'
     }
 }
 
@@ -354,6 +361,143 @@ function Add-Log([string]$m) {
 }
 function Set-Bar([double]$v) { $ui.Bar.Value = [Math]::Min(100, [Math]::Max(0, $v)) }
 function Pump { try { $win.Dispatcher.Invoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{}) } catch { } }
+
+# --- Monitor crash: legge i log della build selezionata (default e custom) ---
+function Get-CrashLogFiles($b) {
+    $homePath = Get-HomePath $b
+    if (-not $homePath -or -not (Test-Path -LiteralPath $homePath)) { return @() }
+    $files = New-Object System.Collections.Generic.List[string]
+    foreach ($rel in @('logs\play.log', 'logs\system.log')) {
+        $p = Join-Path $homePath $rel
+        if (Test-Path -LiteralPath $p) { [void]$files.Add($p) }
+    }
+    $repoPath = Get-RepoPath $b
+    if ($repoPath -and $repoPath -ne $homePath) {
+        foreach ($rel in @('logs\play.log', 'logs\system.log')) {
+            $p = Join-Path $repoPath $rel
+            if (Test-Path -LiteralPath $p) { [void]$files.Add($p) }
+        }
+    }
+    if ($b.data) {
+        $dataDir = Join-Path $homePath ([string]$b.data)
+        if (Test-Path -LiteralPath $dataDir) {
+            foreach ($prof in @(Get-ChildItem -LiteralPath $dataDir -Directory -Force -ErrorAction SilentlyContinue)) {
+                $cr = Join-Path $prof.FullName 'crashes.log'
+                if (Test-Path -LiteralPath $cr) { [void]$files.Add($cr) }
+                $temp = Join-Path $prof.FullName 'temp'
+                if (Test-Path -LiteralPath $temp) {
+                    $dumps = @(Get-ChildItem -LiteralPath $temp -File -Filter '*.crash.log' -ErrorAction SilentlyContinue |
+                        Sort-Object LastWriteTime -Descending | Select-Object -First 10)
+                    foreach ($d in $dumps) { [void]$files.Add($d.FullName) }
+                }
+            }
+        }
+    }
+    return @($files | Select-Object -Unique)
+}
+
+function Read-CrashAppend([string]$path, [long]$offset) {
+    $fs = $null
+    try {
+        $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        $len = $fs.Length
+        if ($offset -ge $len) { return @{ Text = ''; Offset = $len; Ok = $true } }
+        [void]$fs.Seek($offset, [System.IO.SeekOrigin]::Begin)
+        $count = [int][Math]::Min(($len - $offset), 1048576)
+        $buf = New-Object byte[] $count
+        $read = $fs.Read($buf, 0, $count)
+        return @{ Text = [System.Text.Encoding]::UTF8.GetString($buf, 0, $read); Offset = ($offset + $read); Ok = $true }
+    } catch {
+        return @{ Text = ''; Offset = $offset; Ok = $false }
+    } finally {
+        if ($fs) { $fs.Dispose() }
+    }
+}
+
+function Test-CrashLine([string]$line) {
+    if ([string]::IsNullOrWhiteSpace($line)) { return $false }
+    if ($line -match '^\s*#\d+\s') { return $false }
+    if ($line -match '^\s*dump:') { return $false }
+    return [bool]($line -match '(?i)host GPU failure|device removed|out of memory|panic|fatal|crash|exception|unhandled|assert|abort|0x(?:8|c)[0-9a-f]{7}(?![0-9a-f])')
+}
+
+function Format-CrashLine([string]$line) {
+    $s = ($line.Trim() -replace '[ \t]{2,}', ' ')
+    if (-not $s) { return '' }
+    $codes = @([regex]::Matches($s, '(?i)0x(?:8|c)[0-9a-f]{7}(?![0-9a-f])') | ForEach-Object { '0x' + $_.Value.Substring(2).ToUpperInvariant() } | Select-Object -Unique)
+    $msg = ''
+    $m = [regex]::Match($s, '(?i)(host GPU failure|device removed|out of memory|panicked at|fatal error|unhandled exception|assertion failed)[^;]{0,260}')
+    if ($m.Success) { $msg = $m.Value.Trim() }
+    if (-not $msg) {
+        $msg = ($s -split ';')[0].Trim()
+        if ($msg.Length -gt 280) { $msg = $msg.Substring(0, 280) + '...' }
+    }
+    if ($codes.Count -gt 0) {
+        $extra = @()
+        foreach ($c in $codes) { if ($msg -notmatch [regex]::Escape($c)) { $extra += $c } }
+        if ($extra.Count -gt 0) { $msg += ' [' + ($extra -join ', ') + ']' }
+    }
+    return $msg
+}
+
+function Reset-CrashWatch {
+    $script:crashWatch = @{}
+    $script:crashWatchBuild = [string]$script:buildId
+    $script:crashBaseline = $true
+}
+
+function Update-CrashMonitor {
+    $b = Get-Build
+    if (-not $b) { return }
+    if ($script:crashWatchBuild -ne [string]$script:buildId) { Reset-CrashWatch }
+    $files = @(Get-CrashLogFiles $b)
+    $present = @{}
+    foreach ($path in $files) {
+        $present[$path.ToLowerInvariant()] = $true
+        $item = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+        if (-not $item) { continue }
+        $len = [long]$item.Length
+        $isDump = ([System.IO.Path]::GetFileName($path) -like '*.crash.log')
+        if ($isDump) {
+            if (-not $script:crashWatch.ContainsKey($path)) {
+                $script:crashWatch[$path] = @{ Offset = $len }
+                if (-not $script:crashBaseline) {
+                    Add-Log ((T 'log.crashDump') -f [System.IO.Path]::GetFileName($path))
+                }
+            } else {
+                $script:crashWatch[$path].Offset = $len
+            }
+            continue
+        }
+        if (-not $script:crashWatch.ContainsKey($path)) {
+            if ($script:crashBaseline) {
+                $script:crashWatch[$path] = @{ Offset = $len }
+                continue
+            }
+            $script:crashWatch[$path] = @{ Offset = 0 }
+        }
+        $st = $script:crashWatch[$path]
+        if ($len -lt [long]$st.Offset) { $st.Offset = 0 }
+        if ($len -eq [long]$st.Offset) { continue }
+        $chunk = Read-CrashAppend $path ([long]$st.Offset)
+        if (-not $chunk.Ok) { continue }
+        $st.Offset = [long]$chunk.Offset
+        if ($script:crashBaseline) { continue }
+        foreach ($line in ($chunk.Text -split "`r?`n")) {
+            if (-not (Test-CrashLine $line)) { continue }
+            $msg = Format-CrashLine $line
+            if (-not $msg) { continue }
+            Add-Log ("[" + (T 'log.crash') + "] " + $msg)
+        }
+    }
+    foreach ($k in @($script:crashWatch.Keys)) {
+        if (-not $present.ContainsKey($k.ToLowerInvariant())) { $script:crashWatch.Remove($k) }
+    }
+    if ($script:crashBaseline) {
+        $script:crashBaseline = $false
+        Add-Log ((T 'log.crashMonitor') -f $files.Count)
+    }
+}
 
 function Set-Texts($el, $dict) {
     if ($el -is [System.Windows.DependencyObject]) {
@@ -609,6 +753,8 @@ function Set-Build([string]$id) {
     Update-BuildButtons
     Update-Status
     Add-Log ("$(T 'msg.selected'): $($script:cfg.builds.$id.name)")
+    Reset-CrashWatch
+    Update-CrashMonitor
 }
 
 function Expand-RepoArchive([string]$repoUrl, [string]$dest, [string]$ref = 'HEAD') {
@@ -2263,6 +2409,8 @@ $ui.CmbChannel.Add_SelectionChanged({
     $b = Get-Build
     if ($b -and $b.custom) {
         $val = if ($ui.CmbChannel.SelectedIndex -eq 1) { 'pre' } else { 'stable' }
+        $current = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
+        if ($val -eq $current) { return }
         $b | Add-Member -NotePropertyName channel -NotePropertyValue $val -Force
         Save-Config
         $ch = if ($val -eq 'pre') { 'pre-release/RC' } else { 'stable' }
@@ -2273,6 +2421,8 @@ $ui.CmbConsole.Add_SelectionChanged({
     $b = Get-Build
     if ($b) {
         $val = if ($ui.CmbConsole.SelectedIndex -eq 1) { 'series-x' } else { 'series-s' }
+        $current = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }
+        if ($val -eq $current) { return }
         $b | Add-Member -NotePropertyName console -NotePropertyValue $val -Force
         Save-Config
         $cn = if ($val -eq 'series-x') { 'Series X' } else { 'Series S' }
@@ -2310,10 +2460,12 @@ Show-Page 'home'
 Update-Status
 Add-Log 'Spectre Launcher VI v2 pronto.'
 Add-Log ("Build: " + (Get-Build).name)
+Reset-CrashWatch
+Update-CrashMonitor
 
 $statusTimer = New-Object System.Windows.Threading.DispatcherTimer
 $statusTimer.Interval = [TimeSpan]::FromSeconds(2)
-$statusTimer.Add_Tick({ if (-not $script:dragging) { Update-Status } })
+$statusTimer.Add_Tick({ if (-not $script:dragging) { Update-Status; Update-CrashMonitor } })
 $statusTimer.Start()
 
 $win.Add_Loaded({
