@@ -1,5 +1,7 @@
 param(
-    [string]$ProcessName = 'larp'
+    [string]$ProcessName = 'larp',
+    [string]$SettingsPath = '',
+    [string]$LogPath = ''
 )
 $ErrorActionPreference = 'SilentlyContinue'
 $log = Join-Path $env:TEMP 'spectre-telemetry.log'
@@ -32,7 +34,7 @@ public class SpectreTelemetry
     const uint VK_F8 = 0x77;
     static readonly bool DebugOn = Environment.GetEnvironmentVariable("SPECTRE_TELEMETRY_DEBUG") == "1";
 
-    public static void Run(string procName)
+    public static void Run(string procName, string settingsPath, string logPath)
     {
         bool created;
         using (var mutex = new Mutex(true, "Local\\SpectreTelemetryVI", out created))
@@ -42,7 +44,7 @@ public class SpectreTelemetry
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new Overlay(procName));
+                Application.Run(new Overlay(procName, settingsPath, logPath));
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.IsBackground = true;
@@ -54,6 +56,8 @@ public class SpectreTelemetry
     class Overlay : Form
     {
         readonly string procName;
+        readonly string settingsPath;
+        readonly string logPath;
         readonly System.Windows.Forms.Timer timer;
         readonly Font font;
         string text = "FPS --  |  GPU --  |  CPU --  |  VRAM --  |  RAM --";
@@ -61,9 +65,11 @@ public class SpectreTelemetry
         int seen;
         int hotkey;
 
-        public Overlay(string procName)
+        public Overlay(string procName, string settingsPath, string logPath)
         {
             this.procName = procName;
+            this.settingsPath = settingsPath;
+            this.logPath = logPath;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
@@ -71,7 +77,7 @@ public class SpectreTelemetry
             BackColor = Color.Black;
             TransparencyKey = Color.Black;
             DoubleBuffered = true;
-            Width = 1100;
+            Width = 1200;
             Height = 42;
             font = new Font("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Point);
             var screen = Screen.PrimaryScreen;
@@ -150,9 +156,74 @@ public class SpectreTelemetry
             string fpsText = fps > 0 ? fps.ToString("0", CultureInfo.InvariantCulture) : "--";
             string msText = ms > 0 ? " (" + ms.ToString("0.0", CultureInfo.InvariantCulture) + "ms)" : "";
             text = string.Format(CultureInfo.InvariantCulture,
-                "FPS {0}{1}   |   GPU {2}%   |   CPU {3}%   |   VRAM {4:0.0}G   |   RAM {5:0.0}G",
-                fpsText, msText, gpu.ToString("0", CultureInfo.InvariantCulture), cpuVal.ToString("0", CultureInfo.InvariantCulture), vram, ram);
+                "FPS {0}{1}   |   GPU {2}%   |   CPU {3}%   |   VRAM {4:0.0}G   |   RAM {5:0.0}G   |   FG {6}",
+                fpsText, msText, gpu.ToString("0", CultureInfo.InvariantCulture), cpuVal.ToString("0", CultureInfo.InvariantCulture), vram, ram, FgStatus());
             if (DebugOn) { try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "spectre-telemetry-text.log"), DateTime.Now.ToString("HH:mm:ss") + " " + text + Environment.NewLine); } catch { } }
+        }
+
+        string FgStatus()
+        {
+            string fg = "";
+            try
+            {
+                if (!string.IsNullOrEmpty(settingsPath) && File.Exists(settingsPath))
+                {
+                    foreach (var line in File.ReadAllLines(settingsPath))
+                    {
+                        var m = Regex.Match(line, @"^\s*frame_generation\s*=\s*(\S+)", RegexOptions.IgnoreCase);
+                        if (m.Success) { fg = m.Groups[1].Value.Trim().ToLowerInvariant(); break; }
+                    }
+                }
+            }
+            catch { }
+            string gen = "";
+            try
+            {
+                if (!string.IsNullOrEmpty(logPath) && File.Exists(logPath))
+                {
+                    string head = ReadPart(logPath, 0, 16384);
+                    string tail = "";
+                    using (var fs = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    {
+                        long start = Math.Max(0, fs.Length - 65536);
+                        fs.Seek(start, SeekOrigin.Begin);
+                        var buf = new byte[fs.Length - start];
+                        int read = fs.Read(buf, 0, buf.Length);
+                        tail = Encoding.UTF8.GetString(buf, 0, read);
+                    }
+                    var mg = Regex.Match(head + "\n" + tail, @"frame generation by (FSR|DLSS) available", RegexOptions.IgnoreCase);
+                    if (mg.Success) gen = mg.Groups[1].Value.ToUpperInvariant();
+                    if (string.IsNullOrEmpty(fg) && Regex.IsMatch(head + "\n" + tail, @"frame generation off at the start", RegexOptions.IgnoreCase)) fg = "off";
+                }
+            }
+            catch { }
+            if (string.IsNullOrEmpty(fg)) return "--";
+            if (fg == "off" || fg == "0") return "off";
+            if (fg == "default" || fg == "auto") return "auto";
+            if (Regex.IsMatch(fg, @"^\d+x$"))
+            {
+                if (gen == "DLSS") return "DLSS " + fg;
+                if (gen == "FSR") return "FSR " + fg;
+                return fg;
+            }
+            return fg;
+        }
+
+        static string ReadPart(string path, long offset, int count)
+        {
+            try
+            {
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    if (offset >= fs.Length) return "";
+                    fs.Seek(offset, SeekOrigin.Begin);
+                    int len = (int)Math.Min(count, fs.Length - offset);
+                    var buf = new byte[len];
+                    int read = fs.Read(buf, 0, len);
+                    return Encoding.UTF8.GetString(buf, 0, read);
+                }
+            }
+            catch { return ""; }
         }
 
         static string TitleOf(Process p)
@@ -289,7 +360,7 @@ try {
     if (-not ('SpectreTelemetry' -as [type])) {
         Add-Type -TypeDefinition $source -Language CSharp -ReferencedAssemblies 'System.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Management.dll'
     }
-    [SpectreTelemetry]::Run($ProcessName)
+    [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath)
 } catch {
     try { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 's'), $_.Exception.Message) } catch { }
     exit 1

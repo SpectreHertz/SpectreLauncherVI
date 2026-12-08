@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.1.5'
+$script:appVersion = '2.1.6'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -1522,7 +1522,25 @@ function Start-SelectedGame {
     if ($telProc -and ($b.custom -or $telProc -eq 'larp')) {
         $tel = Join-Path $root 'TELEMETRY.ps1'
         if (Test-Path -LiteralPath $tel) {
-            Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$tel`" -ProcessName $telProc" -WindowStyle Hidden
+            $settingsPath = ''
+            try {
+                $profiles = Get-ProfileDirs (Get-SavesDataDir $b)
+                if ($profiles.Count -gt 0) {
+                    $prof = $profiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                    $settingsPath = Join-Path $prof.FullName 'settings.ini'
+                }
+            } catch { }
+            $logPath = ''
+            foreach ($cand in @(
+                (Join-Path (Get-HomePath $b) 'logs\play.log'),
+                (Join-Path (Get-RepoPath $b) 'logs\play.log')
+            )) {
+                if ($cand -and (Test-Path -LiteralPath $cand)) { $logPath = $cand; break }
+            }
+            $argLine = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$tel`" -ProcessName $telProc"
+            if ($settingsPath) { $argLine += " -SettingsPath `"$settingsPath`"" }
+            if ($logPath) { $argLine += " -LogPath `"$logPath`"" }
+            Start-Process powershell -ArgumentList $argLine -WindowStyle Hidden
         }
     }
     if ($b.custom) {

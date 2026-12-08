@@ -1,6 +1,6 @@
 {
-    "version":  "2.1.5",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.5/SpectreLauncherVI-launcher.zip",
-    "sha256":  "F02E718C80E6862ED52A090F1BF5267878C1C9A57C0AB04FEE8421E60F67DE58",
-    "notes":  "Telemetria F8 anche per le build custom."
+    "version":  "2.1.6",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.6/SpectreLauncherVI-launcher.zip",
+    "sha256":  "332B100A65BFDD169D8B097CAABBC4BA9DB118487D477637CC107868B4038EE8",
+    "notes":  "Telemetria F8: stato frame generation."
 }
