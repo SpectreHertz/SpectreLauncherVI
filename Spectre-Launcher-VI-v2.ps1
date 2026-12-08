@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.1.8'
+$script:appVersion = '2.1.9'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false

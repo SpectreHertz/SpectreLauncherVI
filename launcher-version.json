@@ -1,6 +1,6 @@
 {
-    "version":  "2.1.8",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.8/SpectreLauncherVI-launcher.zip",
-    "sha256":  "118AFDF992B171A376681FD2C411550C42D8EE8697280CF2D65F524B22DCA22A",
-    "notes":  "Fix selettore Series S/X."
+    "version":  "2.1.9",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.1.9/SpectreLauncherVI-launcher.zip",
+    "sha256":  "68108706BAE94698DD205A48C5B827180597C4652174900551642464D7F90327",
+    "notes":  "Select a tema (ComboBox)."
 }
