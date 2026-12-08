@@ -148,6 +148,39 @@
       <Setter Property="FontFamily" Value="Segoe UI"/>
       <Setter Property="FontSize" Value="12"/>
     </Style>
+
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="9"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent">
+              <Track x:Name="PART_Track" IsDirectionReversed="True"
+                     Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                     Value="{TemplateBinding Value}" ViewportSize="{TemplateBinding ViewportSize}"
+                     Orientation="Vertical">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb Focusable="False">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Border CornerRadius="4" Background="#E6FF3D8B" Margin="1,2"/>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                </Track.IncreaseRepeatButton>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
 
   <Border x:Name="Root" Margin="12" CornerRadius="18" Background="#0B0A14" BorderBrush="#40FFFFFF" BorderThickness="1">
@@ -216,7 +249,8 @@
             </Border>
           </StackPanel>
 
-          <Grid Grid.Column="1">
+          <ScrollViewer x:Name="PageScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
+          <Grid>
             <StackPanel x:Name="PageHome" Visibility="Visible">
               <TextBlock Style="{StaticResource Section}" Tag="home.title" Text="Avvia"/>
               <TextBlock Style="{StaticResource Desc}" Tag="home.subtitle" Text=""/>
@@ -261,7 +295,7 @@
                 <Button x:Name="BtnCustomExe" Style="{StaticResource Btn}" Tag="build.customExe" Content="Imposta exe" Margin="0,0,8,0"/>
                 <Button x:Name="BtnCustomDelete" Style="{StaticResource Btn}" Tag="build.customDelete" Content="Elimina"/>
               </StackPanel>
-              <ListBox x:Name="LstCustomBuilds" Height="82" Margin="0,8,0,0" Background="#CC1B1730" Foreground="#F2EFFA" BorderThickness="0" FontFamily="Segoe UI" FontSize="12"/>
+              <ListBox x:Name="LstCustomBuilds" Height="82" Margin="0,8,0,0" Background="#CC1B1730" Foreground="#F2EFFA" BorderThickness="0" FontFamily="Segoe UI" FontSize="12" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
               <TextBlock x:Name="TxtCustomStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
             </StackPanel>
 
@@ -325,12 +359,13 @@
               <TextBlock Style="{StaticResource Desc}" Tag="settings.updateDesc" Text=""/>
             </StackPanel>
           </Grid>
+          </ScrollViewer>
         </Grid>
 
         <ProgressBar x:Name="Bar" Grid.Row="2" Style="{StaticResource Bar}" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="0"/>
         <Border Grid.Row="3" Background="#AA0B0A14" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="10" Margin="0,4,0,0" Padding="10">
           <TextBox x:Name="Log" Background="Transparent" BorderThickness="0" Foreground="#CFCBE6" FontFamily="Consolas" FontSize="11"
-                   IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                   IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" TextWrapping="Wrap"/>
         </Border>
       </Grid>
     </Grid>

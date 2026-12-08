@@ -21,6 +21,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
+$script:appVersion = '2.0.2'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -44,7 +45,7 @@ if (Test-Path -LiteralPath $configPath) {
 }
 if (-not $script:cfg -or -not $script:cfg.builds) {
     $script:cfg = [pscustomobject]@{
-        language = 'it'; selectedBuild = 'revictory'; launcherVersion = '2.0.1'
+        language = 'it'; selectedBuild = 'revictory'; launcherVersion = $script:appVersion
         launcherUpdateUrl = 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/launcher-version.json'
         gameDir = ''
         builds = [pscustomobject]@{
@@ -75,6 +76,14 @@ $script:buildId = [string]$script:cfg.selectedBuild
 $names = @($script:cfg.builds.PSObject.Properties.Name)
 if ($names -notcontains $script:buildId) { $script:buildId = 'revictory' }
 
+# Il codice e' la fonte della versione: allinea un config rimasto indietro dopo un update.
+try {
+    $cfgVer = ([string]$script:cfg.launcherVersion).TrimStart('v', 'V')
+    $needSync = -not $cfgVer
+    if ($cfgVer) { $needSync = ([version]$cfgVer -lt [version]$script:appVersion) }
+    if ($needSync) { $script:cfg.launcherVersion = $script:appVersion; Save-Config }
+} catch { }
+
 $win = [Windows.Markup.XamlReader]::Parse((Get-Content -LiteralPath $xamlPath -Raw))
 $bgCandidates = @(
     (Join-Path $root 'assets\background.jpg'),
@@ -102,7 +111,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','LstCustomBuilds','TxtCustomStatus','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomExe','BtnCustomDelete','LstCustomBuilds','TxtCustomStatus','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -439,6 +448,12 @@ function Show-Page([string]$name) {
     $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launcher = $ui.BtnNavLauncher }
     $on = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FF3D8B')
     foreach ($k in $nav.Keys) { $nav[$k].Background = if ($k -eq $name) { $on } else { [System.Windows.Media.Brushes]::Transparent } }
+    try {
+        $ui.PageScroll.ScrollToVerticalOffset(0)
+        $win.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ContextIdle, [Action]{
+            try { $ui.PageScroll.ScrollToVerticalOffset(0) } catch { }
+        }) | Out-Null
+    } catch { }
 }
 function Set-Build([string]$id) {
     if (@($script:cfg.builds.PSObject.Properties.Name) -notcontains $id) { return }
@@ -482,6 +497,13 @@ function Install-Toolchain([string]$why) {
     $ans = [System.Windows.MessageBox]::Show((T 'msg.customToolchainInstall') + "`n`nMancante: $why", 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
     if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return $false }
     $ensure = Join-Path $root 'ENSURE-TOOLCHAIN.ps1'
+    if (-not (Test-Path -LiteralPath $ensure)) {
+        try {
+            $rawEnsure = 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/ENSURE-TOOLCHAIN.ps1'
+            Invoke-WebRequest -Uri $rawEnsure -OutFile $ensure -UseBasicParsing -TimeoutSec 25
+            Add-Log 'ENSURE-TOOLCHAIN.ps1 scaricato.'
+        } catch { Add-Log ('Download ENSURE fallito: ' + $_.Exception.Message) }
+    }
     if (-not (Test-Path -LiteralPath $ensure)) {
         [System.Windows.MessageBox]::Show('ENSURE-TOOLCHAIN.ps1 assente.', 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
         return $false
