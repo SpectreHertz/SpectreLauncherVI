@@ -1,6 +1,6 @@
 {
-    "version":  "2.0.8",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.8/SpectreLauncherVI-launcher.zip",
-    "sha256":  "6292784C8932F6692E046DE9EE73D9F4F46BB846D0AC989303048267352A597E",
-    "notes":  "Salvataggi con storage, DLL build custom con controllo, sfondo incluso."
+    "version":  "2.0.9",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.9/SpectreLauncherVI-launcher.zip",
+    "sha256":  "4C83367E8393DFDDED9840B50DBBF8DD720B894D9B52C945DCD6CCDA1B896A19",
+    "notes":  "Sfondo con download di riserva; salvataggi saves+storage; controllo DLL."
 }

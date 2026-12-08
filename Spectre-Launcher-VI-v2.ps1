@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.0.8'
+$script:appVersion = '2.0.9'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -102,6 +102,15 @@ $bgCandidates = @(
     (Join-Path $root 'forks-esterni\ReVIctory\apps\victory\assets\background.jpg')
 )
 $bgPath = $bgCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if (-not $bgPath) {
+    try {
+        $assetsDir = Join-Path $root 'assets'
+        New-Item -ItemType Directory -Force -Path $assetsDir | Out-Null
+        $bgDl = Join-Path $assetsDir 'background.jpg'
+        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/assets/background.jpg' -OutFile $bgDl -UseBasicParsing -TimeoutSec 20
+        if (Test-Path -LiteralPath $bgDl) { $bgPath = $bgDl }
+    } catch { }
+}
 if ($bgPath -and (Test-Path -LiteralPath $bgPath)) {
     try {
         $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
