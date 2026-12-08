@@ -1,6 +1,6 @@
 {
-    "version":  "2.0.5",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.5/SpectreLauncherVI-launcher.zip",
-    "sha256":  "77C6D70A1BEB8E49A1620538A37CEF549697F4A85DFA7562837F24957DBD1D40",
-    "notes":  "Update LARP dal launcher (precompilate) preservando salvataggi/cache/patch."
+    "version":  "2.0.6",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.6/SpectreLauncherVI-launcher.zip",
+    "sha256":  "E7A4846DF3D4C7613ADA4B8C0F7EAE113F17B8E7B7D187FD540A512AA3AEF001",
+    "notes":  "Import salvataggi: profilo corretto, build custom, blocco gioco aperto, messaggio dettagliato."
 }

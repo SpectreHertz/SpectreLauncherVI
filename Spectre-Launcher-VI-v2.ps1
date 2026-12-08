@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.0.5'
+$script:appVersion = '2.0.6'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -161,6 +161,8 @@ $script:i18n = @{
         'msg.savesExportDone'='Salvataggi esportati: '
         'msg.savesExportFail'='Esportazione non riuscita: '
         'msg.savesNone'='Nessun salvataggio trovato per questa build. Avvia il gioco almeno una volta o importa un backup.'
+        'msg.savesCloseGame'='Chiudi il gioco prima di importare i salvataggi.'
+        'msg.savesNoProfile'='Profilo di salvataggio non trovato. Avvia il gioco almeno una volta, poi reimporta; oppure zippa la cartella del profilo che contiene "saves".'
         'msg.customToolchain'='Per compilare servono Rust e Visual Studio Build Tools (C++).'
         'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Può richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Installazione prerequisiti non completata.'
@@ -235,6 +237,8 @@ $script:i18n = @{
         'msg.savesExportDone'='Saves exported: '
         'msg.savesExportFail'='Export failed: '
         'msg.savesNone'='No saves found for this build. Start the game once or import a backup.'
+        'msg.savesCloseGame'='Close the game before importing saves.'
+        'msg.savesNoProfile'='Save profile not found. Start the game once, then import again; or zip the profile folder that contains "saves".'
         'msg.customToolchain'='Rust and Visual Studio Build Tools (C++) are required to compile.'
         'msg.customToolchainInstall'='Missing prerequisites. Install them now with winget? This may require admin, several GB and a restart.'
         'msg.customToolchainFail'='Prerequisite installation did not complete.'
@@ -867,23 +871,45 @@ function Get-SavesDataDir($b) {
 function Get-ProfileDirs([string]$dataDir) {
     if (-not $dataDir -or -not (Test-Path -LiteralPath $dataDir)) { return @() }
     return @(Get-ChildItem -LiteralPath $dataDir -Directory -Force -ErrorAction SilentlyContinue |
-        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'saves') })
+        Where-Object {
+            (Test-Path -LiteralPath (Join-Path $_.FullName 'saves')) -or
+            (Test-Path -LiteralPath (Join-Path $_.FullName 'saves-backup')) -or
+            (Test-Path -LiteralPath (Join-Path $_.FullName 'storage')) -or
+            (Test-Path -LiteralPath (Join-Path $_.FullName 'settings.ini'))
+        })
 }
 
-function Resolve-TargetProfile($b, [string]$sourceProfileName) {
+function Get-ProfileIdFromSaves([string]$savesPath) {
+    if (-not $savesPath -or -not (Test-Path -LiteralPath $savesPath)) { return '' }
+    $guids = @(Get-ChildItem -LiteralPath $savesPath -Directory -Recurse -Depth 3 -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-0000([0-9a-fA-F]{8})$' })
+    foreach ($g in $guids) {
+        if ($g.Name -match '0000([0-9a-fA-F]{8})$') { return $Matches[1].ToUpperInvariant() }
+    }
+    return ''
+}
+
+function Resolve-TargetProfile($b, [string]$sourceProfileName, [string]$sourceProfileId) {
     $data = Get-SavesDataDir $b
     if (-not $data) { return '' }
     if (-not (Test-Path -LiteralPath $data)) { New-Item -ItemType Directory -Force -Path $data | Out-Null }
     $profiles = Get-ProfileDirs $data
-    if ($sourceProfileName) {
-        $match = $profiles | Where-Object { $_.Name -eq $sourceProfileName } | Select-Object -First 1
-        if ($match) { return $match.FullName }
+    foreach ($cand in @($sourceProfileName, $sourceProfileId)) {
+        if ($cand) {
+            $match = $profiles | Where-Object { $_.Name -ieq $cand } | Select-Object -First 1
+            if ($match) { return $match.FullName }
+        }
     }
-    if ($profiles.Count -ge 1) {
+    if ($profiles.Count -eq 1) { return $profiles[0].FullName }
+    if ($profiles.Count -gt 1) {
+        $withSaves = @($profiles | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'saves') })
+        if ($withSaves.Count -gt 0) { return ($withSaves | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName }
         return ($profiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
     }
-    $name = $sourceProfileName
-    if (-not $name -or $name -like 'spectre-saves-*' -or $name -match '^[0-9a-fA-F]{32}$') { $name = 'Default' }
+    $name = ''
+    if ($sourceProfileId -and $sourceProfileId -match '^[0-9A-Fa-f]{8}$') { $name = $sourceProfileId.ToUpperInvariant() }
+    elseif ($sourceProfileName -and $sourceProfileName -notlike 'spectre-saves-*' -and $sourceProfileName -notmatch '^[0-9a-fA-F]{32}$') { $name = $sourceProfileName }
+    if (-not $name) { return '' }
     $p = Join-Path $data $name
     New-Item -ItemType Directory -Force -Path $p | Out-Null
     return $p
@@ -893,29 +919,30 @@ function Find-SavesSource([string]$path) {
     if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $null }
     $item = Get-Item -LiteralPath $path
     if (-not $item.PSIsContainer) { return $null }
-    $direct = Join-Path $path 'saves'
-    if (Test-Path -LiteralPath $direct) {
-        $prof = if ($item.Name -like 'spectre-saves-*') { '' } else { $item.Name }
-        return @{ Profile = $prof; Saves = $direct }
-    }
+    $savesDir = ''
     if ($item.Name -ieq 'saves') {
-        return @{ Profile = (Split-Path -Leaf (Split-Path -Parent $path)); Saves = $path }
-    }
-    foreach ($d in @(Get-ChildItem -LiteralPath $path -Directory -Force -ErrorAction SilentlyContinue)) {
-        if (Test-Path -LiteralPath (Join-Path $d.FullName 'saves')) { return @{ Profile = $d.Name; Saves = (Join-Path $d.FullName 'saves') } }
-    }
-    foreach ($d in @(Get-ChildItem -LiteralPath $path -Directory -Force -ErrorAction SilentlyContinue)) {
-        foreach ($d2 in @(Get-ChildItem -LiteralPath $d.FullName -Directory -Force -ErrorAction SilentlyContinue)) {
-            if (Test-Path -LiteralPath (Join-Path $d2.FullName 'saves')) { return @{ Profile = $d2.Name; Saves = (Join-Path $d2.FullName 'saves') } }
+        $savesDir = $path
+    } else {
+        $direct = Join-Path $path 'saves'
+        if (Test-Path -LiteralPath $direct) {
+            $savesDir = $direct
+        } else {
+            $cands = @(Get-ChildItem -LiteralPath $path -Directory -Recurse -Depth 4 -Force -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -ieq 'saves' })
+            if ($cands.Count -gt 0) {
+                $savesDir = ($cands | Sort-Object { ($_.FullName.Split('\').Count) } | Select-Object -First 1).FullName
+            }
         }
     }
-    # euristica: la cartella scelta contiene direttamente gli slot (è una "saves")
-    $sub = @(Get-ChildItem -LiteralPath $path -Directory -Force -ErrorAction SilentlyContinue)
-    if ($sub.Count -gt 0) {
-        $prof = if ($item.Name -like 'spectre-saves-*') { '' } else { $item.Name }
-        return @{ Profile = $prof; Saves = $path }
+    if (-not $savesDir) {
+        $sub = @(Get-ChildItem -LiteralPath $path -Directory -Force -ErrorAction SilentlyContinue)
+        if ($sub.Count -gt 0) { $savesDir = $path } else { return $null }
     }
-    return $null
+    $parent = Split-Path -Leaf (Split-Path -Parent $savesDir)
+    if ($parent -like 'spectre-saves-*' -or $parent -match '^[0-9a-fA-F]{32}$') { $parent = '' }
+    if ($item.Name -ieq 'saves') { $parent = Split-Path -Leaf (Split-Path -Parent $path) }
+    $profileId = Get-ProfileIdFromSaves $savesDir
+    return @{ Profile = $parent; ProfileId = $profileId; Saves = $savesDir }
 }
 
 function Backup-SavesFolder($b, [string]$profileDir) {
@@ -936,6 +963,10 @@ function Backup-SavesFolder($b, [string]$profileDir) {
 
 function Import-Saves {
     $b = Get-Build
+    if ($b.process -and (Get-Process -Name $b.process -ErrorAction SilentlyContinue)) {
+        [System.Windows.MessageBox]::Show((T 'msg.savesCloseGame'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
     $ans = [System.Windows.MessageBox]::Show((T 'msg.savesChoose'), 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNoCancel, [System.Windows.MessageBoxImage]::Question)
     if ($ans -eq [System.Windows.MessageBoxResult]::Cancel) { return }
     Add-Type -AssemblyName System.Windows.Forms
@@ -966,9 +997,9 @@ function Import-Saves {
             [System.Windows.MessageBox]::Show((T 'msg.savesNotFound'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
             return
         }
-        $target = Resolve-TargetProfile $b ([string]$found.Profile)
+        $target = Resolve-TargetProfile $b ([string]$found.Profile) ([string]$found.ProfileId)
         if (-not $target) {
-            [System.Windows.MessageBox]::Show((T 'msg.savesImportFail') + 'profilo non trovato', 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+            [System.Windows.MessageBox]::Show((T 'msg.savesNoProfile'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
             return
         }
         Backup-SavesFolder $b $target
@@ -978,10 +1009,16 @@ function Import-Saves {
             Copy-Item -LiteralPath $_.FullName -Destination $targetSaves -Recurse -Force -ErrorAction SilentlyContinue
         }
         $n = @(Get-ChildItem -LiteralPath $found.Saves -Recurse -File -Force -ErrorAction SilentlyContinue).Count
-        Add-Log ((T 'msg.savesImported') + " ($n file) -> $targetSaves")
+        $slots = @(Get-ChildItem -LiteralPath $targetSaves -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+        $slotText = if ($slots.Count -gt 0) { (($slots | Select-Object -First 8) -join ', ') } else { '-' }
+        $buildName = [string]$b.name
+        $profName = Split-Path -Leaf $target
+        Add-Log ("Salvataggi importati in $buildName (profilo $profName, $n file, slot: $slotText) -> $targetSaves")
         $ui.TxtSavesStatus.Text = (T 'msg.savesImported')
         Update-Status
-        [System.Windows.MessageBox]::Show(((T 'msg.savesImported') + "`n`n$targetSaves"), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        $msg = (T 'msg.savesImported') + "`n`nBuild: $buildName`nProfilo: $profName`nFile: $n`nSlot: $slotText`n`n$targetSaves"
+        [System.Windows.MessageBox]::Show($msg, 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        if ($n -eq 0) { [System.Windows.MessageBox]::Show((T 'msg.savesNotFound'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null }
     } catch {
         Add-Log ((T 'msg.savesImportFail') + $_.Exception.Message)
         [System.Windows.MessageBox]::Show(((T 'msg.savesImportFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
@@ -1100,6 +1137,31 @@ function Start-SelectedGame {
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.gameOpen'); return }
     Backup-Saves $b
     Check-BuildUpdate $b
+    if ($b.custom) {
+        # Le build custom in modalita' exe non passano dallo script: forziamo qui
+        # le stesse cartelle dati/cache usate dall'importatore dei salvataggi.
+        $homePath = Get-HomePath $b
+        if ($homePath) {
+            $dataDir = Join-Path $homePath $b.data
+            $cacheDir = Join-Path $homePath $b.cache
+            New-Item -ItemType Directory -Force -Path $dataDir, $cacheDir | Out-Null
+            $repoData = Join-Path (Get-RepoPath $b) 'data'
+            if ((Test-Path -LiteralPath $repoData) -and -not (Get-ChildItem -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue)) {
+                try {
+                    Copy-Item -Path (Join-Path $repoData '*') -Destination $dataDir -Recurse -Force -ErrorAction SilentlyContinue
+                    Add-Log "Migrati salvataggi esistenti da $repoData a $dataDir"
+                } catch { }
+            }
+            $env:VICTORY_GAME_DIR = [string]$script:cfg.gameDir
+            $env:VICTORY_DATA_DIR = $dataDir
+            $env:VICTORY_CACHE_DIR = $cacheDir
+            $env:VICTORY_CONFIG = Join-Path $homePath 'victory.toml'
+            $env:VICTORY_REPO_DIR = (Get-RepoPath $b)
+            $env:VICTORY_HOME_DIR = $homePath
+            $env:LARP_DATA_DIR = $dataDir
+            $env:LARP_CACHE_DIR = $cacheDir
+        }
+    }
     if ($b.launchMode -eq 'script') {
         $script = Join-Path $root $b.launchScript
         if (-not (Test-Path -LiteralPath $script)) { Add-Log "Script assente: $script"; return }
