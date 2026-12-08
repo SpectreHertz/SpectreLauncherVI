@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.1.7'
+$script:appVersion = '2.1.8'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -2256,18 +2256,20 @@ $ui.BtnImportDlls.Add_Click({ Import-Dlls })
 $ui.CmbChannel.Add_SelectionChanged({
     $b = Get-Build
     if ($b -and $b.custom) {
-        $b.channel = if ($ui.CmbChannel.SelectedIndex -eq 1) { 'pre' } else { 'stable' }
+        $val = if ($ui.CmbChannel.SelectedIndex -eq 1) { 'pre' } else { 'stable' }
+        $b | Add-Member -NotePropertyName channel -NotePropertyValue $val -Force
         Save-Config
-        $ch = if ($b.channel -eq 'pre') { 'pre-release/RC' } else { 'stable' }
+        $ch = if ($val -eq 'pre') { 'pre-release/RC' } else { 'stable' }
         Add-Log ("Canale aggiornamenti $($b.name): $ch")
     }
 })
 $ui.CmbConsole.Add_SelectionChanged({
     $b = Get-Build
     if ($b) {
-        $b.console = if ($ui.CmbConsole.SelectedIndex -eq 1) { 'series-x' } else { 'series-s' }
+        $val = if ($ui.CmbConsole.SelectedIndex -eq 1) { 'series-x' } else { 'series-s' }
+        $b | Add-Member -NotePropertyName console -NotePropertyValue $val -Force
         Save-Config
-        $cn = if ($b.console -eq 'series-x') { 'Series X' } else { 'Series S' }
+        $cn = if ($val -eq 'series-x') { 'Series X' } else { 'Series S' }
         Add-Log ("Avvio $($b.name): $cn")
     }
 })
