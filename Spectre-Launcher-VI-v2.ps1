@@ -1,4 +1,4 @@
-param([switch]$Test)
+﻿param([switch]$Test)
 
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.1.0'
+$script:appVersion = '2.1.1'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -157,14 +157,14 @@ $script:i18n = @{
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Fork community per AMD. Aggiornamenti da iceboerg00/larp-amd. Richiede il runtime LARP.'
         'build.check'='Controlla aggiornamenti build'; 'build.compile'='Compila'; 'build.folder'='Apri cartella'
         'build.install'='Installa runtime LARP'; 'build.installDesc'='Scarica l''ultimo runtime LARP e copia l''exe compilato in bin\larp.exe.'
-        'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finché non la elimini.'
+        'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finchÃ© non la elimini.'
         'build.customAdd'='Aggiungi build'; 'build.customExe'='Imposta exe'; 'build.customDelete'='Elimina'; 'build.customEmpty'='Nessuna build custom.'
         'build.importDlls'='Importa DLL FSR/DLSS'
-        'msg.dllNotLarp'='Questa build non è LARP: le DLL FSR/DLSS si applicano alle build LARP/LarpCity.'
-        'msg.dllManaged'='La build LARP gestita ha già le DLL. Usa "Importa DLL" su una build custom.'
-        'msg.dllImported'='Librerie FSR/DLSS (più D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sarà disponibile.'
+        'msg.dllNotLarp'='Questa build non Ã¨ LARP: le DLL FSR/DLSS si applicano alle build LARP/LarpCity.'
+        'msg.dllManaged'='La build LARP gestita ha giÃ  le DLL. Usa "Importa DLL" su una build custom.'
+        'msg.dllImported'='Librerie FSR/DLSS (piÃ¹ D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sarÃ  disponibile.'
         'msg.dllImportFail'='Import DLL non riuscito. Serve una build LARP/LarpCity o una release con lo zip FULL.'
-        'msg.dllAlready'='Le DLL FSR/DLSS sono già presenti e corrette per questa build.'
+        'msg.dllAlready'='Le DLL FSR/DLSS sono giÃ  presenti e corrette per questa build.'
         'msg.customUrlInvalid'='Link GitHub non valido. Usa https://github.com/utente/repo.'
         'msg.customCloning'='Clono la build da GitHub...'; 'msg.customCloneFail'='Clone fallito: '
         'msg.customNoBuild'='Nessun Cargo.toml o eseguibile trovato nel repository.'
@@ -175,7 +175,7 @@ $script:i18n = @{
         'msg.customZipUpdate'='Aggiornamento build custom via ZIP GitHub...'
         'saves.title'='Salvataggi'; 'saves.desc'='Importa da una cartella o ZIP (anche un backup) oppure esporta i salvataggi della build selezionata. Per un profilo completo servono sia "saves" sia "storage".'
         'saves.import'='Importa salvataggi'; 'saves.export'='Esporta salvataggi'; 'saves.folder'='Apri cartella'
-        'msg.savesChoose'='Importare da un file ZIP (Sì) o da una cartella (No)?'
+        'msg.savesChoose'='Importare da un file ZIP (SÃ¬) o da una cartella (No)?'
         'msg.savesPickZip'='Scegli il file ZIP dei salvataggi'
         'msg.savesPickFolder'='Scegli la cartella dei salvataggi'
         'msg.savesExportTitle'='Salva lo ZIP dei salvataggi'
@@ -189,7 +189,7 @@ $script:i18n = @{
         'msg.savesNoProfile'='Profilo di salvataggio non trovato. Avvia il gioco almeno una volta, poi reimporta; oppure zippa la cartella del profilo che contiene "saves".'
         'msg.savesStorageMissing'='Manca la cartella "storage": il gioco puo'' vedere il profilo come vuoto e sovrascriverlo. Zippa la cartella profilo completa (che contiene "saves" e "storage") e reimporta.'
         'msg.customToolchain'='Per compilare servono Rust e Visual Studio Build Tools (C++).'
-        'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Può richiedere admin, diversi GB e un riavvio.'
+        'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? PuÃ² richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Installazione prerequisiti non completata.'
         'msg.customCompile'='Compilazione avviata in background.'
         'msg.customExePick'='Scegli l''eseguibile della build.'
@@ -1879,4 +1879,5 @@ if ($Test) {
     $script:testTimer.Start()
 }
 [void]$win.ShowDialog()
+
 

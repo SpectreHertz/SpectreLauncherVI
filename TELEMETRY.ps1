@@ -6,6 +6,7 @@ $log = Join-Path $env:TEMP 'spectre-telemetry.log'
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Management
 
 $source = @'
 using System;
@@ -13,7 +14,10 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Text;
 using System.Globalization;
+using System.IO;
+using System.Management;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
@@ -22,9 +26,11 @@ public class SpectreTelemetry
 {
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
 
     const int WM_HOTKEY = 0x0312;
     const uint VK_F8 = 0x77;
+    static readonly bool DebugOn = Environment.GetEnvironmentVariable("SPECTRE_TELEMETRY_DEBUG") == "1";
 
     public static void Run(string procName)
     {
@@ -50,8 +56,6 @@ public class SpectreTelemetry
         readonly string procName;
         readonly System.Windows.Forms.Timer timer;
         readonly Font font;
-        PerformanceCounter cpu;
-        Process game;
         string text = "FPS --  |  GPU --  |  CPU --  |  VRAM --  |  RAM --";
         int miss;
         int seen;
@@ -73,7 +77,6 @@ public class SpectreTelemetry
             var screen = Screen.PrimaryScreen;
             Left = screen.Bounds.Left + (screen.Bounds.Width - Width) / 2;
             Top = screen.Bounds.Top + 26;
-            try { cpu = new PerformanceCounter("Processor", "% Processor Time", "_Total", true); cpu.NextValue(); } catch { cpu = null; }
             timer = new System.Windows.Forms.Timer();
             timer.Interval = 1000;
             timer.Tick += (s, e) => { UpdateText(); Invalidate(); };
@@ -100,7 +103,6 @@ public class SpectreTelemetry
         {
             try { if (hotkey == 1) UnregisterHotKey(Handle, 1); } catch { }
             try { timer.Stop(); timer.Dispose(); } catch { }
-            try { if (cpu != null) cpu.Dispose(); } catch { }
             try { font.Dispose(); } catch { }
             base.OnFormClosed(e);
         }
@@ -118,7 +120,7 @@ public class SpectreTelemetry
 
         void UpdateText()
         {
-            if (game == null || game.HasExited) game = FindGame();
+            var game = FindGame();
             if (game == null)
             {
                 int limit = seen == 0 ? 120 : 5;
@@ -127,80 +129,137 @@ public class SpectreTelemetry
             }
             miss = 0;
             seen++;
+            int pid = 0;
+            try { pid = game.Id; } catch { }
+            string title = TitleOf(game);
             double fps = 0, ms = 0;
             try
             {
-                var title = game.MainWindowTitle ?? "";
-                var mf = Regex.Match(title, @"(\d+(?:\.\d+)?)\s*fps", RegexOptions.IgnoreCase);
+                var mf = Regex.Match(title ?? "", @"(\d+(?:\.\d+)?)\s*fps", RegexOptions.IgnoreCase);
                 if (mf.Success) double.TryParse(mf.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out fps);
-                var mm = Regex.Match(title, @"([\d.]+)\s*ms/frame", RegexOptions.IgnoreCase);
+                var mm = Regex.Match(title ?? "", @"([\d.]+)\s*ms/frame", RegexOptions.IgnoreCase);
                 if (mm.Success) double.TryParse(mm.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out ms);
             }
             catch { }
-            double cpuVal = 0;
-            try { if (cpu != null) cpuVal = cpu.NextValue(); } catch { }
-            double gpu = GpuUsage();
-            double vram = VramUsed(game.Id);
+            double cpuVal = CpuUsage();
+            double gpu = GpuUsage(pid);
+            double vram = VramUsed(pid);
             double ram = 0;
             try { ram = game.WorkingSet64 / 1073741824.0; } catch { }
+            try { game.Dispose(); } catch { }
             string fpsText = fps > 0 ? fps.ToString("0", CultureInfo.InvariantCulture) : "--";
             string msText = ms > 0 ? " (" + ms.ToString("0.0", CultureInfo.InvariantCulture) + "ms)" : "";
             text = string.Format(CultureInfo.InvariantCulture,
                 "FPS {0}{1}   |   GPU {2}%   |   CPU {3}%   |   VRAM {4:0.0}G   |   RAM {5:0.0}G",
                 fpsText, msText, gpu.ToString("0", CultureInfo.InvariantCulture), cpuVal.ToString("0", CultureInfo.InvariantCulture), vram, ram);
+            if (DebugOn) { try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "spectre-telemetry-text.log"), DateTime.Now.ToString("HH:mm:ss") + " " + text + Environment.NewLine); } catch { } }
+        }
+
+        static string TitleOf(Process p)
+        {
+            try { var t = p.MainWindowTitle; if (!string.IsNullOrEmpty(t)) return t; } catch { }
+            try
+            {
+                if (p.MainWindowHandle != IntPtr.Zero)
+                {
+                    var sb = new StringBuilder(512);
+                    if (GetWindowText(p.MainWindowHandle, sb, sb.Capacity) > 0) return sb.ToString();
+                }
+            }
+            catch { }
+            return "";
         }
 
         Process FindGame()
         {
+            Process best = null;
             try
             {
                 var ps = Process.GetProcessesByName(procName);
-                if (ps.Length == 0) return null;
-                foreach (var p in ps) { try { if (p.MainWindowHandle != IntPtr.Zero) return p; } catch { } }
-                return ps[0];
+                foreach (var p in ps)
+                {
+                    if (best == null) { best = p; continue; }
+                    bool pWin = false, bestWin = false;
+                    try { pWin = p.MainWindowHandle != IntPtr.Zero; } catch { }
+                    try { bestWin = best.MainWindowHandle != IntPtr.Zero; } catch { }
+                    if (pWin && !bestWin) { try { best.Dispose(); } catch { } best = p; }
+                    else { try { p.Dispose(); } catch { } }
+                }
             }
-            catch { return null; }
+            catch { }
+            return best;
         }
 
-        double GpuUsage()
+        static double CpuUsage()
         {
             try
             {
-                var cat = new PerformanceCounterCategory("GPU Engine");
-                double sum = 0;
-                foreach (var n in cat.GetInstanceNames())
+                using (var s = new ManagementObjectSearcher("SELECT PercentProcessorTime FROM Win32_PerfFormattedData_PerfOS_Processor WHERE Name='_Total'"))
+                using (var r = s.Get())
                 {
-                    if (n.IndexOf("engtype_3D", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    try { using (var pc = new PerformanceCounter("GPU Engine", "Utilization Percentage", n, true)) sum += pc.NextValue(); } catch { }
+                    foreach (ManagementObject mo in r)
+                    {
+                        var v = mo["PercentProcessorTime"];
+                        if (v != null) return Convert.ToDouble(v, CultureInfo.InvariantCulture);
+                    }
                 }
-                if (sum > 100) sum = 100;
-                return sum;
+            }
+            catch { }
+            return 0;
+        }
+
+        static double GpuUsage(int pid)
+        {
+            try
+            {
+                string prefix = "pid_" + pid.ToString(CultureInfo.InvariantCulture) + "_";
+                double bestPid = -1, bestAll = -1;
+                using (var s = new ManagementObjectSearcher("SELECT Name, UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine"))
+                using (var r = s.Get())
+                {
+                    foreach (ManagementObject mo in r)
+                    {
+                        string n = Convert.ToString(mo["Name"], CultureInfo.InvariantCulture);
+                        if (n == null || n.IndexOf("engtype_3D", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        double v = Convert.ToDouble(mo["UtilizationPercentage"], CultureInfo.InvariantCulture);
+                        if (v > bestAll) bestAll = v;
+                        if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && v > bestPid) bestPid = v;
+                    }
+                }
+                double g = bestPid >= 0 ? bestPid : bestAll;
+                if (g < 0) g = 0;
+                if (g > 100) g = 100;
+                return g;
             }
             catch { return 0; }
         }
 
-        double VramUsed(int pid)
+        static double VramUsed(int pid)
         {
             try
             {
-                var cat = new PerformanceCounterCategory("GPU Process Memory");
-                double sum = 0;
                 string prefix = "pid_" + pid.ToString(CultureInfo.InvariantCulture) + "_";
-                foreach (var n in cat.GetInstanceNames())
+                double sum = 0;
+                using (var s = new ManagementObjectSearcher("SELECT Name, DedicatedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory"))
+                using (var r = s.Get())
                 {
-                    if (!n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
-                    try { using (var pc = new PerformanceCounter("GPU Process Memory", "Dedicated Usage", n, true)) sum += pc.NextValue(); } catch { }
+                    foreach (ManagementObject mo in r)
+                    {
+                        string n = Convert.ToString(mo["Name"], CultureInfo.InvariantCulture);
+                        if (n == null || !n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                        sum += Convert.ToDouble(mo["DedicatedUsage"], CultureInfo.InvariantCulture);
+                    }
                 }
                 if (sum > 0) return sum / 1073741824.0;
             }
             catch { }
             try
             {
-                var cat = new PerformanceCounterCategory("GPU Adapter Memory");
                 double sum = 0;
-                foreach (var n in cat.GetInstanceNames())
+                using (var s = new ManagementObjectSearcher("SELECT DedicatedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory"))
+                using (var r = s.Get())
                 {
-                    try { using (var pc = new PerformanceCounter("GPU Adapter Memory", "Dedicated Usage", n, true)) sum += pc.NextValue(); } catch { }
+                    foreach (ManagementObject mo in r) sum += Convert.ToDouble(mo["DedicatedUsage"], CultureInfo.InvariantCulture);
                 }
                 return sum / 1073741824.0;
             }
@@ -228,7 +287,7 @@ public class SpectreTelemetry
 
 try {
     if (-not ('SpectreTelemetry' -as [type])) {
-        Add-Type -TypeDefinition $source -Language CSharp -ReferencedAssemblies 'System.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll'
+        Add-Type -TypeDefinition $source -Language CSharp -ReferencedAssemblies 'System.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Management.dll'
     }
     [SpectreTelemetry]::Run($ProcessName)
 } catch {
