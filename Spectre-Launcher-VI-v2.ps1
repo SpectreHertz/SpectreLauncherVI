@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.7.3'
+$script:appVersion = '2.7.4'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -75,6 +75,8 @@ $script:activeDownloadJob = $null
 $script:downloadCancelled = $false
 $script:logAll = @()
 $script:logFilter = 'all'
+$script:lastUnhandledLog = [DateTime]::MinValue
+$script:unhandledCount = 0
 
 function Save-Config {
     try { $script:cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8 } catch { }
@@ -4300,7 +4302,13 @@ Update-CrashMonitor
 
 $statusTimer = New-Object System.Windows.Threading.DispatcherTimer
 $statusTimer.Interval = [TimeSpan]::FromSeconds(2)
-$statusTimer.Add_Tick({ if (-not $script:dragging) { Update-Status; Update-CrashMonitor } })
+$statusTimer.Add_Tick({
+    try {
+        if (-not $script:dragging) { Update-Status; Update-CrashMonitor }
+    } catch {
+        try { Add-Log ('Timer stato: ' + $_.Exception.Message) } catch { }
+    }
+})
 $statusTimer.Start()
 
 $win.Add_KeyDown({
@@ -4312,6 +4320,23 @@ $win.Add_KeyDown({
         if ($script:modalFrame) { $script:modalFrame.Continue = $false }
         $e.Handled = $true
     }
+})
+
+$win.Dispatcher.Add_UnhandledException({
+    param($sender, $e)
+    $script:unhandledCount = [int]$script:unhandledCount + 1
+    try {
+        $errLog = Join-Path $env:TEMP 'spectre-launcher-errors.log'
+        $msg = "=== $(Get-Date -Format 's') unhandled #$($script:unhandledCount) ===`r`n$($e.Exception.ToString())`r`n"
+        Add-Content -LiteralPath $errLog -Value $msg -ErrorAction SilentlyContinue
+    } catch { }
+    try {
+        if (((Get-Date) - $script:lastUnhandledLog).TotalSeconds -gt 5) {
+            $script:lastUnhandledLog = Get-Date
+            Add-Log ('Errore interno gestito: ' + $e.Exception.Message)
+        }
+    } catch { }
+    $e.Handled = $true
 })
 
 $win.Add_Loaded({

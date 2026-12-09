@@ -1,6 +1,6 @@
 {
-    "version":  "2.7.3",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.7.3/SpectreLauncherVI-launcher.zip",
-    "sha256":  "5DB7E7C519AC0EFB0B90A282429DAD753316FA7FE15C54545E2A6F55CF82FBEB",
-    "notes":  "Bordo arancione box salvataggi Home."
+    "version":  "2.7.4",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.7.4/SpectreLauncherVI-launcher.zip",
+    "sha256":  "B92B637DA83D034FD6CCBB1444FFDF33DD7A4C789B79D1CBD50E8F1D1CA6B2CC",
+    "notes":  "Dispatcher unhandled exception guard e timer protetto."
 }
