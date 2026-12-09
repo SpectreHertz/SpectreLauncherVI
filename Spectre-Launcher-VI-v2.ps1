@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.7.0'
+$script:appVersion = '2.7.1'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -321,7 +321,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -329,6 +329,7 @@ $script:i18n = @{
     it = @{
         'app.title'='Spectre Launcher VI'
         'common.yes'='Sì'; 'common.no'='No'; 'common.cancel'='Annulla'; 'common.ok'='OK'
+        'header.drag'='Trascina per spostare'
         'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Build custom'; 'nav.launch'='Opzioni avvio'; 'nav.saves'='Salvataggi'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Pipelines e Shader'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
         'home.title'='Avvia'; 'home.subtitle'='La build selezionata e'' pronta. Backup salvataggi e controllo aggiornamenti inclusi.'
         'home.play'='AVVIA GIOCO'; 'home.playDesc'='Avvia la build selezionata. Se il gioco e'' aperto, chiudilo prima.'
@@ -480,6 +481,7 @@ $script:i18n = @{
     en = @{
         'app.title'='Spectre Launcher VI'
         'common.yes'='Yes'; 'common.no'='No'; 'common.cancel'='Cancel'; 'common.ok'='OK'
+        'header.drag'='Drag to move'
         'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Pipelines & Shaders'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
         'home.title'='Launch'; 'home.subtitle'='The selected build is ready. Save backup and update check included.'
         'home.play'='LAUNCH GAME'; 'home.playDesc'='Starts the selected build. If the game is open, close it first.'
@@ -1089,6 +1091,7 @@ function Apply-Language([string]$lang) {
     $dict = $script:i18n[$lang]
     Set-Texts $win $dict
     $win.Title = $dict['app.title']
+    if ($ui.DragHandle) { $ui.DragHandle.ToolTip = $dict['header.drag'] }
     $script:suppressComboEvents = $true
     try {
         foreach ($cmb in @($ui.CmbChannel, $ui.CmbChannelCustom)) {
@@ -4178,13 +4181,26 @@ $ui.Header.Add_MouseLeftButtonDown({
     if ($isButton) { return }
     $script:dragging = $true
     try {
-        $h = ([System.Windows.Interop.WindowInteropHelper]::new($win)).Handle
-        [WinDrag]::ReleaseCapture() | Out-Null
-        [WinDrag]::SendMessage($h, 0xA1, [IntPtr]0x2, [IntPtr]::Zero) | Out-Null
+        if ($statusTimer) { $statusTimer.Stop() }
+        $win.DragMove()
     } catch {
-        try { $win.DragMove() } catch { }
+        Add-Log ('Trascinamento finestra: ' + $_.Exception.Message)
     } finally {
         $script:dragging = $false
+        try { if ($statusTimer) { $statusTimer.Start() } } catch { }
+    }
+})
+$ui.DragHandle.Add_MouseLeftButtonDown({
+    $_.Handled = $true
+    $script:dragging = $true
+    try {
+        if ($statusTimer) { $statusTimer.Stop() }
+        $win.DragMove()
+    } catch {
+        Add-Log ('Trascinamento finestra: ' + $_.Exception.Message)
+    } finally {
+        $script:dragging = $false
+        try { if ($statusTimer) { $statusTimer.Start() } } catch { }
     }
 })
 $ui.BtnMin.Add_Click({ $win.WindowState = 'Minimized' })
