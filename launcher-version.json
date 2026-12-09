@@ -1,6 +1,6 @@
 {
-    "version":  "2.5.1",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.5.1/SpectreLauncherVI-launcher.zip",
-    "sha256":  "19A3931E35E2A7B39B197FC7703F26588BFE3A8BE0EBD86B32B8EC789152A3CC",
-    "notes":  "Box salvataggi in Home e parsing missione corretto."
+    "version":  "2.6.0",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.6.0/SpectreLauncherVI-launcher.zip",
+    "sha256":  "B897058B63351FBEFC3EA06827F542CEE0D842512B6BD651DA059A35CCD5C129",
+    "notes":  "Auto build update, preset/gruppi, restore backup."
 }

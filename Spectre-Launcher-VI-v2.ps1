@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.5.1'
+$script:appVersion = '2.6.0'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -64,6 +64,9 @@ $script:toastSeq = 0
 $script:autoUpdateJob = $null
 $script:autoUpdateTimer = $null
 $script:pendingLauncherUpdate = $null
+$script:autoBuildJob = $null
+$script:autoBuildTimer = $null
+$script:pendingBuildUpdate = $null
 $script:modalResult = ''
 $script:modalFrame = $null
 $script:dlError = $null
@@ -210,7 +213,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','TxtSaveMission','TxtSaveTime','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','TxtSaveMission','TxtSaveTime','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -224,6 +227,9 @@ $script:i18n = @{
         'home.quickSetup'='Setup consigliato'; 'home.quickSetupDesc'='Rileva GPU e BCPack, seleziona LarpCity AMD/NVIDIA e prepara la build.'
         'msg.quickSetupDone'='Setup: {0}. BCPack: {1}.'; 'msg.quickSetupBcpackFound'='trovato'; 'msg.quickSetupBcpackNotSet'='non impostato'
         'msg.quickSetupInstall'='Installare/aggiornare {0} ora?'; 'msg.gpuUnknown'='GPU non riconosciuta'
+        'build.updateAvailable'='{0}: nuova release {1} disponibile.'
+        'confirm.restoreBackup'='Ripristinare il backup piu recente di {0}? I salvataggi attuali verranno prima copiati in backups.'
+        'msg.restoreDone'='Backup ripristinato per {0}.'; 'msg.noBackup'='Nessun backup trovato per {0}.'
         'home.close'='CHIUDI GIOCO'; 'home.closeDesc'='Chiude il gioco in modo sicuro (salva le pipeline).'
         'home.buildLabel'='Build'; 'home.gameLabel'='Gioco'; 'home.cacheLabel'='Cache'; 'home.backupLabel'='Backup'
         'build.title'='Seleziona build'; 'build.subtitle'='Scegli quale compatibilita'' usare. Il controllo aggiornamenti segue la build selezionata.'
@@ -277,6 +283,7 @@ $script:i18n = @{
         'msg.savesExportFail'='Esportazione non riuscita: '
         'msg.savesNone'='Nessun salvataggio trovato per questa build. Avvia il gioco almeno una volta o importa un backup.'
         'saves.lastSave'='Ultimo salvataggio'; 'saves.slots'='Slot'; 'saves.noSaves'='Nessun salvataggio trovato.'
+        'saves.restore'='Ripristina backup'
         'msg.savesCloseGame'='Chiudi il gioco prima di importare i salvataggi.'
         'msg.savesNoProfile'='Profilo di salvataggio non trovato. Avvia il gioco almeno una volta, poi reimporta; oppure zippa la cartella del profilo che contiene "saves".'
         'msg.savesStorageMissing'='Manca la cartella "storage": il gioco puo'' vedere il profilo come vuoto e sovrascriverlo. Zippa la cartella profilo completa (che contiene "saves" e "storage") e reimporta.'
@@ -301,6 +308,9 @@ $script:i18n = @{
         'launcher.updateFail'='Aggiornamento non riuscito: '; 'launcher.ready'='Aggiornamento pronto: chiudo e applico...'
         'launchOptions.title'='Opzioni di avvio'; 'launchOptions.desc'='Queste impostazioni vengono applicate quando avvii la build selezionata. Le opzioni disponibili cambiano con la build.'
         'launchOptions.save'='Salva opzioni'; 'launchOptions.reset'='Ripristina'; 'launchOptions.extra'='Argomenti extra'
+        'launchOptions.preset'='Preset:'; 'launchOptions.presetStable'='Stabile'; 'launchOptions.presetPerformance'='Prestazioni'; 'launchOptions.presetQuality'='Qualita'
+        'launchOptions.presetApplied'='Preset {0} applicato.'; 'launchOptions.presetUnavailable'='Preset non disponibile per questa build.'
+        'opt.group.video'='Video'; 'opt.group.performance'='Prestazioni'; 'opt.group.launch'='Avvio'
         'launchOptions.none'='Nessuna opzione predefinita per questa build: usa gli argomenti extra.'
         'launchOptions.saved'='Opzioni di avvio salvate per {0}.'
         'launcher.folder'='Apri cartella launcher'; 'launcher.folderDesc'='Apre la cartella con script e configurazione.'
@@ -358,6 +368,9 @@ $script:i18n = @{
         'home.quickSetup'='Recommended setup'; 'home.quickSetupDesc'='Detects GPU and BCPack, selects LarpCity AMD/NVIDIA and prepares the build.'
         'msg.quickSetupDone'='Setup: {0}. BCPack: {1}.'; 'msg.quickSetupBcpackFound'='found'; 'msg.quickSetupBcpackNotSet'='not set'
         'msg.quickSetupInstall'='Install/update {0} now?'; 'msg.gpuUnknown'='Unknown GPU'
+        'build.updateAvailable'='{0}: new release {1} available.'
+        'confirm.restoreBackup'='Restore the most recent backup of {0}? Current saves will be copied to backups first.'
+        'msg.restoreDone'='Backup restored for {0}.'; 'msg.noBackup'='No backup found for {0}.'
         'home.close'='CLOSE GAME'; 'home.closeDesc'='Closes the game safely (saves pipelines).'
         'home.buildLabel'='Build'; 'home.gameLabel'='Game'; 'home.cacheLabel'='Cache'; 'home.backupLabel'='Backup'
         'build.title'='Select build'; 'build.subtitle'='Choose which compatibility layer to use. The update check follows the selected build.'
@@ -411,6 +424,7 @@ $script:i18n = @{
         'msg.savesExportFail'='Export failed: '
         'msg.savesNone'='No saves found for this build. Start the game once or import a backup.'
         'saves.lastSave'='Last save'; 'saves.slots'='Slots'; 'saves.noSaves'='No saves found.'
+        'saves.restore'='Restore backup'
         'msg.savesCloseGame'='Close the game before importing saves.'
         'msg.savesNoProfile'='Save profile not found. Start the game once, then import again; or zip the profile folder that contains "saves".'
         'msg.savesStorageMissing'='The "storage" folder is missing: the game may see the profile as empty and overwrite it. Zip the full profile folder (containing both "saves" and "storage") and import again.'
@@ -435,6 +449,9 @@ $script:i18n = @{
         'launcher.updateFail'='Update failed: '; 'launcher.ready'='Update ready: closing and applying...'
         'launchOptions.title'='Launch options'; 'launchOptions.desc'='These settings are applied when you start the selected build. The available options change with the build.'
         'launchOptions.save'='Save options'; 'launchOptions.reset'='Reset'; 'launchOptions.extra'='Extra arguments'
+        'launchOptions.preset'='Preset:'; 'launchOptions.presetStable'='Stable'; 'launchOptions.presetPerformance'='Performance'; 'launchOptions.presetQuality'='Quality'
+        'launchOptions.presetApplied'='Preset {0} applied.'; 'launchOptions.presetUnavailable'='Preset not available for this build.'
+        'opt.group.video'='Video'; 'opt.group.performance'='Performance'; 'opt.group.launch'='Launch'
         'launchOptions.none'='No built-in options for this build: use the extra arguments.'
         'launchOptions.saved'='Launch options saved for {0}.'
         'launcher.folder'='Open launcher folder'; 'launcher.folderDesc'='Opens the folder with scripts and configuration.'
@@ -1196,7 +1213,33 @@ function Refresh-LaunchOptions {
         $t.TextWrapping = 'Wrap'
         [void]$ui.PnlLaunchOptions.Children.Add($t)
     }
+    $isLarpFamily = ([string]$b.launchMode -eq 'cmd') -or ($b.installer -in @('larpamd', 'larpcity'))
+    foreach ($btn in @($ui.BtnPresetStable, $ui.BtnPresetPerformance, $ui.BtnPresetQuality)) {
+        if ($btn) { $btn.IsEnabled = $isLarpFamily }
+    }
+    $lastGroup = ''
+    foreach ($d in $defs) {
+        $d.group = switch ([string]$d.id) {
+            { $_ -in @('frame_rate', 'stream_budget', 'wave_lanes', 'fsr_fg_version', 'fg_proxy', 'gpu_debug', 'game_taa', 'prompts', 'fsrProfile', 'fsrVersion', 'borderless') } { 'opt.group.video' }
+            { $_ -in @('pipeline_wait', 'cpu_cores', 'compile_threads', 'antilag2', 'xess_fg', 'frameGen', 'rayTracing') } { 'opt.group.performance' }
+            default { 'opt.group.launch' }
+        }
+    }
+    $defs = @($defs | Sort-Object { switch ([string]$_.group) { 'opt.group.video' { 0 } 'opt.group.performance' { 1 } default { 2 } } })
     foreach ($def in $defs) {
+        $groupKey = [string]$def.group
+        $groupLabel = T $groupKey
+        if ($groupLabel -and $groupLabel -ne $lastGroup) {
+            $h = New-Object System.Windows.Controls.TextBlock
+            $h.Text = $groupLabel
+            $h.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FFB15C')
+            $h.FontFamily = 'Segoe UI'
+            $h.FontSize = 11
+            $h.FontWeight = 'Bold'
+            $h.Margin = '0,8,0,4'
+            [void]$ui.PnlLaunchOptions.Children.Add($h)
+            $lastGroup = $groupLabel
+        }
         $st = Get-LaunchOptionState $b $def $iniMap
         $row = New-Object System.Windows.Controls.Border
         $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#99110E1F')
@@ -1276,6 +1319,80 @@ function Save-LaunchOptions {
     if ($ui.TxtLaunchOptionsStatus) { $ui.TxtLaunchOptionsStatus.Text = (T 'launchOptions.saved') -f $b.name }
     Add-Log ((T 'launchOptions.saved') -f $b.name)
     Refresh-LaunchOptions
+}
+
+function Apply-LaunchPreset([string]$name) {
+    $b = Get-Build
+    $defs = @(Get-LaunchOptionDefs $b)
+    if ($defs.Count -eq 0) { Show-Notification (T 'app.title') (T 'launchOptions.presetUnavailable') 'warning' 6; return }
+    $set = {
+        param($id, $enabled, $value)
+        $def = $defs | Where-Object { [string]$_.id -eq $id } | Select-Object -First 1
+        if ($def) { Set-LaunchOptionState $b $def $enabled $value }
+    }
+    $isLarpFamily = ([string]$b.launchMode -eq 'cmd') -or ($b.installer -in @('larpamd', 'larpcity'))
+    if ($isLarpFamily) {
+        & $set 'frame_rate' $true '60'
+        & $set 'borderless' $true 'on'
+        & $set 'intro' $false 'off'
+        & $set 'gpu_debug' $true 'on'
+        & $set 'fg_proxy' $true 'off'
+        & $set 'xess_fg' $true 'off'
+        & $set 'game_taa' $true 'auto'
+        & $set 'prompts' $true 'auto'
+        if ($name -eq 'performance') {
+            & $set 'stream_budget' $true '2000'
+            & $set 'pipeline_wait' $true '8'
+            & $set 'cpu_cores' $true 'fast'
+            & $set 'compile_threads' $true 'max'
+            & $set 'antilag2' $true 'on'
+            & $set 'fsr_fg_version' $true 'default'
+        } elseif ($name -eq 'quality') {
+            & $set 'stream_budget' $true 'default'
+            & $set 'pipeline_wait' $true 'full'
+            & $set 'cpu_cores' $true 'fast'
+            & $set 'compile_threads' $true 'max'
+            & $set 'antilag2' $true 'menu'
+            & $set 'fsr_fg_version' $true '4.0'
+        } else {
+            & $set 'stream_budget' $true 'default'
+            & $set 'pipeline_wait' $true 'full'
+            & $set 'cpu_cores' $true 'fast'
+            & $set 'compile_threads' $true 'max'
+            & $set 'antilag2' $true 'menu'
+            & $set 'fsr_fg_version' $true 'default'
+        }
+    } elseif ($b.installer -eq 'bogdy') {
+        & $set 'borderless' $true 'on'
+        & $set 'frameGen' $true 'on'
+        if ($name -eq 'quality') { & $set 'rayTracing' $true 'on'; & $set 'fsrVersion' $true '4' }
+        elseif ($name -eq 'performance') { & $set 'rayTracing' $false 'off'; & $set 'fsrVersion' $true '3' }
+        else { & $set 'rayTracing' $false 'off'; & $set 'fsrVersion' $false '4' }
+    } elseif ($b.process -eq 'victory' -and $b.launchMode -eq 'script') {
+        & $set 'borderless' $true 'on'
+        if ($name -eq 'performance') {
+            & $set 'frameGen' $true 'on'; & $set 'rayTracing' $false 'off'; & $set 'skipIntro' $true 'on'
+            & $set 'fsrProfile' $true 'performance'; & $set 'fsrVersion' $false '4'
+            & $set 'log' $false 'off'; & $set 'dualsense' $false 'off'
+        } elseif ($name -eq 'quality') {
+            & $set 'frameGen' $false 'off'; & $set 'rayTracing' $true 'on'; & $set 'skipIntro' $false 'off'
+            & $set 'fsrProfile' $true 'quality'; & $set 'fsrVersion' $true '4'
+            & $set 'log' $true 'on'; & $set 'dualsense' $true 'on'
+        } else {
+            & $set 'frameGen' $false 'off'; & $set 'rayTracing' $false 'off'; & $set 'skipIntro' $false 'off'
+            & $set 'fsrProfile' $true 'quality'; & $set 'fsrVersion' $false '4'
+            & $set 'log' $true 'on'; & $set 'dualsense' $true 'on'
+        }
+    } else {
+        Show-Notification (T 'app.title') (T 'launchOptions.presetUnavailable') 'warning' 6
+        return
+    }
+    Apply-LarpLaunchOptions $b
+    Save-Config
+    Refresh-LaunchOptions
+    $label = switch ($name) { 'performance' { T 'launchOptions.presetPerformance' } 'quality' { T 'launchOptions.presetQuality' } default { T 'launchOptions.presetStable' } }
+    Add-Log ((T 'launchOptions.presetApplied') -f $label)
+    Show-Notification (T 'app.title') ((T 'launchOptions.presetApplied') -f $label) 'success' 5
 }
 
 function Reset-LaunchOptions {
@@ -2439,6 +2556,51 @@ function Start-QuickSetup {
     }
 }
 
+function Restore-SavesBackup {
+    $b = Get-Build
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        Show-Notification (T 'app.title') (T 'msg.closeGameFirst') 'warning' 8
+        return
+    }
+    $homePath = Get-HomePath $b
+    if (-not $homePath) { return }
+    $bkDir = Join-Path $homePath 'backups'
+    $backups = @(Get-ChildItem -LiteralPath $bkDir -Directory -Filter 'data-*' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+    if ($backups.Count -eq 0) {
+        Show-Notification (T 'app.title') ((T 'msg.noBackup') -f $b.name) 'warning' 8
+        return
+    }
+    $latest = $backups[0]
+    $ans = Show-Confirm (T 'app.title') (((T 'confirm.restoreBackup') -f $b.name) + "`n`n" + $latest.Name)
+    if ($ans -ne 'Yes') { return }
+    Backup-Saves $b
+    $srcProfiles = @(Get-ProfileDirs $latest.FullName)
+    if ($srcProfiles.Count -eq 0) {
+        Show-Notification (T 'app.title') ((T 'msg.noBackup') -f $b.name) 'warning' 8
+        return
+    }
+    $src = $srcProfiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $data = Get-SavesDataDir $b
+    if (-not (Test-Path -LiteralPath $data)) { New-Item -ItemType Directory -Force -Path $data | Out-Null }
+    $dstProfiles = @(Get-ProfileDirs $data)
+    $match = $dstProfiles | Where-Object { $_.Name -ieq $src.Name } | Select-Object -First 1
+    if ($match) { $dstProf = $match.FullName }
+    elseif ($dstProfiles.Count -gt 0) { $dstProf = ($dstProfiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName }
+    else { $dstProf = Join-Path $data $src.Name; New-Item -ItemType Directory -Force -Path $dstProf | Out-Null }
+    foreach ($sub in @('saves', 'storage')) {
+        $s = Join-Path $src.FullName $sub
+        $d = Join-Path $dstProf $sub
+        if (Test-Path -LiteralPath $s) {
+            if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
+            Copy-Item -LiteralPath $s -Destination $d -Recurse -Force
+        }
+    }
+    Add-Log ((T 'msg.restoreDone') -f $b.name)
+    Show-Notification (T 'app.title') ((T 'msg.restoreDone') -f $b.name) 'success' 8
+    Update-Status
+    try { Refresh-SaveSummary } catch { }
+}
+
 function Import-Saves {
     $b = Get-Build
     if ($b.process -and (Get-Process -Name $b.process -ErrorAction SilentlyContinue)) {
@@ -3579,6 +3741,77 @@ function Start-AutoUpdateCheck {
     $script:autoUpdateTimer.Start()
 }
 
+function Start-AutoBuildUpdateCheck {
+    if ($script:autoBuildJob) { return }
+    $b = Get-Build
+    if (-not $b -or -not $b.precompiled -or -not $b.updateRepo) { return }
+    if (-not (Test-Path -LiteralPath (Get-ExePath $b))) { return }
+    $buildId = [string]$script:buildId
+    $buildName = [string]$b.name
+    $repo = [string]$b.updateRepo
+    $chan = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
+    $filter = [string]$b.assetFilter
+    try {
+        $script:autoBuildJob = Start-Job -ScriptBlock {
+            param($repo, $chan, $filter)
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                $h = @{ 'User-Agent'='Spectre-Launcher-VI'; 'Accept'='application/vnd.github+json' }
+                $hasAsset = {
+                    param($rel)
+                    if (-not $filter) { return $true }
+                    if ($filter -eq 'windows-nvidia') {
+                        return (@($rel.assets | Where-Object { $_.name -match 'windows' -and $_.name -notmatch 'amd|arc|linux|proton' }).Count -gt 0)
+                    }
+                    return (@($rel.assets | Where-Object { $_.name -match [regex]::Escape($filter) }).Count -gt 0)
+                }
+                if ($chan -eq 'pre') {
+                    $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=30" -Headers $h -TimeoutSec 20
+                    $cands = @($rels | Where-Object { -not $_.draft -and (& $hasAsset $_) })
+                    $pre = @($cands | Where-Object { $_.prerelease })
+                    if ($pre.Count -gt 0) { $cands = $pre }
+                    $rel = $cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
+                } else {
+                    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $h -TimeoutSec 20
+                    if (-not (& $hasAsset $rel)) {
+                        $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=30" -Headers $h -TimeoutSec 20
+                        $cands = @($rels | Where-Object { -not $_.draft -and -not $_.prerelease -and (& $hasAsset $_) })
+                        $rel = $cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
+                    }
+                }
+                [pscustomobject]@{ Tag = [string]$rel.tag_name; Error = '' }
+            } catch {
+                [pscustomobject]@{ Tag = ''; Error = $_.Exception.Message }
+            }
+        } -ArgumentList $repo, $chan, $filter
+    } catch {
+        Add-Log ('Auto build update: ' + $_.Exception.Message)
+        return
+    }
+    $script:autoBuildTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $script:autoBuildTimer.Interval = [TimeSpan]::FromSeconds(1)
+    $script:autoBuildTimer.Add_Tick({
+        if (-not $script:autoBuildJob) { $script:autoBuildTimer.Stop(); return }
+        if ($script:autoBuildJob.State -notin @('Completed', 'Failed')) { return }
+        $res = $null
+        try { $res = @($script:autoBuildJob | Receive-Job -ErrorAction SilentlyContinue) | Select-Object -First 1 } catch { }
+        Remove-Job $script:autoBuildJob -Force -ErrorAction SilentlyContinue
+        $script:autoBuildJob = $null
+        $script:autoBuildTimer.Stop()
+        if (-not $res -or $res.Error -or -not $res.Tag) { if ($res -and $res.Error) { Add-Log ('Auto build update: ' + $res.Error) }; return }
+        $installed = Get-BuildInfoTag $script:cfg.builds.$buildId
+        if ([string]$installed -eq [string]$res.Tag) { return }
+        $script:pendingBuildUpdate = @{ Id = $buildId; Tag = $res.Tag }
+        Show-Notification (T 'app.title') ((T 'build.updateAvailable') -f $buildName, $res.Tag) 'info' 20 (T 'launcher.updateNow') {
+            if ($script:pendingBuildUpdate) {
+                Set-Build $script:pendingBuildUpdate.Id
+                Prepare-Selected
+            }
+        }
+    }.GetNewClosure())
+    $script:autoBuildTimer.Start()
+}
+
 # Timers
 $script:buildTimer = New-Object System.Windows.Threading.DispatcherTimer
 $script:buildTimer.Interval = [TimeSpan]::FromSeconds(1)
@@ -3694,6 +3927,9 @@ $ui.BtnBuildInstall.Add_Click({ Prepare-Selected })
 $ui.BtnManageCustom.Add_Click({ Show-Page 'custom'; Update-CustomList })
 $ui.BtnLaunchOptionsSave.Add_Click({ Save-LaunchOptions })
 $ui.BtnLaunchOptionsReset.Add_Click({ Reset-LaunchOptions })
+$ui.BtnPresetStable.Add_Click({ Apply-LaunchPreset 'stable' })
+$ui.BtnPresetPerformance.Add_Click({ Apply-LaunchPreset 'performance' })
+$ui.BtnPresetQuality.Add_Click({ Apply-LaunchPreset 'quality' })
 $ui.BtnCustomAdd.Add_Click({ Add-CustomBuild })
 $ui.BtnCustomAddZip.Add_Click({ Add-CustomZip })
 $ui.BtnCustomExe.Add_Click({ Select-CustomExe })
@@ -3718,6 +3954,7 @@ $ui.CmbConsole.Add_SelectionChanged({
 $ui.BtnInstallRelease.Add_Click({ Install-ReleaseFromLink })
 $ui.BtnSaveImport.Add_Click({ Import-Saves })
 $ui.BtnSaveExport.Add_Click({ Export-Saves })
+$ui.BtnRestoreBackup.Add_Click({ Restore-SavesBackup })
 $ui.BtnSaveFolder.Add_Click({ Open-SavesFolder })
 $ui.LstCustomBuilds.Add_SelectionChanged({ $it = $ui.LstCustomBuilds.SelectedItem; if ($it -and $it.Tag -and ([string]$it.Tag -ne [string]$script:buildId)) { Set-Build ([string]$it.Tag) } })
 $ui.BtnCheckUpdates.Add_Click({ Check-BuildUpdate (Get-Build) -Fetch -Prompt })
@@ -3764,6 +4001,7 @@ $win.Add_Loaded({
     try { $win.Activate() | Out-Null; $win.Topmost = $true; $win.Topmost = $false; $win.Focus() | Out-Null } catch { }
     Ensure-GameDir
     try { Start-AutoUpdateCheck } catch { }
+    try { Start-AutoBuildUpdateCheck } catch { }
 })
 
 if ($Test) {

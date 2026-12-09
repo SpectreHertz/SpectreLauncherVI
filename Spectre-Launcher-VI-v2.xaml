@@ -476,6 +476,12 @@
             <StackPanel x:Name="PageLaunch" Visibility="Collapsed">
               <TextBlock Style="{StaticResource Section}" Tag="launchOptions.title" Text="Opzioni di avvio"/>
               <TextBlock Style="{StaticResource Desc}" Tag="launchOptions.desc" Text=""/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Tag="launchOptions.preset" Text="Preset:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Button x:Name="BtnPresetStable" Style="{StaticResource Btn}" Tag="launchOptions.presetStable" Content="Stabile" Height="32" Margin="0,0,8,0"/>
+                <Button x:Name="BtnPresetPerformance" Style="{StaticResource Btn}" Tag="launchOptions.presetPerformance" Content="Prestazioni" Height="32" Margin="0,0,8,0"/>
+                <Button x:Name="BtnPresetQuality" Style="{StaticResource Btn}" Tag="launchOptions.presetQuality" Content="Qualita" Height="32"/>
+              </StackPanel>
               <Border Style="{StaticResource Card}" Margin="0,0,0,10">
                 <StackPanel x:Name="PnlLaunchOptions"/>
               </Border>
@@ -494,6 +500,7 @@
               <StackPanel Orientation="Horizontal" Margin="0,0,0,0">
                 <Button x:Name="BtnSaveImport" Style="{StaticResource Btn}" Tag="saves.import" Content="Importa salvataggi" Margin="0,0,8,0"/>
                 <Button x:Name="BtnSaveExport" Style="{StaticResource Btn}" Tag="saves.export" Content="Esporta salvataggi" Margin="0,0,8,0"/>
+                <Button x:Name="BtnRestoreBackup" Style="{StaticResource Btn}" Tag="saves.restore" Content="Ripristina backup" Margin="0,0,8,0"/>
                 <Button x:Name="BtnSaveFolder" Style="{StaticResource Btn}" Tag="saves.folder" Content="Apri cartella"/>
               </StackPanel>
               <TextBlock x:Name="TxtSavesStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
