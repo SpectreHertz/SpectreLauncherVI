@@ -414,7 +414,7 @@
                   <TextBlock x:Name="TxtHomeBackup" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11.5" Margin="0,5,0,0"/>
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+              <Border Style="{StaticResource Card}" Margin="0,12,0,0" BorderBrush="#FFFF7A3D" BorderThickness="1">
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
