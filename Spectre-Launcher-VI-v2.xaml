@@ -497,6 +497,10 @@
             <StackPanel x:Name="PageSaves" Visibility="Collapsed">
               <TextBlock Style="{StaticResource Section}" Tag="saves.title" Text="Salvataggi"/>
               <TextBlock Style="{StaticResource Desc}" Tag="saves.desc" Text=""/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Tag="saves.backupLabel" Text="Backup:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="CmbBackup" Style="{StaticResource Combo}" Width="320"/>
+              </StackPanel>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,0">
                 <Button x:Name="BtnSaveImport" Style="{StaticResource Btn}" Tag="saves.import" Content="Importa salvataggi" Margin="0,0,8,0"/>
                 <Button x:Name="BtnSaveExport" Style="{StaticResource Btn}" Tag="saves.export" Content="Esporta salvataggi" Margin="0,0,8,0"/>
@@ -545,12 +549,18 @@
               <Button x:Name="BtnLauncherUpdate" Style="{StaticResource Btn}" Tag="launcher.update" Content="Controlla aggiornamenti launcher" HorizontalAlignment="Stretch"/>
               <TextBlock Style="{StaticResource Desc}" Tag="launcher.updateDesc" Text=""/>
               <TextBlock x:Name="TxtLauncherUpdateStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" Margin="0,0,0,12" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <TextBlock Tag="launcher.logFilter" Text="Filtro log:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="CmbLogFilter" Style="{StaticResource Combo}" Width="180"/>
+              </StackPanel>
               <Button x:Name="BtnLauncherFolder" Style="{StaticResource Btn}" Tag="launcher.folder" Content="Apri cartella launcher" HorizontalAlignment="Stretch"/>
               <TextBlock Style="{StaticResource Desc}" Tag="launcher.folderDesc" Text=""/>
               <Button x:Name="BtnOpenLogs" Style="{StaticResource Btn}" Tag="launcher.logs" Content="Apri cartella log" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
               <TextBlock Style="{StaticResource Desc}" Tag="launcher.logsDesc" Text=""/>
               <Button x:Name="BtnExportDiagnostics" Style="{StaticResource Btn}" Tag="launcher.diagnostics" Content="Esporta diagnostica" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
               <TextBlock Style="{StaticResource Desc}" Tag="launcher.diagnosticsDesc" Text=""/>
+              <Button x:Name="BtnManualUpdate" Style="{StaticResource Btn}" Tag="launcher.manualUpdate" Content="Scarica ZIP aggiornamento" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="launcher.manualUpdateDesc" Text=""/>
             </StackPanel>
 
             <StackPanel x:Name="PageSettings" Visibility="Collapsed">
@@ -570,6 +580,13 @@
                 <Button x:Name="BtnClearBcpack" Style="{StaticResource Btn}" Tag="settings.clearBcpack" Content="Rimuovi"/>
               </StackPanel>
               <TextBlock Style="{StaticResource Desc}" Tag="settings.bcpackDesc" Text="" Margin="0,6,0,12"/>
+              <CheckBox x:Name="ChkTelemetry" Style="{StaticResource Toggle}" Tag="settings.telemetry" Content="Telemetria F8" Margin="0,0,0,12"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <TextBlock Tag="settings.telemetryPos" Text="Posizione:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="CmbTelemetryPos" Style="{StaticResource Combo}" Width="170" Margin="0,0,18,0"/>
+                <TextBlock Tag="settings.telemetryScale" Text="Scala:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="CmbTelemetryScale" Style="{StaticResource Combo}" Width="100"/>
+              </StackPanel>
               <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                 <TextBlock x:Name="TxtSettingsInfo" Foreground="#CFCBE6" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"/>
               </Border>

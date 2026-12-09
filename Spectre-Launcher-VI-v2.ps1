@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.6.1'
+$script:appVersion = '2.7.0'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -67,9 +67,14 @@ $script:pendingLauncherUpdate = $null
 $script:autoBuildJob = $null
 $script:autoBuildTimer = $null
 $script:pendingBuildUpdate = $null
+$script:buildUpdateTags = @{}
 $script:modalResult = ''
 $script:modalFrame = $null
 $script:dlError = $null
+$script:activeDownloadJob = $null
+$script:downloadCancelled = $false
+$script:logAll = @()
+$script:logFilter = 'all'
 
 function Save-Config {
     try { $script:cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8 } catch { }
@@ -84,6 +89,9 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
         launcherUpdateUrl = 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/launcher-version.json'
         gameDir = ''
         bcpackPath = ''
+        telemetryEnabled = $true
+        telemetryPosition = 'top-center'
+        telemetryScale = 1.0
         builds = [pscustomobject]@{
             revictory = [pscustomobject]@{
                 name='ReVIctory'; repoUrl='https://github.com/ReTerryDavis/ReVIctory'; repo='builds\revictory'
@@ -152,6 +160,9 @@ foreach ($bid in $buildProps.Keys) {
     }
 }
 if (-not $script:cfg.PSObject.Properties['bcpackPath']) { $script:cfg | Add-Member -NotePropertyName bcpackPath -NotePropertyValue '' -Force }
+if (-not $script:cfg.PSObject.Properties['telemetryEnabled']) { $script:cfg | Add-Member -NotePropertyName telemetryEnabled -NotePropertyValue $true -Force }
+if (-not $script:cfg.PSObject.Properties['telemetryPosition']) { $script:cfg | Add-Member -NotePropertyName telemetryPosition -NotePropertyValue 'top-center' -Force }
+if (-not $script:cfg.PSObject.Properties['telemetryScale']) { $script:cfg | Add-Member -NotePropertyName telemetryScale -NotePropertyValue 1.0 -Force }
 Save-Config
 
 $script:lang = [string]$script:cfg.language
@@ -310,7 +321,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','TxtSaveMission','TxtSaveTime','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -381,6 +392,7 @@ $script:i18n = @{
         'msg.savesNone'='Nessun salvataggio trovato per questa build. Avvia il gioco almeno una volta o importa un backup.'
         'saves.lastSave'='Ultimo salvataggio'; 'saves.slots'='Slot'; 'saves.noSaves'='Nessun salvataggio trovato.'
         'saves.restore'='Ripristina backup'
+        'saves.backupLabel'='Backup:'
         'msg.savesCloseGame'='Chiudi il gioco prima di importare i salvataggi.'
         'msg.savesNoProfile'='Profilo di salvataggio non trovato. Avvia il gioco almeno una volta, poi reimporta; oppure zippa la cartella del profilo che contiene "saves".'
         'msg.savesStorageMissing'='Manca la cartella "storage": il gioco puo'' vedere il profilo come vuoto e sovrascriverlo. Zippa la cartella profilo completa (che contiene "saves" e "storage") e reimporta.'
@@ -414,6 +426,9 @@ $script:i18n = @{
         'launcher.logs'='Apri cartella log'; 'launcher.logsDesc'='Apre i log della build selezionata.'
         'launcher.diagnostics'='Esporta diagnostica'; 'launcher.diagnosticsDesc'='Crea uno ZIP con configurazione, log e build info.'
         'launcher.diagnosticsDone'='Diagnostica esportata: {0}'
+        'launcher.manualUpdate'='Scarica ZIP aggiornamento'; 'launcher.manualUpdateDesc'='Salva l''ultimo ZIP nella cartella Download, senza chiudere il launcher.'
+        'launcher.manualUpdateDone'='ZIP salvato: {0}'
+        'launcher.logFilter'='Filtro log:'; 'log.all'='Tutto'; 'log.errors'='Solo errori'; 'log.warnings'='Errori e warning'
         'status.build'='Build'; 'status.game'='Gioco'; 'status.cache'='Cache'; 'status.backup'='Backup'
         'status.open'='APERTO'; 'status.closed'='chiuso'; 'status.runtimeMissing'='runtime LARP non installato'; 'status.runtimeReady'='runtime LARP pronto'
         'msg.selected'='Build selezionata'; 'msg.checking'='Controllo aggiornamenti...'; 'msg.noUpdates'='Nessun aggiornamento disponibile.'
@@ -432,6 +447,10 @@ $script:i18n = @{
         'settings.pick'='Scegli la cartella che contiene game_scarlett_master.exe.'
         'settings.bcpackLabel'='BCPack tables (Victory/Bogdy)'; 'settings.browseBcpack'='Sfoglia...'; 'settings.clearBcpack'='Rimuovi'
         'settings.bcpackPick'='Scegli il file BCPack tables'; 'settings.bcpackDesc'='File richiesto da Victory Bogdy. Viene passato come VICTORY_BCPACK_TABLES.'
+        'settings.telemetry'='Telemetria F8'
+        'settings.telemetryPos'='Posizione:'; 'settings.telemetryScale'='Scala:'
+        'telemetry.topCenter'='Alto centro'; 'telemetry.topLeft'='Alto sinistra'; 'telemetry.topRight'='Alto destra'
+        'telemetry.bottomCenter'='Basso centro'; 'telemetry.bottomLeft'='Basso sinistra'; 'telemetry.bottomRight'='Basso destra'
         'msg.bcpackMissing'='Victory Bogdy richiede il file BCPack. Impostalo in Impostazioni.'
         'settings.saved'='Impostazioni salvate.'; 'settings.invalid'='Cartella non valida: game_scarlett_master.exe non trovato.'
         'msg.selectGame'='Seleziona la cartella del gioco per iniziare.'; 'msg.gameMissing'='Cartella del gioco non impostata. Vai in Impostazioni.'
@@ -455,6 +474,8 @@ $script:i18n = @{
         'log.crashDump'='Nuovo crash dump rilevato: {0}'
         'log.channel'='Canale aggiornamenti {0}: {1}'
         'download.start'='Scarico {0}...'; 'download.done'='Download completato: {0}'
+        'download.cancel'='Annulla'; 'download.cancelled'='Download annullato.'
+        'download.shaFail'='Il file scaricato non corrisponde allo SHA256 della release.'
     }
     en = @{
         'app.title'='Spectre Launcher VI'
@@ -522,6 +543,7 @@ $script:i18n = @{
         'msg.savesNone'='No saves found for this build. Start the game once or import a backup.'
         'saves.lastSave'='Last save'; 'saves.slots'='Slots'; 'saves.noSaves'='No saves found.'
         'saves.restore'='Restore backup'
+        'saves.backupLabel'='Backup:'
         'msg.savesCloseGame'='Close the game before importing saves.'
         'msg.savesNoProfile'='Save profile not found. Start the game once, then import again; or zip the profile folder that contains "saves".'
         'msg.savesStorageMissing'='The "storage" folder is missing: the game may see the profile as empty and overwrite it. Zip the full profile folder (containing both "saves" and "storage") and import again.'
@@ -555,6 +577,9 @@ $script:i18n = @{
         'launcher.logs'='Open logs folder'; 'launcher.logsDesc'='Opens the selected build logs.'
         'launcher.diagnostics'='Export diagnostics'; 'launcher.diagnosticsDesc'='Creates a ZIP with configuration, logs and build info.'
         'launcher.diagnosticsDone'='Diagnostics exported: {0}'
+        'launcher.manualUpdate'='Download update ZIP'; 'launcher.manualUpdateDesc'='Saves the latest ZIP to Downloads without closing the launcher.'
+        'launcher.manualUpdateDone'='ZIP saved: {0}'
+        'launcher.logFilter'='Log filter:'; 'log.all'='All'; 'log.errors'='Errors only'; 'log.warnings'='Errors and warnings'
         'status.build'='Build'; 'status.game'='Game'; 'status.cache'='Cache'; 'status.backup'='Backup'
         'status.open'='OPEN'; 'status.closed'='closed'; 'status.runtimeMissing'='LARP runtime not installed'; 'status.runtimeReady'='LARP runtime ready'
         'msg.selected'='Selected build'; 'msg.checking'='Checking updates...'; 'msg.noUpdates'='No updates available.'
@@ -573,6 +598,10 @@ $script:i18n = @{
         'settings.pick'='Choose the folder that contains game_scarlett_master.exe.'
         'settings.bcpackLabel'='BCPack tables (Victory/Bogdy)'; 'settings.browseBcpack'='Browse...'; 'settings.clearBcpack'='Clear'
         'settings.bcpackPick'='Choose the BCPack tables file'; 'settings.bcpackDesc'='File required by Victory Bogdy. Passed as VICTORY_BCPACK_TABLES.'
+        'settings.telemetry'='F8 telemetry'
+        'settings.telemetryPos'='Position:'; 'settings.telemetryScale'='Scale:'
+        'telemetry.topCenter'='Top center'; 'telemetry.topLeft'='Top left'; 'telemetry.topRight'='Top right'
+        'telemetry.bottomCenter'='Bottom center'; 'telemetry.bottomLeft'='Bottom left'; 'telemetry.bottomRight'='Bottom right'
         'msg.bcpackMissing'='Victory Bogdy requires the BCPack file. Set it in Settings.'
         'settings.saved'='Settings saved.'; 'settings.invalid'='Invalid folder: game_scarlett_master.exe not found.'
         'msg.selectGame'='Select the game folder to start.'; 'msg.gameMissing'='Game folder not set. Open Settings.'
@@ -596,6 +625,8 @@ $script:i18n = @{
         'log.crashDump'='New crash dump detected: {0}'
         'log.channel'='Update channel {0}: {1}'
         'download.start'='Downloading {0}...'; 'download.done'='Download complete: {0}'
+        'download.cancel'='Cancel'; 'download.cancelled'='Download cancelled.'
+        'download.shaFail'='The downloaded file does not match the release SHA256.'
     }
 }
 
@@ -604,9 +635,26 @@ function T([string]$key) {
     if ($d -and $d.ContainsKey($key)) { return $d[$key] }
     return $key
 }
-function Add-Log([string]$m) {
-    $ui.Log.AppendText(('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m) + "`r`n")
+function Test-LogVisible([string]$line) {
+    if ($script:logFilter -eq 'all') { return $true }
+    if ($line -match '(?i)\[CRASH\]|error|errore|failed|fallit|exception|fatal') { return $true }
+    if ($script:logFilter -eq 'warnings' -and $line -match '(?i)warn|warning|avvis') { return $true }
+    return $false
+}
+function Refresh-LogView {
+    if (-not $ui.Log) { return }
+    $ui.Log.Text = (($script:logAll | Where-Object { Test-LogVisible $_ }) -join "`r`n")
+    if ($ui.Log.Text) { $ui.Log.AppendText("`r`n") }
     $ui.Log.ScrollToEnd()
+}
+function Add-Log([string]$m) {
+    $line = ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m)
+    $script:logAll += $line
+    if ($script:logAll.Count -gt 2000) { $script:logAll = @($script:logAll | Select-Object -Last 2000) }
+    if (Test-LogVisible $line) {
+        $ui.Log.AppendText($line + "`r`n")
+        $ui.Log.ScrollToEnd()
+    }
 }
 function Set-Bar([double]$v) { $ui.Bar.Value = [Math]::Min(100, [Math]::Max(0, $v)) }
 function Pump { try { $win.Dispatcher.Invoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{}) } catch { } }
@@ -736,6 +784,7 @@ function Show-Notification([string]$title, [string]$message, [string]$type = 'in
     $closeHandler = { $timer.Stop(); Close-Notification $border }.GetNewClosure()
     $close.Add_Click($closeHandler)
     $timer.Start()
+    return $border
 }
 
 function Show-Confirm([string]$title, [string]$message, [string]$yesText = '', [string]$noText = '', [string]$cancelText = '') {
@@ -807,7 +856,7 @@ function Show-Confirm([string]$title, [string]$message, [string]$yesText = '', [
     return [string]$script:modalResult
 }
 
-function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$label) {
+function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$label, [string]$expectedSha = '') {
     $dir = Split-Path -Parent $outFile
     if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
     Add-Log ((T 'download.start') -f $label)
@@ -821,11 +870,23 @@ function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$la
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri $u -OutFile $o -UseBasicParsing -TimeoutSec 900
     } -ArgumentList $url, $outFile
+    $script:activeDownloadJob = $job
+    $script:downloadCancelled = $false
+    $toast = Show-Notification (T 'app.title') ((T 'download.start') -f $label) 'info' 300 (T 'download.cancel') {
+        $script:downloadCancelled = $true
+        if ($script:activeDownloadJob) { Stop-Job $script:activeDownloadJob -ErrorAction SilentlyContinue }
+    }
     $frame = New-Object System.Windows.Threading.DispatcherFrame
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(250)
     $timer.Add_Tick({
-        if ($job.State -in @('Completed', 'Failed')) {
+        if ($script:downloadCancelled) {
+            if ($script:activeDownloadJob) { Stop-Job $script:activeDownloadJob -ErrorAction SilentlyContinue }
+            $timer.Stop()
+            $frame.Continue = $false
+            return
+        }
+        if ($job.State -in @('Completed', 'Failed', 'Stopped')) {
             $timer.Stop()
             $frame.Continue = $false
             return
@@ -841,13 +902,23 @@ function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$la
         [System.Windows.Threading.Dispatcher]::PushFrame($frame)
     } finally {
         $timer.Stop()
+        if ($toast) { Close-Notification $toast }
+        $script:activeDownloadJob = $null
     }
     $err = $null
     try { Receive-Job $job -ErrorAction Stop | Out-Null } catch { $err = $_ }
     $state = $job.State
     Remove-Job $job -Force -ErrorAction SilentlyContinue
+    if ($script:downloadCancelled) { throw (T 'download.cancelled') }
     if ($state -eq 'Failed' -or $err) { throw ($(if ($err) { $err.Exception.Message } else { 'download failed' })) }
     if (-not (Test-Path -LiteralPath $outFile)) { throw 'download failed' }
+    if ($expectedSha) {
+        $got = (Get-FileHash -LiteralPath $outFile -Algorithm SHA256).Hash
+        if ($got -ne $expectedSha.ToUpperInvariant()) {
+            Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue
+            throw (T 'download.shaFail')
+        }
+    }
     Set-Bar 100
     Add-Log ((T 'download.done') -f $label)
     Set-Bar 0
@@ -1045,6 +1116,29 @@ function Apply-Language([string]$lang) {
             [void]$ui.CmbGpu.Items.Add('NVIDIA')
             if ($gi -lt 0 -or $gi -gt 1) { $gi = 0 }
             $ui.CmbGpu.SelectedIndex = $gi
+        }
+        if ($ui.CmbLogFilter) {
+            $li = $ui.CmbLogFilter.SelectedIndex
+            $ui.CmbLogFilter.Items.Clear()
+            [void]$ui.CmbLogFilter.Items.Add($dict['log.all'])
+            [void]$ui.CmbLogFilter.Items.Add($dict['log.errors'])
+            [void]$ui.CmbLogFilter.Items.Add($dict['log.warnings'])
+            if ($li -lt 0 -or $li -gt 2) { $li = 0 }
+            $ui.CmbLogFilter.SelectedIndex = $li
+        }
+        if ($ui.CmbTelemetryPos) {
+            $pi = $ui.CmbTelemetryPos.SelectedIndex
+            $ui.CmbTelemetryPos.Items.Clear()
+            foreach ($k in @('telemetry.topCenter', 'telemetry.topLeft', 'telemetry.topRight', 'telemetry.bottomCenter', 'telemetry.bottomLeft', 'telemetry.bottomRight')) { [void]$ui.CmbTelemetryPos.Items.Add($dict[$k]) }
+            if ($pi -lt 0 -or $pi -gt 5) { $pi = 0 }
+            $ui.CmbTelemetryPos.SelectedIndex = $pi
+        }
+        if ($ui.CmbTelemetryScale) {
+            $si = $ui.CmbTelemetryScale.SelectedIndex
+            $ui.CmbTelemetryScale.Items.Clear()
+            foreach ($s in @('80%', '100%', '125%', '150%')) { [void]$ui.CmbTelemetryScale.Items.Add($s) }
+            if ($si -lt 0 -or $si -gt 3) { $si = 1 }
+            $ui.CmbTelemetryScale.SelectedIndex = $si
         }
     } finally {
         $script:suppressComboEvents = $false
@@ -1575,6 +1669,19 @@ function Update-Status {
     $ui.TxtPagingStatus.Text = Get-PagingStatus
     $ui.TxtGamePath.Text = [string]$script:cfg.gameDir
     if ($ui.TxtBcpackPath) { $ui.TxtBcpackPath.Text = [string]$script:cfg.bcpackPath }
+    if ($ui.ChkTelemetry) { $ui.ChkTelemetry.IsChecked = ($script:cfg.telemetryEnabled -ne $false) }
+    if ($ui.CmbTelemetryPos -and $ui.CmbTelemetryPos.Items.Count -ge 6) {
+        $posList = @('top-center', 'top-left', 'top-right', 'bottom-center', 'bottom-left', 'bottom-right')
+        $pi = [Array]::IndexOf($posList, [string]$script:cfg.telemetryPosition)
+        if ($pi -lt 0) { $pi = 0 }
+        if ($ui.CmbTelemetryPos.SelectedIndex -ne $pi) { $ui.CmbTelemetryPos.SelectedIndex = $pi }
+    }
+    if ($ui.CmbTelemetryScale -and $ui.CmbTelemetryScale.Items.Count -ge 4) {
+        $scaleList = @(0.8, 1.0, 1.25, 1.5)
+        $si = 1
+        for ($i = 0; $i -lt $scaleList.Count; $i++) { if ([double]$script:cfg.telemetryScale -eq $scaleList[$i]) { $si = $i } }
+        if ($ui.CmbTelemetryScale.SelectedIndex -ne $si) { $ui.CmbTelemetryScale.SelectedIndex = $si }
+    }
     $ui.TxtSettingsInfo.Text = "Launcher v$($script:cfg.launcherVersion)`nConfig: $configPath`nGame: $($script:cfg.gameDir)`nBCPack: $($script:cfg.bcpackPath)`nBuild: $($b.name)"
     $pre = [bool]$b.precompiled
     $manifestExists = Test-Path -LiteralPath (Get-ManifestPath $b)
@@ -1670,6 +1777,22 @@ function Update-DefaultBuildList {
             $badge.Child = $bt
             [void]$head.Children.Add($badge)
         }
+        if ($script:buildUpdateTags.ContainsKey([string]$p.Name)) {
+            $ub = New-Object System.Windows.Controls.Border
+            $ub.CornerRadius = '4'
+            $ub.Padding = '6,1'
+            $ub.Margin = '8,0,0,0'
+            $ub.VerticalAlignment = 'Center'
+            $ub.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FFB15C')
+            $ut = New-Object System.Windows.Controls.TextBlock
+            $ut.Text = 'UPDATE'
+            $ut.FontFamily = 'Segoe UI'
+            $ut.FontSize = 9
+            $ut.FontWeight = 'Bold'
+            $ut.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#0B0A14')
+            $ub.Child = $ut
+            [void]$head.Children.Add($ub)
+        }
         [void]$sp.Children.Add($head)
         $descKey = switch ($p.Name) {
             'revictory' { 'build.reviDesc' }
@@ -1716,6 +1839,7 @@ function Show-Page([string]$name) {
     $on = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FF3D8B')
     foreach ($k in $nav.Keys) { $nav[$k].Background = if ($k -eq $name) { $on } else { [System.Windows.Media.Brushes]::Transparent } }
     if ($name -eq 'saves' -or $name -eq 'home') { try { Refresh-SaveSummary } catch { } }
+    if ($name -eq 'saves') { try { Refresh-BackupList } catch { } }
     try {
         $ui.PageScroll.ScrollToVerticalOffset(0)
         $win.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ContextIdle, [Action]{
@@ -1735,6 +1859,7 @@ function Set-Build([string]$id) {
     Update-CrashMonitor
     try { Refresh-LaunchOptions } catch { }
     try { Refresh-SaveSummary } catch { }
+    try { Start-AutoBuildUpdateCheck } catch { }
 }
 
 function Set-SelectedChannel([int]$idx) {
@@ -1940,7 +2065,7 @@ function Sync-LarpRuntimeLibs($b) {
                 }
                 if ($asset) {
                     $zip = Join-Path $env:TEMP ('larp-libs-' + [guid]::NewGuid().ToString('N') + '.zip')
-                    Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name
+                    Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name (Get-AssetSha $asset)
                     $stage = Join-Path $env:TEMP ('larp-libs-' + [guid]::NewGuid().ToString('N'))
                     Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
                     $fsr = Get-ChildItem -LiteralPath $stage -Recurse -Directory -Filter 'fsr' -ErrorAction SilentlyContinue |
@@ -2384,6 +2509,15 @@ function Save-GameSettings {
     }
     $script:cfg.gameDir = $p
     $script:cfg | Add-Member -NotePropertyName bcpackPath -NotePropertyValue $bc -Force
+    if ($ui.ChkTelemetry) { $script:cfg | Add-Member -NotePropertyName telemetryEnabled -NotePropertyValue ([bool]$ui.ChkTelemetry.IsChecked) -Force }
+    if ($ui.CmbTelemetryPos -and $ui.CmbTelemetryPos.SelectedIndex -ge 0) {
+        $posList = @('top-center', 'top-left', 'top-right', 'bottom-center', 'bottom-left', 'bottom-right')
+        $script:cfg | Add-Member -NotePropertyName telemetryPosition -NotePropertyValue $posList[$ui.CmbTelemetryPos.SelectedIndex] -Force
+    }
+    if ($ui.CmbTelemetryScale -and $ui.CmbTelemetryScale.SelectedIndex -ge 0) {
+        $scaleList = @(0.8, 1.0, 1.25, 1.5)
+        $script:cfg | Add-Member -NotePropertyName telemetryScale -NotePropertyValue $scaleList[$ui.CmbTelemetryScale.SelectedIndex] -Force
+    }
     Save-Config
     Update-Status
     Add-Log (T 'settings.saved')
@@ -2653,6 +2787,23 @@ function Start-QuickSetup {
     }
 }
 
+function Refresh-BackupList {
+    if (-not $ui.CmbBackup) { return }
+    $b = Get-Build
+    $homePath = Get-HomePath $b
+    $ui.CmbBackup.Items.Clear()
+    if (-not $homePath) { return }
+    $bkDir = Join-Path $homePath 'backups'
+    $backups = @(Get-ChildItem -LiteralPath $bkDir -Directory -Filter 'data-*' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+    foreach ($bk in $backups) {
+        $it = New-Object System.Windows.Controls.ComboBoxItem
+        $it.Content = $bk.Name
+        $it.Tag = $bk.FullName
+        [void]$ui.CmbBackup.Items.Add($it)
+    }
+    if ($ui.CmbBackup.Items.Count -gt 0) { $ui.CmbBackup.SelectedIndex = 0 }
+}
+
 function Restore-SavesBackup {
     $b = Get-Build
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
@@ -2668,6 +2819,10 @@ function Restore-SavesBackup {
         return
     }
     $latest = $backups[0]
+    $selected = $ui.CmbBackup.SelectedItem
+    if ($selected -and $selected.Tag -and (Test-Path -LiteralPath ([string]$selected.Tag))) {
+        $latest = Get-Item -LiteralPath ([string]$selected.Tag)
+    }
     $ans = Show-Confirm (T 'app.title') (((T 'confirm.restoreBackup') -f $b.name) + "`n`n" + $latest.Name)
     if ($ans -ne 'Yes') { return }
     Backup-Saves $b
@@ -2696,6 +2851,7 @@ function Restore-SavesBackup {
     Show-Notification (T 'app.title') ((T 'msg.restoreDone') -f $b.name) 'success' 8
     Update-Status
     try { Refresh-SaveSummary } catch { }
+    try { Refresh-BackupList } catch { }
 }
 
 function Import-Saves {
@@ -2829,6 +2985,11 @@ function Open-SavesFolder {
     }
 }
 
+function Get-AssetSha($asset) {
+    if ($asset -and $asset.digest) { return ([string]$asset.digest -replace '^sha256:', '') }
+    return ''
+}
+
 function Test-ReleaseAssetName([string]$name, $b) {
     if (-not $b) { return $true }
     $filter = [string]$b.assetFilter
@@ -2959,7 +3120,7 @@ function Start-SelectedGame {
     }
     Check-BuildUpdate $b
     $telProc = [string]$b.process
-    if ($telProc -and ($b.custom -or $b.telemetry -or $telProc -eq 'larp' -or $telProc -like 'victory*')) {
+    if ($telProc -and ($script:cfg.telemetryEnabled -ne $false) -and ($b.custom -or $b.telemetry -or $telProc -eq 'larp' -or $telProc -like 'victory*')) {
         $tel = Join-Path $root 'TELEMETRY.ps1'
         if (Test-Path -LiteralPath $tel) {
             $settingsPath = ''
@@ -2980,6 +3141,7 @@ function Start-SelectedGame {
             $argLine = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$tel`" -ProcessName $telProc"
             if ($settingsPath) { $argLine += " -SettingsPath `"$settingsPath`"" }
             if ($logPath) { $argLine += " -LogPath `"$logPath`"" }
+            $argLine += " -Position `"$($script:cfg.telemetryPosition)`" -Scale $([double]$script:cfg.telemetryScale)"
             Start-Process powershell -ArgumentList $argLine -WindowStyle Hidden
         }
     }
@@ -3211,7 +3373,7 @@ function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
         if (-not $asset) { throw 'nessun asset zip nella release' }
         $zip = Join-Path $env:TEMP ('custom-pre-' + [guid]::NewGuid().ToString('N') + '.zip')
         $stage = Join-Path $env:TEMP ('custom-pre-' + [guid]::NewGuid().ToString('N'))
-        Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name
+        Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name (Get-AssetSha $asset)
         Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
         $exeName = [IO.Path]::GetFileName([string]$b.exe)
         $cand = Get-ChildItem -LiteralPath $stage -Recurse -File -Filter $exeName -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -3313,7 +3475,7 @@ function Install-BogdyBuild($b) {
         if ($asset) {
             $zip = Join-Path $env:TEMP ('bogdy-' + [guid]::NewGuid().ToString('N') + '.zip')
             $stage = Join-Path $env:TEMP ('bogdy-' + [guid]::NewGuid().ToString('N'))
-            Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name
+            Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name (Get-AssetSha $asset)
             Set-Bar 55; Pump
             Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
             $srcRoot = $stage
@@ -3336,7 +3498,7 @@ function Install-BogdyBuild($b) {
             }
         } elseif ($exeAsset) {
             $target = Join-Path $dest 'victory-amd.exe'
-            Invoke-DownloadWithProgress $exeAsset.browser_download_url $target $exeAsset.name
+            Invoke-DownloadWithProgress $exeAsset.browser_download_url $target $exeAsset.name (Get-AssetSha $exeAsset)
         } else {
             throw 'nessun asset ZIP o EXE nella release'
         }
@@ -3356,6 +3518,8 @@ function Install-BogdyBuild($b) {
         Set-Content -LiteralPath $bi -Value $lines -Encoding ASCII
         Save-Config
         Set-Bar 100; Pump
+        $script:buildUpdateTags.Remove($script:buildId)
+        try { Update-DefaultBuildList } catch { }
         Add-Log "$($b.name) aggiornato: $tag ($relExe)"
         Update-Status
         Show-Notification (T 'app.title') ((T 'msg.bogdyUpdated') -f $b.name, $tag) 'info' 8
@@ -3599,7 +3763,7 @@ function Install-LarpRuntime($b = $null) {
         $asset = $assets | Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} | Select-Object -First 1
         if (-not $asset) { throw 'nessun asset zip adatto nella release' }
         $tmp = Join-Path $env:TEMP ('larp-runtime-' + [guid]::NewGuid().ToString('N') + '.zip')
-        Invoke-DownloadWithProgress $asset.browser_download_url $tmp $asset.name
+        Invoke-DownloadWithProgress $asset.browser_download_url $tmp $asset.name (Get-AssetSha $asset)
         Set-Bar 55; Pump
         $stage = Join-Path $env:TEMP ('larp-runtime-' + [guid]::NewGuid().ToString('N'))
         Expand-Archive -LiteralPath $tmp -DestinationPath $stage -Force
@@ -3678,6 +3842,8 @@ function Install-LarpRuntime($b = $null) {
         Set-Content -LiteralPath $bi -Value $lines -Encoding ASCII
         Save-Config
         Set-Bar 100; Pump
+        $script:buildUpdateTags.Remove($script:buildId)
+        try { Update-DefaultBuildList } catch { }
         Add-Log "Runtime $($b.name) aggiornato: $tag ($rt)"
         Add-Log "Backup configurazioni precedenti: $bk"
         Update-Status
@@ -3739,7 +3905,7 @@ function Start-LauncherUpdate($info) {
     Show-Notification (T 'launcher.title') ((T 'launcher.downloading') -f $info.Version) 'info' 30
     try {
         $zip = Join-Path $env:TEMP 'spectre-launcher-update.zip'
-        Invoke-DownloadWithProgress $info.Url $zip ("Launcher " + [string]$info.Version)
+        Invoke-DownloadWithProgress $info.Url $zip ("Launcher " + [string]$info.Version) ([string]$info.Sha256)
         if ($info.Sha256) {
             $h = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
             if ($h -ne [string]$info.Sha256) { throw 'sha256 non corrisponde' }
@@ -3763,6 +3929,24 @@ function Start-LauncherUpdate($info) {
     } catch {
         Add-Log ((T 'launcher.updateFail') + $_.Exception.Message)
         Show-Notification (T 'launcher.title') ((T 'launcher.updateFail') + $_.Exception.Message) 'error' 12
+    }
+}
+
+function Save-LauncherZip {
+    $info = Get-LauncherUpdateInfo
+    if ($info.Error -or -not $info.Url) {
+        Show-Notification (T 'launcher.title') ((T 'launcher.updateFail') + [string]$info.Error) 'error' 10
+        return
+    }
+    $dir = Join-Path $env:USERPROFILE 'Downloads'
+    if (-not (Test-Path -LiteralPath $dir)) { $dir = [Environment]::GetFolderPath('Desktop') }
+    $out = Join-Path $dir ("SpectreLauncherVI-" + [string]$info.Version + ".zip")
+    try {
+        Invoke-DownloadWithProgress $info.Url $out ("Launcher " + [string]$info.Version) ([string]$info.Sha256)
+        Start-Process explorer.exe ("/select,`"" + $out + "`"")
+        Show-Notification (T 'launcher.title') ((T 'launcher.manualUpdateDone') -f $out) 'success' 10
+    } catch {
+        Show-Notification (T 'launcher.title') ((T 'launcher.updateFail') + $_.Exception.Message) 'error' 10
     }
 }
 
@@ -3829,8 +4013,7 @@ function Start-AutoUpdateCheck {
             if ($res -and $res.Error) { Add-Log ('Auto update: ' + $res.Error) }
             return
         }
-        if ($res.Version -and (Test-NewerVersion $res.Version ([string]$script:cfg.launcherVersion))) {
-            Add-Log ((T 'msg.launcherAvailable') + " $($res.Version)")
+        if ($res.Version -and (Test-NewerVersion $res.Version ([string]$script:cfg.launcherVersion))) {            Add-Log ((T 'msg.launcherAvailable') + " $($res.Version)")
             $script:pendingLauncherUpdate = $res
             Show-Notification (T 'launcher.title') ("Launcher $($res.Version) disponibile (attuale $($script:cfg.launcherVersion)).") 'info' 20 (T 'launcher.updateNow') { Start-LauncherUpdate $script:pendingLauncherUpdate }
         }
@@ -3899,6 +4082,8 @@ function Start-AutoBuildUpdateCheck {
         $installed = Get-BuildInfoTag $script:cfg.builds.$buildId
         if ([string]$installed -eq [string]$res.Tag) { return }
         $script:pendingBuildUpdate = @{ Id = $buildId; Tag = $res.Tag }
+        $script:buildUpdateTags[$buildId] = $res.Tag
+        try { Update-DefaultBuildList } catch { }
         Show-Notification (T 'app.title') ((T 'build.updateAvailable') -f $buildName, $res.Tag) 'info' 20 (T 'launcher.updateNow') {
             if ($script:pendingBuildUpdate) {
                 Set-Build $script:pendingBuildUpdate.Id
@@ -4035,10 +4220,14 @@ $ui.BtnImportDlls.Add_Click({ Import-Dlls })
 $ui.CmbChannel.Add_SelectionChanged({ Set-SelectedChannel $ui.CmbChannel.SelectedIndex })
 $ui.CmbChannelCustom.Add_SelectionChanged({ Set-SelectedChannel $ui.CmbChannelCustom.SelectedIndex })
 $ui.CmbGpu.Add_SelectionChanged({ Set-SelectedGpu $ui.CmbGpu.SelectedIndex })
+$ui.CmbLogFilter.Add_SelectionChanged({
+    if ($script:suppressComboEvents) { return }
+    $script:logFilter = switch ($ui.CmbLogFilter.SelectedIndex) { 1 { 'errors' } 2 { 'warnings' } default { 'all' } }
+    Refresh-LogView
+})
 $ui.CmbConsole.Add_SelectionChanged({
     if ($script:suppressComboEvents) { return }
-    $b = Get-Build
-    if ($b) {
+    $b = Get-Build    if ($b) {
         $val = if ($ui.CmbConsole.SelectedIndex -eq 1) { 'series-x' } else { 'series-s' }
         $current = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }
         if ($val -eq $current) { return }
@@ -4067,6 +4256,7 @@ $ui.BtnLauncherUpdate.Add_Click({ Check-LauncherUpdate })
 $ui.BtnLauncherFolder.Add_Click({ Open-LauncherFolder })
 $ui.BtnOpenLogs.Add_Click({ Open-LogsFolder })
 $ui.BtnExportDiagnostics.Add_Click({ Export-Diagnostics })
+$ui.BtnManualUpdate.Add_Click({ Save-LauncherZip })
 $ui.BtnSettings.Add_Click({ Show-Page 'settings'; Update-Status })
 $ui.BtnBrowseGame.Add_Click({ Select-GameDir | Out-Null })
 $ui.BtnBrowseBcpack.Add_Click({ Select-BcpackPath })
@@ -4096,6 +4286,17 @@ $statusTimer = New-Object System.Windows.Threading.DispatcherTimer
 $statusTimer.Interval = [TimeSpan]::FromSeconds(2)
 $statusTimer.Add_Tick({ if (-not $script:dragging) { Update-Status; Update-CrashMonitor } })
 $statusTimer.Start()
+
+$win.Add_KeyDown({
+    param($sender, $e)
+    if ($e.Key -eq 'F5') { Check-LauncherUpdate; $e.Handled = $true }
+    elseif ($e.Key -eq 'Escape' -and $ui.ModalHost.Visibility -eq 'Visible') {
+        $script:modalResult = 'Cancel'
+        $ui.ModalHost.Visibility = 'Collapsed'
+        if ($script:modalFrame) { $script:modalFrame.Continue = $false }
+        $e.Handled = $true
+    }
+})
 
 $win.Add_Loaded({
     try { $win.Activate() | Out-Null; $win.Topmost = $true; $win.Topmost = $false; $win.Focus() | Out-Null } catch { }

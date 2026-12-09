@@ -1,7 +1,9 @@
 param(
     [string]$ProcessName = 'larp',
     [string]$SettingsPath = '',
-    [string]$LogPath = ''
+    [string]$LogPath = '',
+    [string]$Position = 'top-center',
+    [double]$Scale = 1.0
 )
 $ErrorActionPreference = 'SilentlyContinue'
 $log = Join-Path $env:TEMP 'spectre-telemetry.log'
@@ -34,7 +36,7 @@ public class SpectreTelemetry
     const uint VK_F8 = 0x77;
     static readonly bool DebugOn = Environment.GetEnvironmentVariable("SPECTRE_TELEMETRY_DEBUG") == "1";
 
-    public static void Run(string procName, string settingsPath, string logPath)
+    public static void Run(string procName, string settingsPath, string logPath, string position, double scale)
     {
         bool created;
         using (var mutex = new Mutex(true, "Local\\SpectreTelemetryVI", out created))
@@ -44,7 +46,7 @@ public class SpectreTelemetry
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new Overlay(procName, settingsPath, logPath));
+                Application.Run(new Overlay(procName, settingsPath, logPath, position, scale));
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.IsBackground = true;
@@ -58,6 +60,8 @@ public class SpectreTelemetry
         readonly string procName;
         readonly string settingsPath;
         readonly string logPath;
+        readonly string position;
+        readonly double scale;
         readonly System.Windows.Forms.Timer timer;
         readonly Font font;
         string text = "FPS --  |  GPU --  |  CPU --  |  VRAM --  |  RAM --";
@@ -65,11 +69,13 @@ public class SpectreTelemetry
         int seen;
         int hotkey;
 
-        public Overlay(string procName, string settingsPath, string logPath)
+        public Overlay(string procName, string settingsPath, string logPath, string position, double scale)
         {
             this.procName = procName;
             this.settingsPath = settingsPath;
             this.logPath = logPath;
+            this.position = position;
+            this.scale = scale <= 0 ? 1.0 : scale;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
@@ -77,12 +83,17 @@ public class SpectreTelemetry
             BackColor = Color.Black;
             TransparencyKey = Color.Black;
             DoubleBuffered = true;
-            Width = 1200;
-            Height = 42;
-            font = new Font("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Point);
+            Width = (int)(1200 * this.scale);
+            Height = (int)(42 * this.scale);
+            font = new Font("Segoe UI", (float)(12f * this.scale), FontStyle.Bold, GraphicsUnit.Point);
             var screen = Screen.PrimaryScreen;
-            Left = screen.Bounds.Left + (screen.Bounds.Width - Width) / 2;
-            Top = screen.Bounds.Top + 26;
+            string pos = (position ?? "top-center").ToLowerInvariant();
+            int margin = 26;
+            if (pos.Contains("left")) { Left = screen.Bounds.Left + margin; }
+            else if (pos.Contains("right")) { Left = screen.Bounds.Right - Width - margin; }
+            else { Left = screen.Bounds.Left + (screen.Bounds.Width - Width) / 2; }
+            if (pos.Contains("bottom")) { Top = screen.Bounds.Bottom - Height - margin; }
+            else { Top = screen.Bounds.Top + margin; }
             timer = new System.Windows.Forms.Timer();
             timer.Interval = 1000;
             timer.Tick += (s, e) => { UpdateText(); Invalidate(); };
@@ -360,7 +371,7 @@ try {
     if (-not ('SpectreTelemetry' -as [type])) {
         Add-Type -TypeDefinition $source -Language CSharp -ReferencedAssemblies 'System.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Management.dll'
     }
-    [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath)
+    [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath, $Position, $Scale)
 } catch {
     try { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 's'), $_.Exception.Message) } catch { }
     exit 1
