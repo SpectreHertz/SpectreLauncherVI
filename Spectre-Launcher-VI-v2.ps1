@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.3.3'
+$script:appVersion = '2.3.4'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -846,6 +846,35 @@ function Get-ExtraLaunchArgs($b) {
     $p = $b.launchOptions.PSObject.Properties['extraArgs']
     if ($p -and $p.Value) { return [string]$p.Value.value }
     return ''
+}
+
+function Set-LarpCityDisplayPatch($b) {
+    if (-not $b) { return }
+    $rt = Get-RuntimePath $b
+    if (-not $rt) { return }
+    $lp = Join-Path $rt 'bin\launch.ps1'
+    if (-not (Test-Path -LiteralPath $lp)) { return }
+    $text = [IO.File]::ReadAllText($lp, [Text.Encoding]::UTF8)
+    if ($text -match 'SPECTRE_DISPLAY_PATCH') { return }
+    $lines = [IO.File]::ReadAllLines($lp, [Text.Encoding]::UTF8)
+    $out = New-Object System.Collections.Generic.List[string]
+    $added = $false
+    foreach ($line in $lines) {
+        if (-not $added -and $line -match '^\s*\$args_\s*=\s*@\(''run''') {
+            [void]$out.Add('# SPECTRE_DISPLAY_PATCH')
+            [void]$out.Add('if ($env:SPECTRE_DISPLAY_MODE) { $env:LARP_DISPLAY_MODE = $env:SPECTRE_DISPLAY_MODE }')
+            [void]$out.Add("if (`$env:SPECTRE_BORDERLESS -eq '1') { `$env:LARP_BORDERLESS = '1' }")
+            $added = $true
+        }
+        [void]$out.Add($line)
+        if (-not $added -and $line -match 'Get-ChildItem env:LARP_\*') {
+            [void]$out.Add('# SPECTRE_DISPLAY_PATCH')
+            [void]$out.Add('if ($env:SPECTRE_DISPLAY_MODE) { $env:LARP_DISPLAY_MODE = $env:SPECTRE_DISPLAY_MODE }')
+            [void]$out.Add("if (`$env:SPECTRE_BORDERLESS -eq '1') { `$env:LARP_BORDERLESS = '1' }")
+            $added = $true
+        }
+    }
+    if ($added) { [IO.File]::WriteAllLines($lp, $out, (New-Object System.Text.UTF8Encoding($true))) }
 }
 
 function Refresh-LaunchOptions {
@@ -2273,6 +2302,18 @@ function Start-SelectedGame {
         if ($null -eq $optEnv[$ek]) { Remove-Item -Path ("Env:" + $ek) -ErrorAction SilentlyContinue }
         else { Set-Item -Path ("Env:" + $ek) -Value ([string]$optEnv[$ek]) }
     }
+    if ([string]$b.installer -eq 'larpcity' -or $script:buildId -eq 'larpcity') {
+        try { Set-LarpCityDisplayPatch $b } catch { }
+        $bd = Get-LaunchOptionDefs $b | Where-Object { [string]$_.id -eq 'borderless' } | Select-Object -First 1
+        $borderOn = $bd -and (Get-LaunchOptionState $b $bd).Enabled
+        if ($borderOn) {
+            $env:SPECTRE_DISPLAY_MODE = 'borderless'
+            $env:SPECTRE_BORDERLESS = '1'
+        } else {
+            Remove-Item Env:SPECTRE_DISPLAY_MODE -ErrorAction SilentlyContinue
+            $env:SPECTRE_BORDERLESS = '0'
+        }
+    }
     $console = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }
     if ($b.launchMode -eq 'script') {
         $script = Join-Path $root $b.launchScript
@@ -2844,6 +2885,7 @@ function Install-LarpRuntime($b = $null) {
             if ($sub) { $rt = $sub.FullName }
         }
         $b.runtime = $rt.Replace($root + '\', '')
+        if ([string]$b.installer -eq 'larpcity') { try { Set-LarpCityDisplayPatch $b } catch { } }
         $gd = Join-Path $rt 'game-dir.txt'
         if (-not (Test-Path -LiteralPath $gd)) { Set-Content -LiteralPath $gd -Value $script:cfg.gameDir -Encoding ASCII }
 

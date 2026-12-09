@@ -1,7 +1,7 @@
 {
     "language":  "it",
     "selectedBuild":  "revictory",
-    "launcherVersion":  "2.3.3",
+    "launcherVersion":  "2.3.4",
     "launcherUpdateUrl":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/launcher-version.json",
     "gameDir":  "C:\\Users\\Ionic\\Desktop\\Game_Scarlet",
     "builds":  {
