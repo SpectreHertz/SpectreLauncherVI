@@ -1,6 +1,6 @@
 {
-    "version":  "2.4.0",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.4.0/SpectreLauncherVI-launcher.zip",
-    "sha256":  "B39D036E9F3E5EA0D2F78E3B677A1F3EF0CBD9B75D07FE19B9AEE820906936D2",
-    "notes":  "Notifiche launcher, conferme interne, auto-update."
+    "version":  "2.5.0",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.5.0/SpectreLauncherVI-launcher.zip",
+    "sha256":  "8137F9A627923CEFA5487555CBB41D96381D9D73E4F339448C67A6B7E139D8FC",
+    "notes":  "Progress download, BCPack, box salvataggi Home, setup e diagnostica."
 }

@@ -411,7 +411,15 @@
                   <TextBlock x:Name="TxtHomeBackup" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11.5" Margin="0,5,0,0"/>
                 </StackPanel>
               </Border>
-              <Button x:Name="BtnClose" Style="{StaticResource Btn}" Tag="home.close" Content="CHIUDI GIOCO" HorizontalAlignment="Stretch" Margin="0,16,0,0"/>
+              <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                <StackPanel>
+                  <TextBlock x:Name="TxtSaveMission" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="14" FontWeight="Bold" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="TxtSaveTime" Foreground="#8F89AD" FontFamily="Segoe UI" FontSize="11" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+              <Button x:Name="BtnQuickSetup" Style="{StaticResource Btn}" Tag="home.quickSetup" Content="Setup consigliato" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="home.quickSetupDesc" Text=""/>
+              <Button x:Name="BtnClose" Style="{StaticResource Btn}" Tag="home.close" Content="CHIUDI GIOCO" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
               <TextBlock Style="{StaticResource Desc}" Tag="home.closeDesc" Text=""/>
             </StackPanel>
 
@@ -532,6 +540,10 @@
               <TextBlock x:Name="TxtLauncherUpdateStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" Margin="0,0,0,12" TextWrapping="Wrap"/>
               <Button x:Name="BtnLauncherFolder" Style="{StaticResource Btn}" Tag="launcher.folder" Content="Apri cartella launcher" HorizontalAlignment="Stretch"/>
               <TextBlock Style="{StaticResource Desc}" Tag="launcher.folderDesc" Text=""/>
+              <Button x:Name="BtnOpenLogs" Style="{StaticResource Btn}" Tag="launcher.logs" Content="Apri cartella log" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="launcher.logsDesc" Text=""/>
+              <Button x:Name="BtnExportDiagnostics" Style="{StaticResource Btn}" Tag="launcher.diagnostics" Content="Esporta diagnostica" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="launcher.diagnosticsDesc" Text=""/>
             </StackPanel>
 
             <StackPanel x:Name="PageSettings" Visibility="Collapsed">
@@ -544,6 +556,13 @@
                 <Button x:Name="BtnSaveSettings" Style="{StaticResource Btn}" Tag="settings.save" Content="Salva"/>
               </StackPanel>
               <TextBlock Style="{StaticResource Desc}" Tag="settings.gameDirDesc" Text="" Margin="0,6,0,12"/>
+              <TextBlock Tag="settings.bcpackLabel" Foreground="#F2EFFA" FontFamily="Segoe UI" FontSize="12" Margin="0,4,0,4"/>
+              <TextBox x:Name="TxtBcpackPath" Style="{StaticResource Input}"/>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="BtnBrowseBcpack" Style="{StaticResource Btn}" Tag="settings.browseBcpack" Content="Sfoglia..." Margin="0,0,8,0"/>
+                <Button x:Name="BtnClearBcpack" Style="{StaticResource Btn}" Tag="settings.clearBcpack" Content="Rimuovi"/>
+              </StackPanel>
+              <TextBlock Style="{StaticResource Desc}" Tag="settings.bcpackDesc" Text="" Margin="0,6,0,12"/>
               <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                 <TextBlock x:Name="TxtSettingsInfo" Foreground="#CFCBE6" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"/>
               </Border>
