@@ -1,6 +1,6 @@
 {
-    "version":  "2.3.2",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.3.2/SpectreLauncherVI-launcher.zip",
-    "sha256":  "C8AA3FDC4223B19E0A881BE3B22C749B4B99DB3EC9775C240D5A9AEBC85ED3C5",
-    "notes":  "Import automatico salvataggi LARP -\u003e LarpCity."
+    "version":  "2.3.3",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.3.3/SpectreLauncherVI-launcher.zip",
+    "sha256":  "9CF904F65ED3A56DBCA0BAC2165FE25FB27FAA72137D0F3826C0BE77DE9D9660",
+    "notes":  "Monitor crash: niente falsi positivi dai workaround AMD."
 }

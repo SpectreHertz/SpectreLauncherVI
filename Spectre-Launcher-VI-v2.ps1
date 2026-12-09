@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.3.2'
+$script:appVersion = '2.3.3'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -491,11 +491,13 @@ function Test-CrashLine([string]$line) {
     if ([string]::IsNullOrWhiteSpace($line)) { return $false }
     if ($line -match '^\s*#\d+\s') { return $false }
     if ($line -match '^\s*dump:') { return $false }
-    return [bool]($line -match '(?i)host GPU failure|device removed|out of memory|panic|fatal|crash|exception|unhandled|assert|abort|0x(?:8|c)[0-9a-f]{7}(?![0-9a-f])')
+    # Messaggi INFO di LarpCity sui workaround: non sono crash.
+    if ($line -match '(?i)workaround|left out|compiler crashing.*caught') { return $false }
+    return [bool]($line -match '(?i)host GPU failure|device removed|out of memory|panicked at|fatal error|unhandled exception|assertion failed|0x(?:8|c)[0-9a-f]{7}(?![0-9a-f])')
 }
 
 function Format-CrashLine([string]$line) {
-    $s = ($line.Trim() -replace '[ \t]{2,}', ' ')
+    $s = ($line.Trim() -replace "`e\[[0-9;]*[A-Za-z]", '' -replace '[ \t]{2,}', ' ')
     if (-not $s) { return '' }
     $codes = @([regex]::Matches($s, '(?i)0x(?:8|c)[0-9a-f]{7}(?![0-9a-f])') | ForEach-Object { '0x' + $_.Value.Substring(2).ToUpperInvariant() } | Select-Object -Unique)
     $msg = ''
