@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.5.0'
+$script:appVersion = '2.5.1'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -2351,7 +2351,7 @@ function Get-SaveSummary($b) {
             $bytes = [IO.File]::ReadAllBytes($sarc[0].FullName)
             if ($bytes.Length -gt 0x26) {
                 $sb = New-Object System.Text.StringBuilder
-                for ($i = 0x24; $i -lt $bytes.Length - 1; $i += 2) {
+                for ($i = 0x28; $i -lt $bytes.Length - 1; $i += 2) {
                     $c = [BitConverter]::ToUInt16($bytes, $i)
                     if ($c -eq 0) { break }
                     if (($c -ge 32 -and $c -le 126) -or ($c -ge 0x00A0 -and $c -le 0x024F)) { [void]$sb.Append([char]$c) } else { break }
@@ -2374,7 +2374,7 @@ function Refresh-SaveSummary {
         return
     }
     $ui.TxtSaveMission.Text = if ($s.Mission) { $s.Mission } else { $s.Profile }
-    $ui.TxtSaveTime.Text = (T 'saves.lastSave') + ': ' + $s.LastWrite.ToString('dd/MM/yyyy HH:mm') + '  ·  ' + (T 'saves.slots') + ': ' + $s.Slots + '  ·  ' + $s.SizeMB + ' MB'
+    $ui.TxtSaveTime.Text = (T 'saves.lastSave') + ': ' + $s.LastWrite.ToString('dd/MM/yyyy HH:mm') + '  |  ' + (T 'saves.slots') + ': ' + $s.Slots + '  |  ' + $s.SizeMB + ' MB'
 }
 
 function Start-QuickSetup {
