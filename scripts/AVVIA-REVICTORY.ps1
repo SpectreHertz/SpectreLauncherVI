@@ -136,11 +136,50 @@ if (-not $NoUpdateCheck) {
 # La traduzione shader e il warm delle pipeline restano nella pagina
 # "Pipelines e Shader" del launcher. Al primo avvio il gioco compila da solo
 # quello che serve, mostrando l'avanzamento.
-& (Join-Path $repo 'scripts\play.ps1') -Exe $game -Console $Console -Fsr3 quality -Build release -Log -Borderless -DualSense -More @{
-    VICTORY_FSR_FRAMEGEN = '0'
+$opt = if ($b -and $b.launchOptions) { $b.launchOptions } else { $null }
+function Get-OptState([string]$id, [bool]$defEnabled, [string]$defValue = '') {
+    if ($opt) {
+        $p = $opt.PSObject.Properties[$id]
+        if ($p -and $p.Value) { return @{ Enabled = [bool]$p.Value.enabled; Value = [string]$p.Value.value } }
+    }
+    return @{ Enabled = $defEnabled; Value = $defValue }
+}
+$more = @{
     VICTORY_DSTORAGE_PRIORITY = 'normal'
     VICTORY_LOD_SCALE = '0.65'
     VICTORY_SMALL_CULL = '1.75'
     VICTORY_FRAME_INTERVAL_MS = '0'
     VICTORY_TITLE_QUALITY = 'directionalShadowQuality=0,localShadowQuality=1,terrainShadowQuality=0,volumetricsQuality=1,volumetricsRaymarchQuality=0,waterQuality=2,decalQuality=1,computeScratchQuality=1'
 }
+$playArgs = @{ Exe = $game; Console = $Console; Build = 'release' }
+$st = Get-OptState 'borderless' $true
+if ($st.Enabled) { $playArgs['Borderless'] = $true }
+$st = Get-OptState 'dualsense' $true
+if ($st.Enabled) { $playArgs['DualSense'] = $true }
+$st = Get-OptState 'log' $true
+if ($st.Enabled) { $playArgs['Log'] = $true }
+$st = Get-OptState 'frameGen' $false
+$more['VICTORY_FSR_FRAMEGEN'] = if ($st.Enabled) { '1' } else { '0' }
+if ($st.Enabled) { $playArgs['FrameGen'] = $true }
+$st = Get-OptState 'rayTracing' $false
+if ($st.Enabled) { $playArgs['RayTracing'] = $true }
+$st = Get-OptState 'skipIntro' $false
+if ($st.Enabled) { $playArgs['SkipIntro'] = $true }
+$st = Get-OptState 'fsrProfile' $true 'quality'
+$fsrProfile = if ($st.Value) { $st.Value } else { 'quality' }
+$stV = Get-OptState 'fsrVersion' $false '4'
+if ($stV.Enabled) {
+    $playArgs['Fsr4K'] = $fsrProfile
+    $playArgs['FsrVersion'] = [int]$stV.Value
+} elseif ($st.Enabled) {
+    $playArgs['Fsr3'] = $fsrProfile
+}
+$playArgs['More'] = $more
+$extraTokens = @()
+$extra = ''
+if ($opt) {
+    $ep = $opt.PSObject.Properties['extraArgs']
+    if ($ep -and $ep.Value) { $extra = [string]$ep.Value.value }
+}
+if ($extra) { $extraTokens = @($extra -split '\s+' | Where-Object { $_ }) }
+& (Join-Path $repo 'scripts\play.ps1') @playArgs @extraTokens

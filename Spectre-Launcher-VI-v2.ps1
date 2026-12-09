@@ -1,4 +1,4 @@
-﻿param([switch]$Test)
+param([switch]$Test)
 
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.2.3'
+$script:appVersion = '2.3.0'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -57,6 +57,8 @@ $script:lastUpdateMsg = ''
 $script:crashWatch = @{}
 $script:crashWatchBuild = ''
 $script:crashBaseline = $true
+$script:suppressComboEvents = $false
+$script:launchRows = @()
 
 function Save-Config {
     try { $script:cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8 } catch { }
@@ -84,6 +86,25 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'
                 launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'
                 cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true
+                console='series-s'; installer='larpamd'; forceFsr31=$true; preserveLaunch=$true; telemetry=$true
+            }
+            larpcity = [pscustomobject]@{
+                name='LarpCity (AMD)'; repoUrl='https://github.com/larpcity/larp'; repo='run-larpcity'
+                manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'
+                home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'
+                launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'
+                cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true
+                console='series-s'; installer='larpcity'; assetFilter='windows-amd'; forceFsr31=$false; preserveLaunch=$false
+                telemetry=$true; channelSelect=$true
+            }
+            bogdy = [pscustomobject]@{
+                name='Victory Bogdy'; repoUrl='https://github.com/ByBogdy/victory-bogdy'; repo='run-bogdy'
+                manifest=''; exe='victory-amd.exe'; process='victory-amd'; runtime=''
+                home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'
+                launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'
+                cargoPackage=''; translate=$false; warm=$false; precompiled=$true
+                console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'
+                envData=$true; telemetry=$true; channelSelect=$true
             }
         }
     }
@@ -91,6 +112,22 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
 }
 if (-not $script:cfg.builds.revictory) { $script:cfg.builds | Add-Member -NotePropertyName revictory -NotePropertyValue ([pscustomobject]@{ name='ReVIctory'; repo='builds\revictory'; manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'; cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'; launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'; updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$true }) -Force }
 if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP (AMD)'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
+if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity (AMD)'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true }) -Force }
+if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true }) -Force }
+$buildProps = @{
+    revictory = @{ installer = 'source' }
+    larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true }
+    larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true }
+    bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true }
+}
+foreach ($bid in $buildProps.Keys) {
+    $bb = $script:cfg.builds.$bid
+    if (-not $bb) { continue }
+    foreach ($pk in $buildProps[$bid].Keys) {
+        if (-not $bb.PSObject.Properties[$pk]) { $bb | Add-Member -NotePropertyName $pk -NotePropertyValue $buildProps[$bid][$pk] -Force }
+    }
+}
+Save-Config
 
 $script:lang = [string]$script:cfg.language
 if ($script:lang -notin @('it','en')) { $script:lang = 'it' }
@@ -151,14 +188,14 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbConsole','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','TxtLaunchOptionsStatus','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
 $script:i18n = @{
     it = @{
         'app.title'='Spectre Launcher VI'
-        'nav.home'='Home'; 'nav.build'='Build'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Pipelines e Shader'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
+        'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Build custom'; 'nav.launch'='Opzioni avvio'; 'nav.saves'='Salvataggi'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Pipelines e Shader'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
         'home.title'='Avvia'; 'home.subtitle'='La build selezionata e'' pronta. Backup salvataggi e controllo aggiornamenti inclusi.'
         'home.play'='AVVIA GIOCO'; 'home.playDesc'='Avvia la build selezionata. Se il gioco e'' aperto, chiudilo prima.'
         'home.close'='CHIUDI GIOCO'; 'home.closeDesc'='Chiude il gioco in modo sicuro (salva le pipeline).'
@@ -166,8 +203,12 @@ $script:i18n = @{
         'build.title'='Seleziona build'; 'build.subtitle'='Scegli quale compatibilita'' usare. Il controllo aggiornamenti segue la build selezionata.'
         'build.revi'='ReVIctory'; 'build.reviDesc'='Fork principale, stabile e testato. Aggiornamenti da ReTerryDavis/ReVIctory.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Fork community per AMD. Aggiornamenti da iceboerg00/larp-amd. Richiede il runtime LARP.'
+        'build.larpcity'='LarpCity (AMD)'; 'build.larpcityDesc'='LarpCity per Windows AMD: release stabile o pre-release/RC da larpcity/larp.'
+        'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: release stabile o pre-release da ByBogdy/victory-bogdy.'
+        'build.update'='Aggiorna build'; 'build.manageCustom'='Build custom'
+        'build.customUrl'='URL GitHub o ZIP locale'
         'build.check'='Controlla aggiornamenti build'; 'build.compile'='Compila'; 'build.folder'='Apri cartella'
-        'build.install'='Installa runtime LARP'; 'build.installDesc'='Scarica l''ultimo runtime LARP e copia l''exe compilato in bin\larp.exe.'
+        'build.install'='Installa runtime LARP'; 'build.installDesc'='Scarica e installa la release selezionata (stabile o pre-release) preservando salvataggi, cache e impostazioni.'
         'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finchÃ© non la elimini.'
         'build.customAdd'='Aggiungi build'; 'build.customExe'='Imposta exe'; 'build.customDelete'='Elimina'; 'build.customEmpty'='Nessuna build custom.'
         'build.customAddZip'='Aggiungi da ZIP'
@@ -226,6 +267,10 @@ $script:i18n = @{
         'patch.title'='Patch'; 'patch.paging'='Patch paging'; 'patch.pagingDesc'='Rileva un pagefile insufficiente e lo porta al valore necessario (richiede admin e riavvio).'
         'patch.defender'='Esclusioni Defender'; 'patch.defenderDesc'='Aggiunge gioco, cache ed exe alle esclusioni.'
         'launcher.title'='Launcher'; 'launcher.update'='Controlla aggiornamenti launcher'; 'launcher.updateDesc'='Verifica il manifest di aggiornamento del launcher.'
+        'launchOptions.title'='Opzioni di avvio'; 'launchOptions.desc'='Queste impostazioni vengono applicate quando avvii la build selezionata. Le opzioni disponibili cambiano con la build.'
+        'launchOptions.save'='Salva opzioni'; 'launchOptions.reset'='Ripristina'; 'launchOptions.extra'='Argomenti extra'
+        'launchOptions.none'='Nessuna opzione predefinita per questa build: usa gli argomenti extra.'
+        'launchOptions.saved'='Opzioni di avvio salvate per {0}.'
         'launcher.folder'='Apri cartella launcher'; 'launcher.folderDesc'='Apre la cartella con script e configurazione.'
         'status.build'='Build'; 'status.game'='Gioco'; 'status.cache'='Cache'; 'status.backup'='Backup'
         'status.open'='APERTO'; 'status.closed'='chiuso'; 'status.runtimeMissing'='runtime LARP non installato'; 'status.runtimeReady'='runtime LARP pronto'
@@ -254,7 +299,7 @@ $script:i18n = @{
     }
     en = @{
         'app.title'='Spectre Launcher VI'
-        'nav.home'='Home'; 'nav.build'='Build'; 'nav.updates'='Updates'; 'nav.pipes'='Pipelines & Shaders'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
+        'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Pipelines & Shaders'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
         'home.title'='Launch'; 'home.subtitle'='The selected build is ready. Save backup and update check included.'
         'home.play'='LAUNCH GAME'; 'home.playDesc'='Starts the selected build. If the game is open, close it first.'
         'home.close'='CLOSE GAME'; 'home.closeDesc'='Closes the game safely (saves pipelines).'
@@ -262,8 +307,12 @@ $script:i18n = @{
         'build.title'='Select build'; 'build.subtitle'='Choose which compatibility layer to use. The update check follows the selected build.'
         'build.revi'='ReVIctory'; 'build.reviDesc'='Main fork, stable and tested. Updates from ReTerryDavis/ReVIctory.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Community AMD fork. Updates from iceboerg00/larp-amd. Requires the LARP runtime.'
+        'build.larpcity'='LarpCity (AMD)'; 'build.larpcityDesc'='LarpCity for Windows AMD: stable or pre-release/RC from larpcity/larp.'
+        'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: stable or pre-release from ByBogdy/victory-bogdy.'
+        'build.update'='Update build'; 'build.manageCustom'='Custom builds'
+        'build.customUrl'='GitHub URL or local ZIP'
         'build.check'='Check build updates'; 'build.compile'='Compile'; 'build.folder'='Open folder'
-        'build.install'='Install LARP runtime'; 'build.installDesc'='Downloads the latest LARP runtime and copies the compiled exe to bin\larp.exe.'
+        'build.install'='Install LARP runtime'; 'build.installDesc'='Downloads and installs the selected release (stable or pre-release), keeping saves, cache and settings.'
         'build.customTitle'='Custom build'; 'build.customDesc'='Add a GitHub fork: the launcher clones it, detects it, compiles it and prepares cache/data. The build stays in the list until you delete it.'
         'build.customAdd'='Add build'; 'build.customExe'='Set exe'; 'build.customDelete'='Delete'; 'build.customEmpty'='No custom builds.'
         'build.customAddZip'='Add from ZIP'
@@ -322,6 +371,10 @@ $script:i18n = @{
         'patch.title'='Patch'; 'patch.paging'='Paging patch'; 'patch.pagingDesc'='Detects an insufficient pagefile and raises it to the needed size (admin + restart).'
         'patch.defender'='Defender exclusions'; 'patch.defenderDesc'='Adds game, cache and exe to the exclusions.'
         'launcher.title'='Launcher'; 'launcher.update'='Check launcher updates'; 'launcher.updateDesc'='Checks the launcher update manifest.'
+        'launchOptions.title'='Launch options'; 'launchOptions.desc'='These settings are applied when you start the selected build. The available options change with the build.'
+        'launchOptions.save'='Save options'; 'launchOptions.reset'='Reset'; 'launchOptions.extra'='Extra arguments'
+        'launchOptions.none'='No built-in options for this build: use the extra arguments.'
+        'launchOptions.saved'='Launch options saved for {0}.'
         'launcher.folder'='Open launcher folder'; 'launcher.folderDesc'='Opens the folder with scripts and configuration.'
         'status.build'='Build'; 'status.game'='Game'; 'status.cache'='Cache'; 'status.backup'='Backup'
         'status.open'='OPEN'; 'status.closed'='closed'; 'status.runtimeMissing'='LARP runtime not installed'; 'status.runtimeReady'='LARP runtime ready'
@@ -525,26 +578,35 @@ function Apply-Language([string]$lang) {
     $dict = $script:i18n[$lang]
     Set-Texts $win $dict
     $win.Title = $dict['app.title']
-    if ($ui.CmbChannel) {
-        $idx = $ui.CmbChannel.SelectedIndex
-        $ui.CmbChannel.Items.Clear()
-        [void]$ui.CmbChannel.Items.Add($dict['build.channelStable'])
-        [void]$ui.CmbChannel.Items.Add($dict['build.channelPre'])
-        if ($idx -lt 0 -or $idx -gt 1) { $idx = 0 }
-        $ui.CmbChannel.SelectedIndex = $idx
-    }
-    if ($ui.CmbConsole) {
-        $ci = $ui.CmbConsole.SelectedIndex
-        $ui.CmbConsole.Items.Clear()
-        [void]$ui.CmbConsole.Items.Add($dict['build.consoleS'])
-        [void]$ui.CmbConsole.Items.Add($dict['build.consoleX'])
-        if ($ci -lt 0 -or $ci -gt 1) { $ci = 0 }
-        $ui.CmbConsole.SelectedIndex = $ci
+    $script:suppressComboEvents = $true
+    try {
+        foreach ($cmb in @($ui.CmbChannel, $ui.CmbChannelCustom)) {
+            if ($cmb) {
+                $idx = $cmb.SelectedIndex
+                $cmb.Items.Clear()
+                [void]$cmb.Items.Add($dict['build.channelStable'])
+                [void]$cmb.Items.Add($dict['build.channelPre'])
+                if ($idx -lt 0 -or $idx -gt 1) { $idx = 0 }
+                $cmb.SelectedIndex = $idx
+            }
+        }
+        if ($ui.CmbConsole) {
+            $ci = $ui.CmbConsole.SelectedIndex
+            $ui.CmbConsole.Items.Clear()
+            [void]$ui.CmbConsole.Items.Add($dict['build.consoleS'])
+            [void]$ui.CmbConsole.Items.Add($dict['build.consoleX'])
+            if ($ci -lt 0 -or $ci -gt 1) { $ci = 0 }
+            $ui.CmbConsole.SelectedIndex = $ci
+        }
+    } finally {
+        $script:suppressComboEvents = $false
     }
     $script:cfg.language = $lang
     Save-Config
     Update-LangButtons
     Update-Status
+    try { Update-DefaultBuildList } catch { }
+    try { Refresh-LaunchOptions } catch { }
 }
 
 function Get-Build { return $script:cfg.builds.$($script:buildId) }
@@ -559,10 +621,12 @@ function Get-RuntimePath($b) { if ($b.runtime) { return (Join-Path $root $b.runt
 function Get-BuildInfoPath($b) { if ($b.buildInfo) { return (Join-Path $root $b.buildInfo) } return '' }
 
 function Get-BuildVersion($b) {
-    $pkg = Join-Path (Get-RepoPath $b) $b.cargoPackage
-    if (Test-Path -LiteralPath $pkg) {
-        $m = Select-String -LiteralPath $pkg -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
-        if ($m) { return $m.Matches[0].Groups[1].Value }
+    if ($b.cargoPackage) {
+        $pkg = Join-Path (Get-RepoPath $b) $b.cargoPackage
+        if (Test-Path -LiteralPath $pkg) {
+            $m = Select-String -LiteralPath $pkg -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { return $m.Matches[0].Groups[1].Value }
+        }
     }
     $bi = Get-BuildInfoPath $b
     if ($bi -and (Test-Path -LiteralPath $bi)) {
@@ -610,8 +674,248 @@ function Get-BuildState($b) {
     }
     return @{ Need = $false; Why = 'allineata' }
 }
-function Get-CacheMB($b) {
-    $homePath = Get-HomePath $b
+# ----- Launch options (per build) -----
+function Get-LarpOptionsPath($b) {
+    $rt = Get-RuntimePath $b
+    if (-not $rt) { $rt = Get-HomePath $b }
+    if (-not $rt) { return '' }
+    return (Join-Path $rt 'options.ini')
+}
+
+function Read-IniMap([string]$path) {
+    $map = @{}
+    if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $map }
+    foreach ($line in Get-Content -LiteralPath $path -ErrorAction SilentlyContinue) {
+        $t = ($line -replace '[;#].*$', '').Trim()
+        if (-not $t -or $t -notmatch '=') { continue }
+        $k, $v = $t -split '=', 2
+        $map[$k.Trim().ToLowerInvariant()] = $v.Trim()
+    }
+    return $map
+}
+
+function Get-LaunchOptionDefs($b) {
+    if (-not $b) { return @() }
+    $it = ($script:lang -ne 'en')
+    $isLarpFamily = ([string]$b.launchMode -eq 'cmd') -or ($b.installer -in @('larpamd', 'larpcity'))
+    if ($isLarpFamily) {
+        return @(
+            @{ id='frame_rate'; label='Frame rate'; kind='choice'; choices=@('default', '30', '40', '60'); default='default'; defaultEnabled=$false; target='ini' },
+            @{ id='stream_budget'; label=$(if ($it) { 'Stream budget (MB)' } else { 'Stream budget (MB)' }); kind='text'; default=''; defaultEnabled=$false; target='ini' },
+            @{ id='wave_lanes'; label='Wave lanes'; kind='choice'; choices=@('default', '32', '64'); default='default'; defaultEnabled=$false; target='ini' },
+            @{ id='fsr_fg_version'; label='FSR FG version'; kind='choice'; choices=@('default', '3.1', '4.0'); default='default'; defaultEnabled=$false; target='ini' },
+            @{ id='fg_proxy'; label='FG proxy'; kind='choice'; choices=@('off', 'on'); default='on'; defaultEnabled=$false; target='ini' },
+            @{ id='gpu_debug'; label='GPU debug'; kind='choice'; choices=@('off', 'on'); default='on'; defaultEnabled=$false; target='ini' },
+            @{ id='pipeline_wait'; label='Pipeline wait'; kind='text'; default='full'; defaultEnabled=$false; target='ini' },
+            @{ id='cpu_cores'; label='CPU cores'; kind='choice'; choices=@('fast', 'free', 'title'); default='fast'; defaultEnabled=$false; target='ini' },
+            @{ id='compile_threads'; label='Compile threads'; kind='text'; default='max'; defaultEnabled=$false; target='ini' },
+            @{ id='antilag2'; label='AntiLag2'; kind='choice'; choices=@('menu', 'off', 'on'); default='menu'; defaultEnabled=$false; target='ini' },
+            @{ id='xess_fg'; label='XeSS FG'; kind='choice'; choices=@('off', '2', '3', '4'); default='off'; defaultEnabled=$false; target='ini' },
+            @{ id='game_taa'; label='Game TAA'; kind='choice'; choices=@('auto', 'keep'); default='auto'; defaultEnabled=$false; target='ini' },
+            @{ id='prompts'; label='Prompts'; kind='choice'; choices=@('auto', 'keys', 'playstation', 'xbox'); default='auto'; defaultEnabled=$false; target='ini' },
+            @{ id='intro'; label=$(if ($it) { 'Intro video' } else { 'Intro video' }); kind='switch'; default='off'; defaultEnabled=$false; target='arg'; arg='-Intro' },
+            @{ id='borderless'; label='Borderless'; kind='switch'; default='on'; defaultEnabled=$true; target='env'; env='LARP_BORDERLESS'; on='1'; off='0' }
+        )
+    }
+    if ([string]$b.installer -eq 'bogdy') {
+        return @(
+            @{ id='borderless'; label='Borderless'; kind='switch'; default='on'; defaultEnabled=$true; target='env'; env='VICTORY_BORDERLESS'; on='1'; off='0' },
+            @{ id='frameGen'; label='Frame generation'; kind='switch'; default='on'; defaultEnabled=$true; target='env'; env='VICTORY_FSR_FRAMEGEN'; on='1'; off='0' },
+            @{ id='rayTracing'; label=$(if ($it) { 'Ray tracing' } else { 'Ray tracing' }); kind='switch'; default='off'; defaultEnabled=$false; target='env'; env='VICTORY_RAY_TRACING'; on='1'; off='0' },
+            @{ id='fsrVersion'; label='FSR version'; kind='choice'; choices=@('3', '4'); default='4'; defaultEnabled=$false; target='env'; env='VICTORY_FSR_VERSION' }
+        )
+    }
+    if ([string]$b.process -eq 'victory' -and [string]$b.launchMode -eq 'script') {
+        return @(
+            @{ id='borderless'; label='Borderless'; kind='switch'; default='on'; defaultEnabled=$true; target='avvia'; arg='-Borderless' },
+            @{ id='dualsense'; label='DualSense'; kind='switch'; default='on'; defaultEnabled=$true; target='avvia'; arg='-DualSense' },
+            @{ id='log'; label='Log'; kind='switch'; default='on'; defaultEnabled=$true; target='avvia'; arg='-Log' },
+            @{ id='frameGen'; label='Frame generation'; kind='switch'; default='off'; defaultEnabled=$false; target='avvia'; arg='-FrameGen' },
+            @{ id='rayTracing'; label=$(if ($it) { 'Ray tracing' } else { 'Ray tracing' }); kind='switch'; default='off'; defaultEnabled=$false; target='avvia'; arg='-RayTracing' },
+            @{ id='skipIntro'; label=$(if ($it) { 'Salta intro' } else { 'Skip intro' }); kind='switch'; default='off'; defaultEnabled=$false; target='avvia'; arg='-SkipIntro' },
+            @{ id='fsrProfile'; label='FSR profile'; kind='choice'; choices=@('quality', 'balanced', 'performance'); default='quality'; defaultEnabled=$true; target='avvia'; arg='-Fsr3' },
+            @{ id='fsrVersion'; label='FSR version'; kind='choice'; choices=@('3', '4'); default='4'; defaultEnabled=$false; target='avvia'; arg='-FsrVersion' }
+        )
+    }
+    return @()
+}
+
+function Get-LaunchOptionState($b, $def, $iniMap = $null) {
+    $lo = $b.launchOptions
+    if ($lo) {
+        $p = $lo.PSObject.Properties[$def.id]
+        if ($p -and $p.Value) {
+            return @{ Enabled = [bool]$p.Value.enabled; Value = [string]$p.Value.value }
+        }
+    }
+    if ([string]$def.target -eq 'ini') {
+        if ($null -eq $iniMap) { $iniMap = Read-IniMap (Get-LarpOptionsPath $b) }
+        if ($iniMap.ContainsKey([string]$def.id)) {
+            return @{ Enabled = $true; Value = [string]$iniMap[[string]$def.id] }
+        }
+    }
+    return @{ Enabled = [bool]$def.defaultEnabled; Value = [string]$def.default }
+}
+
+function Set-LaunchOptionState($b, $def, [bool]$enabled, [string]$value) {
+    if (-not $b.launchOptions) {
+        $b | Add-Member -NotePropertyName launchOptions -NotePropertyValue ([pscustomobject]@{}) -Force
+    }
+    if (-not $value) { $value = [string]$def.default }
+    $obj = [pscustomobject]@{ enabled = $enabled; value = $value }
+    $b.launchOptions | Add-Member -NotePropertyName ([string]$def.id) -NotePropertyValue $obj -Force
+}
+
+function Apply-LarpLaunchOptions($b) {
+    $defs = @(Get-LaunchOptionDefs $b | Where-Object { [string]$_.target -eq 'ini' })
+    if ($defs.Count -eq 0) { return }
+    $path = Get-LarpOptionsPath $b
+    if (-not $path) { return }
+    $exists = Test-Path -LiteralPath $path
+    $lines = New-Object System.Collections.Generic.List[string]
+    if ($exists) {
+        foreach ($l in @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue)) { [void]$lines.Add($l) }
+    }
+    $iniMap = if ($exists) { Read-IniMap $path } else { @{} }
+    foreach ($def in $defs) {
+        $st = Get-LaunchOptionState $b $def $iniMap
+        $key = [regex]::Escape([string]$def.id)
+        $idx = -1
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match ('^\s*' + $key + '\s*=')) { $idx = $i; break }
+        }
+        if ($st.Enabled) {
+            $newLine = "$($def.id) = $($st.Value)"
+            if ($idx -ge 0) { $lines[$idx] = $newLine } else { [void]$lines.Add($newLine) }
+        } elseif ($idx -ge 0) {
+            $lines.RemoveAt($idx)
+        }
+    }
+    if (-not $exists -and $lines.Count -eq 0) { return }
+    $parent = Split-Path -Parent $path
+    if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+    Set-Content -LiteralPath $path -Value $lines -Encoding ASCII
+}
+
+function Get-LaunchEnvMap($b) {
+    $map = @{}
+    foreach ($def in @(Get-LaunchOptionDefs $b)) {
+        if ([string]$def.target -ne 'env') { continue }
+        $st = Get-LaunchOptionState $b $def
+        if ($st.Enabled) {
+            $map[[string]$def.env] = if ([string]$def.kind -eq 'switch') { [string]$def.on } else { $st.Value }
+        } else {
+            $map[[string]$def.env] = if ($def.off) { [string]$def.off } else { $null }
+        }
+    }
+    return $map
+}
+
+function Get-ExtraLaunchArgs($b) {
+    if (-not $b -or -not $b.launchOptions) { return '' }
+    $p = $b.launchOptions.PSObject.Properties['extraArgs']
+    if ($p -and $p.Value) { return [string]$p.Value.value }
+    return ''
+}
+
+function Refresh-LaunchOptions {
+    if (-not $ui.PnlLaunchOptions) { return }
+    $b = Get-Build
+    $ui.PnlLaunchOptions.Children.Clear()
+    $script:launchRows = @()
+    $iniMap = Read-IniMap (Get-LarpOptionsPath $b)
+    $defs = @(Get-LaunchOptionDefs $b)
+    if ($defs.Count -eq 0) {
+        $t = New-Object System.Windows.Controls.TextBlock
+        $t.Text = T 'launchOptions.none'
+        $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+        $t.FontSize = 11.5
+        $t.TextWrapping = 'Wrap'
+        [void]$ui.PnlLaunchOptions.Children.Add($t)
+    }
+    foreach ($def in $defs) {
+        $st = Get-LaunchOptionState $b $def $iniMap
+        $row = New-Object System.Windows.Controls.StackPanel
+        $row.Orientation = 'Horizontal'
+        $row.Margin = '0,0,0,6'
+        $chk = New-Object System.Windows.Controls.CheckBox
+        $chk.Content = [string]$def.label
+        $chk.IsChecked = [bool]$st.Enabled
+        $chk.Width = 270
+        $chk.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
+        $chk.FontFamily = 'Segoe UI'
+        $chk.FontSize = 12
+        $chk.VerticalAlignment = 'Center'
+        [void]$row.Children.Add($chk)
+        $inp = $null
+        if ([string]$def.kind -eq 'choice') {
+            $inp = New-Object System.Windows.Controls.ComboBox
+            $inp.Style = $win.FindResource('Combo')
+            $inp.Width = 170
+            foreach ($c in @($def.choices)) { [void]$inp.Items.Add($c) }
+            if ($inp.Items.Contains([string]$st.Value)) { $inp.SelectedItem = [string]$st.Value } elseif ($inp.Items.Count -gt 0) { $inp.SelectedIndex = 0 }
+            $inp.IsEnabled = [bool]$st.Enabled
+            [void]$row.Children.Add($inp)
+        } elseif ([string]$def.kind -eq 'text') {
+            $inp = New-Object System.Windows.Controls.TextBox
+            $inp.Style = $win.FindResource('Input')
+            $inp.Width = 170
+            $inp.Text = [string]$st.Value
+            $inp.IsEnabled = [bool]$st.Enabled
+            [void]$row.Children.Add($inp)
+        }
+        if ($inp) {
+            $handler = { $inp.IsEnabled = [bool]$chk.IsChecked }.GetNewClosure()
+            $chk.Add_Click($handler)
+        }
+        [void]$ui.PnlLaunchOptions.Children.Add($row)
+        $script:launchRows += @{ Def = $def; Check = $chk; Input = $inp }
+    }
+    if ($ui.TxtExtraArgs) { $ui.TxtExtraArgs.Text = Get-ExtraLaunchArgs $b }
+    if ($ui.TxtLaunchOptionsStatus) { $ui.TxtLaunchOptionsStatus.Text = "$($b.name) - $(T 'launchOptions.desc')" }
+}
+
+function Save-LaunchOptions {
+    $b = Get-Build
+    if (-not $b) { return }
+    if (-not $script:launchRows -or $script:launchRows.Count -eq 0) { Refresh-LaunchOptions }
+    foreach ($row in @($script:launchRows)) {
+        $def = $row.Def
+        $enabled = [bool]$row.Check.IsChecked
+        $value = ''
+        if ($row.Input) {
+            if ($row.Input -is [System.Windows.Controls.ComboBox]) { $value = [string]$row.Input.SelectedItem }
+            else { $value = [string]$row.Input.Text }
+        }
+        if ([string]$def.kind -eq 'switch') { $value = if ($enabled) { 'on' } else { 'off' } }
+        Set-LaunchOptionState $b $def $enabled $value
+    }
+    $extra = ''
+    if ($ui.TxtExtraArgs) { $extra = ([string]$ui.TxtExtraArgs.Text).Trim() }
+    $b | Add-Member -NotePropertyName launchOptions -NotePropertyValue $(if ($b.launchOptions) { $b.launchOptions } else { [pscustomobject]@{} }) -Force
+    $b.launchOptions | Add-Member -NotePropertyName extraArgs -NotePropertyValue ([pscustomobject]@{ enabled = [bool]$extra; value = $extra }) -Force
+    Apply-LarpLaunchOptions $b
+    Save-Config
+    if ($ui.TxtLaunchOptionsStatus) { $ui.TxtLaunchOptionsStatus.Text = (T 'launchOptions.saved') -f $b.name }
+    Add-Log ((T 'launchOptions.saved') -f $b.name)
+    Refresh-LaunchOptions
+}
+
+function Reset-LaunchOptions {
+    $b = Get-Build
+    if (-not $b) { return }
+    foreach ($def in @(Get-LaunchOptionDefs $b)) {
+        Set-LaunchOptionState $b $def $false ([string]$def.default)
+    }
+    Apply-LarpLaunchOptions $b
+    if ($b.PSObject.Properties['launchOptions']) { $b.PSObject.Properties.Remove('launchOptions') }
+    Save-Config
+    if ($ui.TxtLaunchOptionsStatus) { $ui.TxtLaunchOptionsStatus.Text = (T 'launchOptions.reset') }
+    Add-Log ((T 'launchOptions.reset') + " - $($b.name)")
+    Refresh-LaunchOptions
+}
+
+function Get-CacheMB($b) {    $homePath = Get-HomePath $b
     if (-not $homePath -or -not (Test-Path -LiteralPath $homePath)) { return 0 }
     $cache = Join-Path $homePath $b.cache
     if (-not (Test-Path -LiteralPath $cache)) { return 0 }
@@ -643,6 +947,7 @@ function Test-Runtime($b) {
     if ($b.launchMode -ne 'cmd') { return $true }
     $rt = Get-RuntimePath $b
     if (-not $rt) { return $false }
+    if (Test-Path -LiteralPath (Join-Path $rt 'bin\launch.ps1')) { return $true }
     return (Test-Path -LiteralPath (Join-Path $rt $b.launchScript))
 }
 
@@ -681,14 +986,16 @@ function Update-Status {
     $ui.TxtSettingsInfo.Text = "Launcher v$($script:cfg.launcherVersion)`nConfig: $configPath`nGame: $($script:cfg.gameDir)`nBuild: $($b.name)"
     $pre = [bool]$b.precompiled
     $manifestExists = Test-Path -LiteralPath (Get-ManifestPath $b)
-    $ui.BtnBuildCompile.IsEnabled = (-not $pre) -and $manifestExists
-    $ui.BtnUpdateAll.IsEnabled = ((-not $pre) -and $manifestExists) -or ($script:buildId -eq 'larp')
+    if ($ui.BtnBuildCompile) { $ui.BtnBuildCompile.IsEnabled = (-not $pre) -and $manifestExists }
+    if ($ui.BtnBuildCheck) { $ui.BtnBuildCheck.IsEnabled = [bool]$b.updateRepo -or [bool]$b.custom -or [bool]$b.installer }
+    if ($ui.BtnUpdateAll) { $ui.BtnUpdateAll.IsEnabled = ((-not $pre) -and $manifestExists) -or [bool]$b.installer -or [bool]$b.custom }
 
     $ui.BtnPlay.IsEnabled = -not $running
     $ui.BtnClose.IsEnabled = $running
-    $larp = ($script:buildId -eq 'larp')
-    $ui.BtnBuildInstall.IsEnabled = $larp
-    $ui.BtnBuildInstall.ToolTip = if ($larp) { T 'build.installDesc' } else { '' }
+    if ($ui.BtnBuildInstall) {
+        $ui.BtnBuildInstall.IsEnabled = [bool]$b.installer
+        $ui.BtnBuildInstall.ToolTip = if ($b.installer) { T 'build.installDesc' } else { '' }
+    }
     $scriptMode = ($b.launchMode -eq 'script')
     $ui.BtnTranslate.IsEnabled = $scriptMode
     $ui.BtnWarm.IsEnabled = $scriptMode
@@ -702,28 +1009,75 @@ function Update-Status {
         elseif ($dllOk) { $ui.BtnImportDlls.ToolTip = T 'msg.dllAlready' }
         else { $ui.BtnImportDlls.ToolTip = T 'build.importDlls' }
     }
-    if ($ui.CmbChannel) {
-        $ui.CmbChannel.IsEnabled = [bool]$b.custom
-        if ($ui.CmbChannel.Items.Count -ge 2) {
-            $want = if ([string]$b.channel -eq 'pre') { 1 } else { 0 }
-            if ($ui.CmbChannel.SelectedIndex -ne $want) { $ui.CmbChannel.SelectedIndex = $want }
+    $script:suppressComboEvents = $true
+    try {
+        foreach ($cmb in @($ui.CmbChannel, $ui.CmbChannelCustom)) {
+            if ($cmb) {
+                $cmb.IsEnabled = [bool]$b.custom -or [bool]$b.channelSelect
+                if ($cmb.Items.Count -ge 2) {
+                    $want = if ([string]$b.channel -eq 'pre') { 1 } else { 0 }
+                    if ($cmb.SelectedIndex -ne $want) { $cmb.SelectedIndex = $want }
+                }
+            }
         }
+        if ($ui.CmbConsole) {
+            $supportsConsole = @('larp', 'victory') -contains [string]$b.process
+            $ui.CmbConsole.IsEnabled = $supportsConsole
+            if ($ui.CmbConsole.Items.Count -ge 2) {
+                $wantC = if ([string]$b.console -eq 'series-x') { 1 } else { 0 }
+                if ($ui.CmbConsole.SelectedIndex -ne $wantC) { $ui.CmbConsole.SelectedIndex = $wantC }
+            }
+        }
+    } finally {
+        $script:suppressComboEvents = $false
     }
-    if ($ui.CmbConsole) {
-        $supportsConsole = @('larp', 'victory') -contains [string]$b.process
-        $ui.CmbConsole.IsEnabled = $supportsConsole
-        if ($ui.CmbConsole.Items.Count -ge 2) {
-            $wantC = if ([string]$b.console -eq 'series-x') { 1 } else { 0 }
-            if ($ui.CmbConsole.SelectedIndex -ne $wantC) { $ui.CmbConsole.SelectedIndex = $wantC }
+}
+
+function Update-DefaultBuildList {
+    if (-not $ui.LstDefaultBuilds) { return }
+    $ui.LstDefaultBuilds.Items.Clear()
+    $defaults = @($script:cfg.builds.PSObject.Properties | Where-Object { -not $_.Value.custom })
+    foreach ($p in $defaults) {
+        $li = New-Object System.Windows.Controls.ListBoxItem
+        $li.Tag = $p.Name
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $t1 = New-Object System.Windows.Controls.TextBlock
+        $t1.Text = [string]$p.Value.name
+        $t1.FontWeight = 'SemiBold'
+        $t1.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
+        $descKey = switch ($p.Name) {
+            'revictory' { 'build.reviDesc' }
+            'larp' { 'build.larpDesc' }
+            'larpcity' { 'build.larpcityDesc' }
+            'bogdy' { 'build.bogdyDesc' }
+            default { '' }
         }
+        if ($descKey) {
+            $t2 = New-Object System.Windows.Controls.TextBlock
+            $t2.Text = T $descKey
+            $t2.FontSize = 11
+            $t2.TextWrapping = 'Wrap'
+            $t2.Margin = '0,2,0,0'
+            $t2.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+            [void]$sp.Children.Add($t1)
+            [void]$sp.Children.Add($t2)
+        } else {
+            [void]$sp.Children.Add($t1)
+        }
+        $li.Content = $sp
+        [void]$ui.LstDefaultBuilds.Items.Add($li)
+        if ($p.Name -eq $script:buildId) { $li.IsSelected = $true }
     }
 }
 
 function Update-BuildButtons {
-    $sel = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FF3D8B')
-    $norm = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CC1B1730')
-    $ui.BtnBuildRevi.Background = if ($script:buildId -eq 'revictory') { $sel } else { $norm }
-    $ui.BtnBuildLarp.Background = if ($script:buildId -eq 'larp') { $sel } else { $norm }
+    if ($ui.LstDefaultBuilds) {
+        foreach ($li in $ui.LstDefaultBuilds.Items) {
+            if ($li -is [System.Windows.Controls.ListBoxItem]) {
+                $li.IsSelected = ([string]$li.Tag -eq [string]$script:buildId)
+            }
+        }
+    }
     if ($ui.LstCustomBuilds) {
         foreach ($li in $ui.LstCustomBuilds.Items) {
             if ($li -is [System.Windows.Controls.ListBoxItem]) {
@@ -733,9 +1087,9 @@ function Update-BuildButtons {
     }
 }
 function Show-Page([string]$name) {
-    $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
+    $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; custom = $ui.PageCustom; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launch = $ui.PageLaunch; saves = $ui.PageSaves; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
     foreach ($k in $pages.Keys) { $pages[$k].Visibility = if ($k -eq $name) { 'Visible' } else { 'Collapsed' } }
-    $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launcher = $ui.BtnNavLauncher }
+    $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; custom = $ui.BtnNavCustom; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launch = $ui.BtnNavLaunch; saves = $ui.BtnNavSaves; launcher = $ui.BtnNavLauncher }
     $on = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FF3D8B')
     foreach ($k in $nav.Keys) { $nav[$k].Background = if ($k -eq $name) { $on } else { [System.Windows.Media.Brushes]::Transparent } }
     try {
@@ -755,6 +1109,24 @@ function Set-Build([string]$id) {
     Add-Log ("$(T 'msg.selected'): $($script:cfg.builds.$id.name)")
     Reset-CrashWatch
     Update-CrashMonitor
+    try { Refresh-LaunchOptions } catch { }
+}
+
+function Set-SelectedChannel([int]$idx) {
+    if ($script:suppressComboEvents) { return }
+    $b = Get-Build
+    if (-not $b -or -not ($b.custom -or $b.channelSelect)) { return }
+    $val = if ($idx -eq 1) { 'pre' } else { 'stable' }
+    $current = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
+    if ($val -eq $current) { return }
+    $b | Add-Member -NotePropertyName channel -NotePropertyValue $val -Force
+    Save-Config
+    $ch = if ($val -eq 'pre') { 'pre-release/RC' } else { 'stable' }
+    Add-Log ("Canale aggiornamenti $($b.name): $ch")
+    $want = if ($val -eq 'pre') { 1 } else { 0 }
+    foreach ($cmb in @($ui.CmbChannel, $ui.CmbChannelCustom)) {
+        if ($cmb -and $cmb.SelectedIndex -ne $want) { $cmb.SelectedIndex = $want }
+    }
 }
 
 function Expand-RepoArchive([string]$repoUrl, [string]$dest, [string]$ref = 'HEAD') {
@@ -851,6 +1223,7 @@ function Update-CustomList {
         if ($p.Name -eq $script:buildId) { $li.IsSelected = $true }
     }
     if ($customs.Count -eq 0) { $ui.TxtCustomStatus.Text = T 'build.customEmpty' }
+    else { $ui.TxtCustomStatus.Text = "$($customs.Count) build custom." }
 }
 
 function Get-AvviaScriptRel {
@@ -1603,8 +1976,14 @@ function Get-LatestRelease($b) {
     $repo = [string]$b.updateRepo
     if (-not $repo) { return $null }
     $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' }
+    $filter = [string]$b.assetFilter
+    $hasAsset = {
+        param($rel)
+        if (-not $filter) { return $true }
+        return (@($rel.assets | Where-Object { $_.name -match [regex]::Escape($filter) }).Count -gt 0)
+    }
     if ([string]$b.channel -eq 'pre') {
-        $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=15" -Headers $headers -TimeoutSec 20
+        $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=30" -Headers $headers -TimeoutSec 20
         $cands = @($rels | Where-Object {
             if ($_.draft) { return $false }
             $isLinux = ([string]$_.tag_name -match 'linux|proton') -or ([string]$_.name -match 'linux|proton')
@@ -1612,12 +1991,22 @@ function Get-LatestRelease($b) {
                 $zips = @($_.assets | Where-Object { $_.name -match '\.zip$' })
                 if ($zips.Count -gt 0 -and @($zips | Where-Object { $_.name -notmatch 'linux|proton' }).Count -eq 0) { $isLinux = $true }
             }
-            -not $isLinux
+            if ($isLinux) { return $false }
+            return (& $hasAsset $_)
         })
-        if ($cands.Count -eq 0) { $cands = @($rels | Where-Object { -not $_.draft }) }
+        if ($cands.Count -eq 0) { $cands = @($rels | Where-Object { -not $_.draft -and (& $hasAsset $_) }) }
+        $preOnly = @($cands | Where-Object { $_.prerelease })
+        if ($preOnly.Count -gt 0) { $cands = $preOnly }
         return ($cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1)
     }
-    return (Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $headers -TimeoutSec 20)
+    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $headers -TimeoutSec 20
+    if ($rel -and (& $hasAsset $rel)) { return $rel }
+    if ($filter) {
+        $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=30" -Headers $headers -TimeoutSec 20
+        $cands = @($rels | Where-Object { -not $_.draft -and -not $_.prerelease -and (& $hasAsset $_) })
+        return ($cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1)
+    }
+    return $rel
 }
 
 function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
@@ -1693,7 +2082,7 @@ function Start-SelectedGame {
     Backup-Saves $b
     Check-BuildUpdate $b
     $telProc = [string]$b.process
-    if ($telProc -and ($b.custom -or $telProc -eq 'larp')) {
+    if ($telProc -and ($b.custom -or $b.telemetry -or $telProc -eq 'larp' -or $telProc -like 'victory*')) {
         $tel = Join-Path $root 'TELEMETRY.ps1'
         if (Test-Path -LiteralPath $tel) {
             $settingsPath = ''
@@ -1717,8 +2106,8 @@ function Start-SelectedGame {
             Start-Process powershell -ArgumentList $argLine -WindowStyle Hidden
         }
     }
-    if ($b.custom) {
-        # Le build custom in modalita' exe non passano dallo script: forziamo qui
+    if ($b.custom -or $b.envData) {
+        # Le build custom/exe non passano dallo script: forziamo qui
         # le stesse cartelle dati/cache usate dall'importatore dei salvataggi.
         $homePath = Get-HomePath $b
         if ($homePath) {
@@ -1748,6 +2137,12 @@ function Start-SelectedGame {
             }
         }
     }
+    Apply-LarpLaunchOptions $b
+    $optEnv = Get-LaunchEnvMap $b
+    foreach ($ek in $optEnv.Keys) {
+        if ($null -eq $optEnv[$ek]) { Remove-Item -Path ("Env:" + $ek) -ErrorAction SilentlyContinue }
+        else { Set-Item -Path ("Env:" + $ek) -Value ([string]$optEnv[$ek]) }
+    }
     $console = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }
     if ($b.launchMode -eq 'script') {
         $script = Join-Path $root $b.launchScript
@@ -1762,6 +2157,10 @@ function Start-SelectedGame {
         if (-not (Test-Path -LiteralPath $exe)) { Add-Log ("Exe assente: " + $exe); return }
         $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
         $argLine = [string]$b.launchArgs
+        $extra = Get-ExtraLaunchArgs $b
+        if ($extra) {
+            $argLine = (($argLine + ' ' + $extra).Trim())
+        }
         if ($argLine) {
             $argLine = $argLine.Replace('{game}', $gameExe).Replace('{gameDir}', [string]$script:cfg.gameDir).Replace('{repo}', (Get-RepoPath $b))
         }
@@ -1786,16 +2185,26 @@ function Start-SelectedGame {
         } elseif ($console -eq 'series-x') {
             Add-Log "series-x.cmd assente: uso la modalita' Series S."
         }
-        $cmd = Join-Path $rt $launchFile
-        if (-not (Test-Path -LiteralPath $cmd)) { Add-Log (T 'msg.larpMissing'); [System.Windows.MessageBox]::Show((T 'msg.larpMissing'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null; return }
         $gd = Join-Path $rt 'game-dir.txt'
         $gdNow = if (Test-Path -LiteralPath $gd) { (Get-Content -LiteralPath $gd -TotalCount 1) } else { '' }
         if ($gdNow -ne [string]$script:cfg.gameDir) {
             New-Item -ItemType Directory -Force -Path $rt | Out-Null
             Set-Content -LiteralPath $gd -Value ([string]$script:cfg.gameDir) -Encoding ASCII
         }
-        Add-Log 'LARP: FSR 3.1 forzato (LARP_FSR_VERSION=3).'
-        Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "`"$cmd`"" -WorkingDirectory $rt -WindowStyle Normal
+        if ($b.forceFsr31) { Add-Log 'LARP: FSR 3.1 forzato (LARP_FSR_VERSION=3).' }
+        $launchPs = Join-Path $rt 'bin\launch.ps1'
+        if (Test-Path -LiteralPath $launchPs) {
+            # Avvio diretto: niente finestra cmd e niente "pause" del pacchetto.
+            $psArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$launchPs`""
+            if ($console -eq 'series-s') { $psArgs += ' -SeriesS' }
+            $introDef = Get-LaunchOptionDefs $b | Where-Object { [string]$_.id -eq 'intro' } | Select-Object -First 1
+            if ($introDef -and (Get-LaunchOptionState $b $introDef).Enabled) { $psArgs += ' -Intro' }
+            Start-Process powershell -ArgumentList $psArgs -WorkingDirectory $rt -WindowStyle Hidden
+        } else {
+            $cmd = Join-Path $rt $launchFile
+            if (-not (Test-Path -LiteralPath $cmd)) { Add-Log (T 'msg.larpMissing'); [System.Windows.MessageBox]::Show((T 'msg.larpMissing'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null; return }
+            Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "`"$cmd`"" -WorkingDirectory $rt -WindowStyle Hidden
+        }
         Add-Log "Avvio $($b.name) ($console)..."
     }
     Set-Bar 100; Pump
@@ -1990,10 +2399,95 @@ function Install-ReleaseFromLink {
     }
 }
 
+function Install-BogdyBuild($b) {
+    if (-not $b) { return }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        Add-Log "Chiudi $($b.name) prima di aggiornare."
+        [System.Windows.MessageBox]::Show("Chiudi $($b.name) prima di aggiornare.", 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        return
+    }
+    Add-Log "Download $($b.name)..."
+    Set-Bar 10; Pump
+    $zip = ''
+    $stage = ''
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $rel = Get-LatestRelease $b
+        if (-not $rel) { throw 'nessuna release trovata' }
+        $tag = [string]$rel.tag_name
+        $zips = @($rel.assets | Where-Object { $_.name -match '\.zip$' })
+        if ($b.assetFilter) { $zips = @($zips | Where-Object { $_.name -match [regex]::Escape([string]$b.assetFilter) }) }
+        $asset = $zips | Sort-Object { -$_.size } | Select-Object -First 1
+        $exeAsset = $rel.assets | Where-Object { $_.name -match '(?i)victory.*\.exe$' } | Select-Object -First 1
+        $dest = Get-RepoPath $b
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        if ($asset) {
+            $zip = Join-Path $env:TEMP ('bogdy-' + [guid]::NewGuid().ToString('N') + '.zip')
+            $stage = Join-Path $env:TEMP ('bogdy-' + [guid]::NewGuid().ToString('N'))
+            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 900
+            Set-Bar 55; Pump
+            Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+            $srcRoot = $stage
+            if (-not (Get-ChildItem -LiteralPath $srcRoot -File -Filter 'victory*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+                $sub = Get-ChildItem -LiteralPath $stage -Directory -ErrorAction SilentlyContinue |
+                    Where-Object { Get-ChildItem -LiteralPath $_.FullName -File -Filter 'victory*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 } |
+                    Select-Object -First 1
+                if ($sub) { $srcRoot = $sub.FullName }
+            }
+            $preserve = @('data', 'cache', 'logs', 'backups', 'victory.toml')
+            Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
+                if ($preserve -contains $_.Name) { return }
+                $target = Join-Path $dest $_.Name
+                if ($_.PSIsContainer) {
+                    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
+                    Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force
+                } else {
+                    Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+                }
+            }
+        } elseif ($exeAsset) {
+            $target = Join-Path $dest 'victory-amd.exe'
+            Invoke-WebRequest -Uri $exeAsset.browser_download_url -OutFile $target -UseBasicParsing -TimeoutSec 900
+        } else {
+            throw 'nessun asset ZIP o EXE nella release'
+        }
+
+        $exeFile = Get-ChildItem -LiteralPath $dest -Recurse -File -Filter 'victory*.exe' -ErrorAction SilentlyContinue |
+            Sort-Object @{Expression={ if ($_.Name -match 'amd') { 0 } else { 1 } }}, @{Expression={ $_.FullName.Split('\').Count }} |
+            Select-Object -First 1
+        if (-not $exeFile) { throw 'victory*.exe non trovato dopo l''estrazione' }
+        $relExe = $exeFile.FullName.Substring($dest.Length).TrimStart('\')
+        $b.exe = $relExe
+        if ($exeFile.Name -match 'amd') { $b.process = 'victory-amd' } else { $b.process = 'victory' }
+        $b.launchArgs = 'run "{game}" --execute'
+        $ver = ($tag -replace '^v', '')
+        $bi = Get-BuildInfoPath $b
+        $sha = (Get-FileHash -LiteralPath $exeFile.FullName -Algorithm SHA256).Hash
+        $lines = @("version=$ver", "tag=$tag", "installed=$((Get-Date).ToString('o'))", "exe=$relExe", "exe_sha256=$sha", 'note=settings preserved')
+        Set-Content -LiteralPath $bi -Value $lines -Encoding ASCII
+        Save-Config
+        Set-Bar 100; Pump
+        Add-Log "$($b.name) aggiornato: $tag ($relExe)"
+        Update-Status
+        [System.Windows.MessageBox]::Show("$($b.name) aggiornato a $tag.`n`nIl primo avvio puo' richiedere alcuni minuti per la preparazione shader.", 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+    } catch {
+        Add-Log ("$($b.name): " + $_.Exception.Message)
+        [System.Windows.MessageBox]::Show(("Aggiornamento $($b.name) non riuscito: " + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        Set-Bar 0
+    } finally {
+        if ($zip) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
+        if ($stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+
 function Prepare-Selected {
     $b = Get-Build
+    if (-not $b) { return }
     if ($b.precompiled) {
-        if ($script:buildId -eq 'larp') { Install-LarpRuntime }
+        if ([string]$b.installer -eq 'larpamd' -or $script:buildId -eq 'larp') { Install-LarpRuntime $b }
+        elseif ([string]$b.installer -eq 'larpcity') { Install-LarpRuntime $b }
+        elseif ([string]$b.installer -eq 'bogdy') { Install-BogdyBuild $b }
         elseif ($b.custom) { Update-PrecompiledCustom $b }
         else { Add-Log (T 'msg.precompiled') }
         return
@@ -2133,45 +2627,52 @@ function Open-Backups {
 function Open-BuildFolder { Start-Process explorer.exe (Get-RepoPath (Get-Build)) }
 function Open-LauncherFolder { Start-Process explorer.exe $root }
 
-function Install-LarpRuntime {
-    $b = $script:cfg.builds.larp
+function Install-LarpRuntime($b = $null) {
+    if (-not $b) { $b = $script:cfg.builds.larp }
     if (-not $b) { Add-Log 'Build LARP non configurata.'; return }
-    if (Get-Process -Name 'larp' -ErrorAction SilentlyContinue) {
-        Add-Log 'Chiudi LARP prima di aggiornare il runtime.'
-        [System.Windows.MessageBox]::Show('Chiudi LARP prima di aggiornare il runtime.', 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        Add-Log "Chiudi $($b.name) prima di aggiornare il runtime."
+        [System.Windows.MessageBox]::Show("Chiudi $($b.name) prima di aggiornare il runtime.", 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
         return
     }
-    Add-Log 'Download runtime LARP...'
+    Add-Log "Download runtime $($b.name)..."
     Set-Bar 10; Pump
     $tmp = ''
     $stage = ''
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/latest" -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 20
+        $rel = Get-LatestRelease $b
+        if (-not $rel) { throw 'nessuna release trovata' }
         $tag = [string]$rel.tag_name
-        $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' } | Sort-Object { if ($_.name -match 'FULL') { 0 } else { 1 } } | Select-Object -First 1
-        if (-not $asset) { throw 'nessun asset zip nella release' }
+        $assets = @($rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch 'linux|proton' })
+        if ($b.assetFilter) { $assets = @($assets | Where-Object { $_.name -match [regex]::Escape([string]$b.assetFilter) }) }
+        $asset = $assets | Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} | Select-Object -First 1
+        if (-not $asset) { throw 'nessun asset zip adatto nella release' }
         $tmp = Join-Path $env:TEMP ('larp-runtime-' + [guid]::NewGuid().ToString('N') + '.zip')
         Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmp -UseBasicParsing -TimeoutSec 900
         Set-Bar 55; Pump
         $stage = Join-Path $env:TEMP ('larp-runtime-' + [guid]::NewGuid().ToString('N'))
         Expand-Archive -LiteralPath $tmp -DestinationPath $stage -Force
         $srcRoot = $stage
-        if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'series-s.cmd'))) {
-            $sub = Get-ChildItem -LiteralPath $stage -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'series-s.cmd') } | Select-Object -First 1
+        $isRuntimeRoot = {
+            param($dir)
+            (Test-Path -LiteralPath (Join-Path $dir 'series-s.cmd')) -or (Test-Path -LiteralPath (Join-Path $dir 'bin\larp.exe'))
+        }
+        if (-not (& $isRuntimeRoot $srcRoot)) {
+            $sub = Get-ChildItem -LiteralPath $stage -Directory -ErrorAction SilentlyContinue | Where-Object { & $isRuntimeRoot $_.FullName } | Select-Object -First 1
             if ($sub) { $srcRoot = $sub.FullName }
         }
-        if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'series-s.cmd'))) { throw 'series-s.cmd non trovato nello zip' }
+        if (-not (& $isRuntimeRoot $srcRoot)) { throw 'runtime LARP non trovato nello zip (series-s.cmd / bin\larp.exe)' }
 
-        $dest = if ($b.runtime) { Join-Path $root $b.runtime } else { Join-Path $root 'run-larp' }
+        $dest = if ($b.runtime) { Join-Path $root $b.runtime } else { Join-Path $root ('run-' + $script:buildId) }
         New-Item -ItemType Directory -Force -Path $dest | Out-Null
 
         # Backup leggero dei file utente (niente cache) prima dell'update.
         $oldTag = Get-BuildInfoTag $b
         if (-not $oldTag) { $oldTag = Get-BuildVersion $b }
-        $bk = Join-Path $root ('backup\larp-' + (($oldTag -replace '[^A-Za-z0-9._-]', '-')) + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        $bk = Join-Path $root ('backup\' + $script:buildId + '-' + (($oldTag -replace '[^A-Za-z0-9._-]', '-')) + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
         New-Item -ItemType Directory -Force -Path $bk | Out-Null
-        foreach ($f in @('options.ini', 'bindings.ini', 'game-dir.txt', 'BUILD.txt')) {
+        foreach ($f in @('options.ini', 'bindings.ini', 'game-dir.txt', 'BUILD.txt', 'user.ps1', 'user.env')) {
             $p = Join-Path $dest $f
             if (Test-Path -LiteralPath $p) { Copy-Item -LiteralPath $p -Destination (Join-Path $bk $f) -Force -ErrorAction SilentlyContinue }
         }
@@ -2179,15 +2680,15 @@ function Install-LarpRuntime {
         if (Test-Path -LiteralPath $lpOld) { Copy-Item -LiteralPath $lpOld -Destination (Join-Path $bk 'launch.ps1') -Force -ErrorAction SilentlyContinue }
 
         # Copia i file nuovi preservando dati, cache, log, backup e configurazioni utente.
-        # bin\launch.ps1 NON viene sovrascritto: contiene la patch FSR 3.1/borderless/overlay.
-        $preserve = @('data', 'cache', 'logs', 'backups', 'game-dir.txt', 'options.ini', 'bindings.ini')
+        $preserve = @('data', 'cache', 'logs', 'backups', 'game-dir.txt', 'options.ini', 'bindings.ini', 'user.ps1', 'user.env')
+        $keepLaunch = [bool]$b.preserveLaunch
         $binDest = Join-Path $dest 'bin'
         Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
             if ($preserve -contains $_.Name) { return }
             if ($_.Name -ieq 'bin') {
                 New-Item -ItemType Directory -Force -Path $binDest | Out-Null
                 Get-ChildItem -LiteralPath $_.FullName -Force | ForEach-Object {
-                    if ($_.Name -ieq 'launch.ps1') { return }
+                    if ($keepLaunch -and $_.Name -ieq 'launch.ps1') { return }
                     $target = Join-Path $binDest $_.Name
                     if ($_.PSIsContainer) {
                         if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
@@ -2208,8 +2709,8 @@ function Install-LarpRuntime {
         }
 
         $rt = $dest
-        if (-not (Test-Path -LiteralPath (Join-Path $rt 'series-s.cmd'))) {
-            $sub = Get-ChildItem -LiteralPath $dest -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'series-s.cmd') } | Select-Object -First 1
+        if (-not (& $isRuntimeRoot $rt)) {
+            $sub = Get-ChildItem -LiteralPath $dest -Directory -ErrorAction SilentlyContinue | Where-Object { & $isRuntimeRoot $_.FullName } | Select-Object -First 1
             if ($sub) { $rt = $sub.FullName }
         }
         $b.runtime = $rt.Replace($root + '\', '')
@@ -2218,21 +2719,21 @@ function Install-LarpRuntime {
 
         $exe = Join-Path $rt 'bin\larp.exe'
         $sha = if (Test-Path -LiteralPath $exe) { (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash } else { '' }
-        $ver = ($tag -replace '^v', '' -replace '^amd-', '')
+        $ver = ($tag -replace '^v', '' -replace '-amd.*$', '')
         $bi = Get-BuildInfoPath $b
         $lines = @("version=$ver", "tag=$tag", "installed=$((Get-Date).ToString('o'))")
         if ($sha) { $lines += "exe_sha256=$sha" }
-        $lines += 'note=FSR 3.1 forced; borderless; perf overlay; settings preserved'
+        $lines += 'note=settings preserved'
         Set-Content -LiteralPath $bi -Value $lines -Encoding ASCII
         Save-Config
         Set-Bar 100; Pump
-        Add-Log "Runtime LARP aggiornato: $tag ($rt)"
+        Add-Log "Runtime $($b.name) aggiornato: $tag ($rt)"
         Add-Log "Backup configurazioni precedenti: $bk"
         Update-Status
-        [System.Windows.MessageBox]::Show("LARP aggiornato a $tag.`n`nSalvataggi, cache e impostazioni sono stati preservati.", 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        [System.Windows.MessageBox]::Show("$($b.name) aggiornato a $tag.`n`nSalvataggi, cache e impostazioni sono stati preservati.", 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
     } catch {
-        Add-Log ('Runtime LARP: ' + $_.Exception.Message)
-        [System.Windows.MessageBox]::Show(('Aggiornamento LARP non riuscito: ' + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        Add-Log ("Runtime $($b.name): " + $_.Exception.Message)
+        [System.Windows.MessageBox]::Show(("Aggiornamento $($b.name) non riuscito: " + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
         Set-Bar 0
     } finally {
         if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
@@ -2400,36 +2901,32 @@ $ui.BtnMin.Add_Click({ $win.WindowState = 'Minimized' })
 $ui.BtnX.Add_Click({ $win.Close() })
 $ui.BtnNavHome.Add_Click({ Show-Page 'home' })
 $ui.BtnNavBuild.Add_Click({ Show-Page 'build' })
+$ui.BtnNavCustom.Add_Click({ Show-Page 'custom'; Update-CustomList })
+$ui.BtnNavLaunch.Add_Click({ Show-Page 'launch'; Refresh-LaunchOptions })
+$ui.BtnNavSaves.Add_Click({ Show-Page 'saves' })
 $ui.BtnNavUpdates.Add_Click({ Show-Page 'updates' })
 $ui.BtnNavPipes.Add_Click({ Show-Page 'pipes' })
 $ui.BtnNavPatch.Add_Click({ Show-Page 'patch' })
 $ui.BtnNavLauncher.Add_Click({ Show-Page 'launcher' })
 $ui.BtnPlay.Add_Click({ Start-SelectedGame })
 $ui.BtnClose.Add_Click({ Close-SelectedGame })
-$ui.BtnBuildRevi.Add_Click({ Set-Build 'revictory' })
-$ui.BtnBuildLarp.Add_Click({ Set-Build 'larp' })
-$ui.BtnBuildCheck.Add_Click({ Check-BuildUpdate (Get-Build) -Fetch -Prompt })
+$ui.LstDefaultBuilds.Add_SelectionChanged({ $it = $ui.LstDefaultBuilds.SelectedItem; if ($it -and $it.Tag -and ([string]$it.Tag -ne [string]$script:buildId)) { Set-Build ([string]$it.Tag) } })
+$ui.BtnBuildCheck.Add_Click({ Prepare-Selected })
 $ui.BtnBuildCompile.Add_Click({ Compile-Selected })
 $ui.BtnBuildFolder.Add_Click({ Open-BuildFolder })
-$ui.BtnBuildInstall.Add_Click({ Install-LarpRuntime })
+$ui.BtnBuildInstall.Add_Click({ Prepare-Selected })
+$ui.BtnManageCustom.Add_Click({ Show-Page 'custom'; Update-CustomList })
+$ui.BtnLaunchOptionsSave.Add_Click({ Save-LaunchOptions })
+$ui.BtnLaunchOptionsReset.Add_Click({ Reset-LaunchOptions })
 $ui.BtnCustomAdd.Add_Click({ Add-CustomBuild })
 $ui.BtnCustomAddZip.Add_Click({ Add-CustomZip })
 $ui.BtnCustomExe.Add_Click({ Select-CustomExe })
 $ui.BtnCustomDelete.Add_Click({ Remove-CustomBuild })
 $ui.BtnImportDlls.Add_Click({ Import-Dlls })
-$ui.CmbChannel.Add_SelectionChanged({
-    $b = Get-Build
-    if ($b -and $b.custom) {
-        $val = if ($ui.CmbChannel.SelectedIndex -eq 1) { 'pre' } else { 'stable' }
-        $current = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
-        if ($val -eq $current) { return }
-        $b | Add-Member -NotePropertyName channel -NotePropertyValue $val -Force
-        Save-Config
-        $ch = if ($val -eq 'pre') { 'pre-release/RC' } else { 'stable' }
-        Add-Log ("Canale aggiornamenti $($b.name): $ch")
-    }
-})
+$ui.CmbChannel.Add_SelectionChanged({ Set-SelectedChannel $ui.CmbChannel.SelectedIndex })
+$ui.CmbChannelCustom.Add_SelectionChanged({ Set-SelectedChannel $ui.CmbChannelCustom.SelectedIndex })
 $ui.CmbConsole.Add_SelectionChanged({
+    if ($script:suppressComboEvents) { return }
     $b = Get-Build
     if ($b) {
         $val = if ($ui.CmbConsole.SelectedIndex -eq 1) { 'series-x' } else { 'series-s' }
@@ -2466,10 +2963,12 @@ $ui.BtnLangEn.Add_Click({ Apply-Language 'en' })
 
 # Init
 Update-BuildButtons
+Update-DefaultBuildList
 Update-CustomList
 Apply-Language $script:lang
 Show-Page 'home'
 Update-Status
+try { Refresh-LaunchOptions } catch { }
 Add-Log 'Spectre Launcher VI v2 pronto.'
 Add-Log ("Build: " + (Get-Build).name)
 Reset-CrashWatch

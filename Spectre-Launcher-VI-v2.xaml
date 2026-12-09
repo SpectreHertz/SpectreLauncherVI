@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Name="Win"
         Title="Spectre Launcher VI"
-        Width="1120" Height="760"
+        Width="1180" Height="840"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="True">
@@ -55,8 +55,8 @@
     </Style>
 
     <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Height" Value="38"/>
-      <Setter Property="Margin" Value="0,0,0,6"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="FontSize" Value="13"/>
     </Style>
@@ -227,7 +227,34 @@
       </Setter>
     </Style>
 
+    <Style x:Key="BuildItem" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="#F2EFFA"/>
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Margin" Value="0,0,0,5"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Bd" Background="#CC1B1730" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="9" Padding="12,8">
+              <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="#66FF3D8B"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#33FF3D8B"/>
+                <Setter TargetName="Bd" Property="BorderBrush" Value="#FF3D8B"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style TargetType="ScrollBar">
+
       <Setter Property="Width" Value="9"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Template">
@@ -312,6 +339,9 @@
           <StackPanel Grid.Column="0" Margin="0,0,22,0">
             <Button x:Name="BtnNavHome" Style="{StaticResource Nav}" Tag="nav.home" Content="Home"/>
             <Button x:Name="BtnNavBuild" Style="{StaticResource Nav}" Tag="nav.build" Content="Build"/>
+            <Button x:Name="BtnNavCustom" Style="{StaticResource Nav}" Tag="nav.custom" Content="Build custom"/>
+            <Button x:Name="BtnNavLaunch" Style="{StaticResource Nav}" Tag="nav.launch" Content="Launch options"/>
+            <Button x:Name="BtnNavSaves" Style="{StaticResource Nav}" Tag="nav.saves" Content="Salvataggi"/>
             <Button x:Name="BtnNavUpdates" Style="{StaticResource Nav}" Tag="nav.updates" Content="Aggiornamenti"/>
             <Button x:Name="BtnNavPipes" Style="{StaticResource Nav}" Tag="nav.pipes" Content="Pipelines e Shader"/>
             <Button x:Name="BtnNavPatch" Style="{StaticResource Nav}" Tag="nav.patch" Content="Patch"/>
@@ -342,35 +372,41 @@
                   <TextBlock x:Name="TxtHomeBackup" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11.5" Margin="0,5,0,0"/>
                 </StackPanel>
               </Border>
-              <Button x:Name="BtnClose" Style="{StaticResource Btn}" Tag="home.close" Content="CHIUDI GIOCO" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
+              <Button x:Name="BtnClose" Style="{StaticResource Btn}" Tag="home.close" Content="CHIUDI GIOCO" HorizontalAlignment="Stretch" Margin="0,16,0,0"/>
               <TextBlock Style="{StaticResource Desc}" Tag="home.closeDesc" Text=""/>
             </StackPanel>
 
             <StackPanel x:Name="PageBuild" Visibility="Collapsed">
               <TextBlock Style="{StaticResource Section}" Tag="build.title" Text="Seleziona build"/>
               <TextBlock Style="{StaticResource Desc}" Tag="build.subtitle" Text=""/>
-              <Button x:Name="BtnBuildRevi" Style="{StaticResource Btn}" Tag="build.revi" Content="ReVIctory" HorizontalAlignment="Stretch"/>
-              <TextBlock Style="{StaticResource Desc}" Tag="build.reviDesc" Text=""/>
-              <Button x:Name="BtnBuildLarp" Style="{StaticResource Btn}" Tag="build.larp" Content="LARP (AMD)" HorizontalAlignment="Stretch"/>
-              <TextBlock Style="{StaticResource Desc}" Tag="build.larpDesc" Text=""/>
-              <Border Style="{StaticResource Card}" Margin="0,4,0,12">
+              <ListBox x:Name="LstDefaultBuilds" Height="250" Margin="0,2,0,10" Background="Transparent" BorderThickness="0"
+                       ItemContainerStyle="{StaticResource BuildItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,10">
                 <TextBlock x:Name="TxtBuildDetails" Foreground="#CFCBE6" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"/>
               </Border>
-              <StackPanel Orientation="Horizontal">
-                <Button x:Name="BtnBuildCheck" Style="{StaticResource Btn}" Tag="build.check" Content="Controlla aggiornamenti build" Margin="0,0,8,0"/>
-                <Button x:Name="BtnBuildCompile" Style="{StaticResource Btn}" Tag="build.compile" Content="Compila" Margin="0,0,8,0"/>
-                <Button x:Name="BtnBuildFolder" Style="{StaticResource Btn}" Tag="build.folder" Content="Apri cartella"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Button x:Name="BtnBuildCheck" Style="{StaticResource Btn}" Tag="build.update" Content="Aggiorna build" Margin="0,0,8,0"/>
+                <Button x:Name="BtnBuildFolder" Style="{StaticResource Btn}" Tag="build.folder" Content="Apri cartella" Margin="0,0,8,0"/>
+                <Button x:Name="BtnManageCustom" Style="{StaticResource Btn}" Tag="build.manageCustom" Content="Build custom"/>
+                <Button x:Name="BtnBuildCompile" Style="{StaticResource Btn}" Tag="build.compile" Content="Compila" Visibility="Collapsed"/>
+                <Button x:Name="BtnBuildInstall" Style="{StaticResource Btn}" Tag="build.install" Content="Installa runtime" Visibility="Collapsed"/>
               </StackPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <Button x:Name="BtnBuildInstall" Style="{StaticResource Btn}" Tag="build.install" Content="Installa runtime LARP"/>
-              </StackPanel>
-              <TextBlock Style="{StaticResource Desc}" Tag="build.installDesc" Text="" Margin="0,6,0,0"/>
-              <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+              <TextBlock Style="{StaticResource Desc}" Tag="build.installDesc" Text="" Margin="0,0,0,8"/>
+              <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <TextBlock Tag="build.channel" Text="Canale:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="CmbChannel" Style="{StaticResource Combo}" Width="210" Margin="0,0,22,0"/>
                 <TextBlock Tag="build.console" Text="Avvio:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="CmbConsole" Style="{StaticResource Combo}" Width="150"/>
               </StackPanel>
-              <TextBlock Style="{StaticResource Section}" Tag="build.customTitle" Text="Build custom" Margin="0,14,0,0"/>
+            </StackPanel>
+
+            <StackPanel x:Name="PageCustom" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Section}" Tag="build.customTitle" Text="Build custom"/>
               <TextBlock Style="{StaticResource Desc}" Tag="build.customDesc" Text=""/>
+              <ListBox x:Name="LstCustomBuilds" Height="150" Margin="0,0,0,8" Background="Transparent" BorderThickness="0"
+                       ItemContainerStyle="{StaticResource BuildItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+              <TextBlock x:Name="TxtCustomStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+              <TextBlock Tag="build.customUrl" Text="URL GitHub o ZIP locale" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" Margin="0,0,0,4"/>
               <TextBox x:Name="TxtCustomUrl" Style="{StaticResource Input}" ToolTip="https://github.com/utente/repo"/>
               <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <Button x:Name="BtnCustomAdd" Style="{StaticResource Btn}" Tag="build.customAdd" Content="Aggiungi build" Margin="0,0,8,0"/>
@@ -379,16 +415,32 @@
                 <Button x:Name="BtnCustomDelete" Style="{StaticResource Btn}" Tag="build.customDelete" Content="Elimina"/>
               </StackPanel>
               <Button x:Name="BtnImportDlls" Style="{StaticResource Btn}" Tag="build.importDlls" Content="Importa DLL FSR/DLSS" HorizontalAlignment="Left" Margin="0,8,0,0"/>
-              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                 <TextBlock Tag="build.channel" Text="Canale:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="CmbChannel" Style="{StaticResource Combo}" Width="210"/>
+                <ComboBox x:Name="CmbChannelCustom" Style="{StaticResource Combo}" Width="210"/>
               </StackPanel>
               <TextBlock Tag="build.releaseLink" Text="Link release/tag (facoltativo):" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" Margin="0,10,0,4"/>
-              <TextBox x:Name="TxtReleaseUrl" Style="{StaticResource Input}" ToolTip="https://github.com/larpcity/larp/releases/tag/v1.2.6-rc.1"/>
+              <TextBox x:Name="TxtReleaseUrl" Style="{StaticResource Input}" ToolTip="https://github.com/larpcity/larp/releases/tag/v1.3.1-amd-rc.1"/>
               <Button x:Name="BtnInstallRelease" Style="{StaticResource Btn}" Tag="build.installRelease" Content="Installa release da link" HorizontalAlignment="Left" Margin="0,8,0,0"/>
-              <ListBox x:Name="LstCustomBuilds" Height="82" Margin="0,8,0,0" Background="#CC1B1730" Foreground="#F2EFFA" BorderThickness="0" FontFamily="Segoe UI" FontSize="12" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
-              <TextBlock x:Name="TxtCustomStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
-              <TextBlock Style="{StaticResource Section}" Tag="saves.title" Text="Salvataggi" Margin="0,18,0,0"/>
+            </StackPanel>
+
+            <StackPanel x:Name="PageLaunch" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Section}" Tag="launchOptions.title" Text="Opzioni di avvio"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="launchOptions.desc" Text=""/>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                <StackPanel x:Name="PnlLaunchOptions"/>
+              </Border>
+              <TextBlock x:Name="TxtExtraArgsLabel" Tag="launchOptions.extra" Text="Argomenti extra" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" Margin="0,0,0,4"/>
+              <TextBox x:Name="TxtExtraArgs" Style="{StaticResource Input}" ToolTip="Es: --borderless --fps 60"/>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="BtnLaunchOptionsSave" Style="{StaticResource Btn}" Tag="launchOptions.save" Content="Salva opzioni" Margin="0,0,8,0"/>
+                <Button x:Name="BtnLaunchOptionsReset" Style="{StaticResource Btn}" Tag="launchOptions.reset" Content="Ripristina"/>
+              </StackPanel>
+              <TextBlock x:Name="TxtLaunchOptionsStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+
+            <StackPanel x:Name="PageSaves" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Section}" Tag="saves.title" Text="Salvataggi"/>
               <TextBlock Style="{StaticResource Desc}" Tag="saves.desc" Text=""/>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,0">
                 <Button x:Name="BtnSaveImport" Style="{StaticResource Btn}" Tag="saves.import" Content="Importa salvataggi" Margin="0,0,8,0"/>
