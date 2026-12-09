@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.7.5'
+$script:appVersion = '2.7.6'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -70,6 +70,10 @@ $script:pendingBuildUpdate = $null
 $script:buildUpdateTags = @{}
 $script:modalResult = ''
 $script:modalFrame = $null
+$script:modalState = @{ Result = '' }
+$script:downloadState = @{ Cancelled = $false }
+$script:autoBuildId = ''
+$script:autoBuildName = ''
 $script:dlError = $null
 $script:activeDownloadJob = $null
 $script:downloadCancelled = $false
@@ -77,6 +81,7 @@ $script:logAll = @()
 $script:logFilter = 'all'
 $script:lastUnhandledLog = [DateTime]::MinValue
 $script:unhandledCount = 0
+$script:lastTimer = ''
 
 function Save-Config {
     try { $script:cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8 } catch { }
@@ -778,8 +783,9 @@ function Show-Notification([string]$title, [string]$message, [string]$type = 'in
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(100)
     $script:toasts[$id] = @{ Timer = $timer; Border = $border }
+    $toastsRef = $script:toasts
     $timer.Add_Tick({
-        $st = $script:toasts[$id]
+        $st = $toastsRef[$id]
         if (-not $st) { $timer.Stop(); return }
         $remaining -= 100
         if ($remaining -le 0) { $timer.Stop(); Close-Notification $border; return }
@@ -814,8 +820,11 @@ function Show-Confirm([string]$title, [string]$message, [string]$yesText = '', [
     $buttons.Orientation = 'Horizontal'
     $buttons.HorizontalAlignment = 'Right'
     $buttons.Margin = '0,18,0,0'
-    $script:modalResult = ''
+    $script:modalState.Result = ''
     $script:modalFrame = New-Object System.Windows.Threading.DispatcherFrame
+    $modalState = $script:modalState
+    $modalFrame = $script:modalFrame
+    $uiRef = $ui
     $yes = New-Object System.Windows.Controls.Button
     $yes.Style = $win.FindResource('Primary')
     $yes.Content = $yesText
@@ -832,8 +841,8 @@ function Show-Confirm([string]$title, [string]$message, [string]$yesText = '', [
     $no.FontSize = 12
     $no.HorizontalContentAlignment = 'Center'
     $no.Margin = '0,0,8,0'
-    $yesHandler = { $script:modalResult = 'Yes'; $ui.ModalHost.Visibility = 'Collapsed'; if ($script:modalFrame) { $script:modalFrame.Continue = $false } }.GetNewClosure()
-    $noHandler = { $script:modalResult = 'No'; $ui.ModalHost.Visibility = 'Collapsed'; if ($script:modalFrame) { $script:modalFrame.Continue = $false } }.GetNewClosure()
+    $yesHandler = { $modalState.Result = 'Yes'; $uiRef.ModalHost.Visibility = 'Collapsed'; $modalFrame.Continue = $false }.GetNewClosure()
+    $noHandler = { $modalState.Result = 'No'; $uiRef.ModalHost.Visibility = 'Collapsed'; $modalFrame.Continue = $false }.GetNewClosure()
     $yes.Add_Click($yesHandler)
     $no.Add_Click($noHandler)
     [void]$buttons.Children.Add($yes)
@@ -846,7 +855,7 @@ function Show-Confirm([string]$title, [string]$message, [string]$yesText = '', [
         $cancel.Height = 36
         $cancel.FontSize = 12
         $cancel.HorizontalContentAlignment = 'Center'
-        $cancelHandler = { $script:modalResult = 'Cancel'; $ui.ModalHost.Visibility = 'Collapsed'; if ($script:modalFrame) { $script:modalFrame.Continue = $false } }.GetNewClosure()
+        $cancelHandler = { $modalState.Result = 'Cancel'; $uiRef.ModalHost.Visibility = 'Collapsed'; $modalFrame.Continue = $false }.GetNewClosure()
         $cancel.Add_Click($cancelHandler)
         [void]$buttons.Children.Add($cancel)
     }
@@ -857,7 +866,7 @@ function Show-Confirm([string]$title, [string]$message, [string]$yesText = '', [
     } finally {
         $ui.ModalHost.Visibility = 'Collapsed'
     }
-    return [string]$script:modalResult
+    return [string]$script:modalState.Result
 }
 
 function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$label, [string]$expectedSha = '') {
@@ -876,7 +885,10 @@ function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$la
     } -ArgumentList $url, $outFile
     $script:activeDownloadJob = $job
     $script:downloadCancelled = $false
+    $script:downloadState = @{ Cancelled = $false }
+    $ds = $script:downloadState
     $toast = Show-Notification (T 'app.title') ((T 'download.start') -f $label) 'info' 300 (T 'download.cancel') {
+        $script:downloadState.Cancelled = $true
         $script:downloadCancelled = $true
         if ($script:activeDownloadJob) { Stop-Job $script:activeDownloadJob -ErrorAction SilentlyContinue }
     }
@@ -884,7 +896,7 @@ function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$la
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(250)
     $timer.Add_Tick({
-        if ($script:downloadCancelled) {
+        if ($ds.Cancelled) {
             if ($script:activeDownloadJob) { Stop-Job $script:activeDownloadJob -ErrorAction SilentlyContinue }
             $timer.Stop()
             $frame.Continue = $false
@@ -1689,7 +1701,8 @@ function Update-Status {
     }
     $ui.TxtSettingsInfo.Text = "Launcher v$($script:cfg.launcherVersion)`nConfig: $configPath`nGame: $($script:cfg.gameDir)`nBCPack: $($script:cfg.bcpackPath)`nBuild: $($b.name)"
     $pre = [bool]$b.precompiled
-    $manifestExists = Test-Path -LiteralPath (Get-ManifestPath $b)
+    $manifestPath = Get-ManifestPath $b
+    $manifestExists = if ($manifestPath) { Test-Path -LiteralPath $manifestPath } else { $false }
     if ($ui.BtnBuildCompile) { $ui.BtnBuildCompile.IsEnabled = (-not $pre) -and $manifestExists }
     if ($ui.BtnBuildCheck) { $ui.BtnBuildCheck.IsEnabled = [bool]$b.updateRepo -or [bool]$b.custom -or [bool]$b.installer }
     if ($ui.BtnUpdateAll) { $ui.BtnUpdateAll.IsEnabled = ((-not $pre) -and $manifestExists) -or [bool]$b.installer -or [bool]$b.custom }
@@ -4031,6 +4044,7 @@ function Start-AutoUpdateCheck {
     $script:autoUpdateTimer = New-Object System.Windows.Threading.DispatcherTimer
     $script:autoUpdateTimer.Interval = [TimeSpan]::FromSeconds(1)
     $script:autoUpdateTimer.Add_Tick({
+        $script:lastTimer = 'autoUpdate'
         if (-not $script:autoUpdateJob) { $script:autoUpdateTimer.Stop(); return }
         if ($script:autoUpdateJob.State -notin @('Completed', 'Failed')) { return }
         $res = $null
@@ -4055,8 +4069,8 @@ function Start-AutoBuildUpdateCheck {
     $b = Get-Build
     if (-not $b -or -not $b.precompiled -or -not $b.updateRepo) { return }
     if (-not (Test-Path -LiteralPath (Get-ExePath $b))) { return }
-    $buildId = [string]$script:buildId
-    $buildName = [string]$b.name
+    $script:autoBuildId = [string]$script:buildId
+    $script:autoBuildName = [string]$b.name
     $repo = [string]$b.updateRepo
     $chan = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
     $filter = [string]$b.assetFilter
@@ -4100,26 +4114,34 @@ function Start-AutoBuildUpdateCheck {
     $script:autoBuildTimer = New-Object System.Windows.Threading.DispatcherTimer
     $script:autoBuildTimer.Interval = [TimeSpan]::FromSeconds(1)
     $script:autoBuildTimer.Add_Tick({
-        if (-not $script:autoBuildJob) { $script:autoBuildTimer.Stop(); return }
-        if ($script:autoBuildJob.State -notin @('Completed', 'Failed')) { return }
-        $res = $null
-        try { $res = @($script:autoBuildJob | Receive-Job -ErrorAction SilentlyContinue) | Select-Object -First 1 } catch { }
-        Remove-Job $script:autoBuildJob -Force -ErrorAction SilentlyContinue
-        $script:autoBuildJob = $null
-        $script:autoBuildTimer.Stop()
-        if (-not $res -or $res.Error -or -not $res.Tag) { if ($res -and $res.Error) { Add-Log ('Auto build update: ' + $res.Error) }; return }
-        $installed = Get-BuildInfoTag $script:cfg.builds.$buildId
-        if ([string]$installed -eq [string]$res.Tag) { return }
-        $script:pendingBuildUpdate = @{ Id = $buildId; Tag = $res.Tag }
-        $script:buildUpdateTags[$buildId] = $res.Tag
-        try { Update-DefaultBuildList } catch { }
-        Show-Notification (T 'app.title') ((T 'build.updateAvailable') -f $buildName, $res.Tag) 'info' 20 (T 'launcher.updateNow') {
-            if ($script:pendingBuildUpdate) {
-                Set-Build $script:pendingBuildUpdate.Id
-                Prepare-Selected
+        $script:lastTimer = 'autoBuild'
+        try {
+            $job = $script:autoBuildJob
+            if (-not $job) { $script:autoBuildTimer.Stop(); return }
+            if ($job.State -notin @('Completed', 'Failed')) { return }
+            $res = $null
+            try { $res = @($job | Receive-Job -ErrorAction SilentlyContinue) | Select-Object -First 1 } catch { }
+            Remove-Job $job -Force -ErrorAction SilentlyContinue
+            $script:autoBuildJob = $null
+            $script:autoBuildTimer.Stop()
+            if (-not $res -or $res.Error -or -not $res.Tag) { if ($res -and $res.Error) { Add-Log ('Auto build update: ' + $res.Error) }; return }
+            $buildId = [string]$script:autoBuildId
+            $buildName = [string]$script:autoBuildName
+            $installed = Get-BuildInfoTag $script:cfg.builds.$buildId
+            if ([string]$installed -eq [string]$res.Tag) { return }
+            $script:pendingBuildUpdate = @{ Id = $buildId; Tag = $res.Tag }
+            $script:buildUpdateTags[$buildId] = $res.Tag
+            try { Update-DefaultBuildList } catch { }
+            Show-Notification (T 'app.title') ((T 'build.updateAvailable') -f $buildName, $res.Tag) 'info' 20 (T 'launcher.updateNow') {
+                if ($script:pendingBuildUpdate) {
+                    Set-Build $script:pendingBuildUpdate.Id
+                    Prepare-Selected
+                }
             }
+        } catch {
+            try { Add-Log ('Timer autoBuild: ' + $_.Exception.Message) } catch { }
         }
-    }.GetNewClosure())
+    })
     $script:autoBuildTimer.Start()
 }
 
@@ -4127,6 +4149,7 @@ function Start-AutoBuildUpdateCheck {
 $script:buildTimer = New-Object System.Windows.Threading.DispatcherTimer
 $script:buildTimer.Interval = [TimeSpan]::FromSeconds(1)
 $script:buildTimer.Add_Tick({
+    $script:lastTimer = 'build'
     if (-not $script:buildProc) { $script:buildTimer.Stop(); return }
     if ($script:buildLog -and (Test-Path -LiteralPath $script:buildLog)) {
         $all = @(Get-Content -LiteralPath $script:buildLog -ErrorAction SilentlyContinue)
@@ -4169,6 +4192,7 @@ $script:buildTimer.Add_Tick({
 $script:updateTimer = New-Object System.Windows.Threading.DispatcherTimer
 $script:updateTimer.Interval = [TimeSpan]::FromMilliseconds(500)
 $script:updateTimer.Add_Tick({
+    $script:lastTimer = 'update'
     $phase = $null
     if ($script:updateStatusPath -and (Test-Path -LiteralPath $script:updateStatusPath)) {
         try {
@@ -4328,6 +4352,7 @@ Update-CrashMonitor
 $statusTimer = New-Object System.Windows.Threading.DispatcherTimer
 $statusTimer.Interval = [TimeSpan]::FromSeconds(2)
 $statusTimer.Add_Tick({
+    $script:lastTimer = 'status'
     try {
         if (-not $script:dragging) { Update-Status; Update-CrashMonitor }
     } catch {
@@ -4340,7 +4365,7 @@ $win.Add_KeyDown({
     param($sender, $e)
     if ($e.Key -eq 'F5') { Check-LauncherUpdate; $e.Handled = $true }
     elseif ($e.Key -eq 'Escape' -and $ui.ModalHost.Visibility -eq 'Visible') {
-        $script:modalResult = 'Cancel'
+        $script:modalState.Result = 'Cancel'
         $ui.ModalHost.Visibility = 'Collapsed'
         if ($script:modalFrame) { $script:modalFrame.Continue = $false }
         $e.Handled = $true
@@ -4352,7 +4377,14 @@ $win.Dispatcher.Add_UnhandledException({
     $script:unhandledCount = [int]$script:unhandledCount + 1
     try {
         $errLog = Join-Path $env:TEMP 'spectre-launcher-errors.log'
-        $msg = "=== $(Get-Date -Format 's') unhandled #$($script:unhandledCount) ===`r`n$($e.Exception.ToString())`r`n"
+        $extra = ''
+        try {
+            $er = $e.Exception.ErrorRecord
+            if ($er) {
+                $extra = "timer=$($script:lastTimer)`r`nstack=$($er.ScriptStackTrace)`r`npos=$($er.InvocationInfo.PositionMessage)`r`n"
+            }
+        } catch { }
+        $msg = "=== $(Get-Date -Format 's') unhandled #$($script:unhandledCount) ===`r`n$($e.Exception.ToString())`r`n$extra`r`n"
         Add-Content -LiteralPath $errLog -Value $msg -ErrorAction SilentlyContinue
     } catch { }
     try {

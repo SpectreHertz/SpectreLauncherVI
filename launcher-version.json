@@ -1,6 +1,6 @@
 {
-    "version":  "2.7.5",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.7.5/SpectreLauncherVI-launcher.zip",
-    "sha256":  "A72FD3CBBB99C9083F4D31CB9E72CB8F3814100A1F7CA04E5A67D7EEE8794136",
-    "notes":  "Avatar Jason/Lucia e crash guard."
+    "version":  "2.7.6",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.7.6/SpectreLauncherVI-launcher.zip",
+    "sha256":  "49B522449EBDEB4A2E151759EAFF890DD9391B697A65EC49616DE5F998594FCB",
+    "notes":  "Fix crash timer auto-build, conferme e notifiche."
 }
