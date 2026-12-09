@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.3.1'
+$script:appVersion = '2.3.2'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -96,7 +96,7 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'
                 cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='larpcity'; assetFilter='windows-amd'; forceFsr31=$false; preserveLaunch=$false
-                telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true
+                telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp'
             }
             bogdy = [pscustomobject]@{
                 name='Victory Bogdy'; repoUrl='https://github.com/ByBogdy/victory-bogdy'; repo='run-bogdy'
@@ -113,12 +113,12 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
 }
 if (-not $script:cfg.builds.revictory) { $script:cfg.builds | Add-Member -NotePropertyName revictory -NotePropertyValue ([pscustomobject]@{ name='ReVIctory'; repo='builds\revictory'; manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'; cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'; launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'; updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$true }) -Force }
 if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
-if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true }) -Force }
+if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp' }) -Force }
 if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false }) -Force }
 $buildProps = @{
     revictory = @{ installer = 'source'; gpuVendor = ''; gpuSwitch = $false }
     larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true; gpuVendor = 'amd'; gpuSwitch = $false }
-    larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true }
+    larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true; savesFrom = 'larp' }
     bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false }
 }
 foreach ($bid in $buildProps.Keys) {
@@ -265,6 +265,7 @@ $script:i18n = @{
         'msg.savesCloseGame'='Chiudi il gioco prima di importare i salvataggi.'
         'msg.savesNoProfile'='Profilo di salvataggio non trovato. Avvia il gioco almeno una volta, poi reimporta; oppure zippa la cartella del profilo che contiene "saves".'
         'msg.savesStorageMissing'='Manca la cartella "storage": il gioco puo'' vedere il profilo come vuoto e sovrascriverlo. Zippa la cartella profilo completa (che contiene "saves" e "storage") e reimporta.'
+        'msg.savesSynced'='Salvataggi copiati da {1} in {0}.'
         'msg.customToolchain'='Per compilare servono Rust e Visual Studio Build Tools (C++).'
         'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Puo'' richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Installazione prerequisiti non completata.'
@@ -372,6 +373,7 @@ $script:i18n = @{
         'msg.savesCloseGame'='Close the game before importing saves.'
         'msg.savesNoProfile'='Save profile not found. Start the game once, then import again; or zip the profile folder that contains "saves".'
         'msg.savesStorageMissing'='The "storage" folder is missing: the game may see the profile as empty and overwrite it. Zip the full profile folder (containing both "saves" and "storage") and import again.'
+        'msg.savesSynced'='Saves copied from {1} to {0}.'
         'msg.customToolchain'='Rust and Visual Studio Build Tools (C++) are required to compile.'
         'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Puo'' richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Prerequisite installation did not complete.'
@@ -1924,6 +1926,41 @@ function Backup-SavesFolder($b, [string]$profileDir) {
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+function Sync-SavesFromSource($b) {
+    if (-not $b -or -not $b.savesFrom) { return }
+    $srcProp = $script:cfg.builds.PSObject.Properties[[string]$b.savesFrom]
+    if (-not $srcProp) { return }
+    $src = $srcProp.Value
+    $srcData = Get-SavesDataDir $src
+    $dstData = Get-SavesDataDir $b
+    if (-not $srcData -or -not $dstData) { return }
+    if (-not (Test-Path -LiteralPath $srcData) -or -not (Test-Path -LiteralPath $dstData)) { return }
+    $srcProfiles = @(Get-ProfileDirs $srcData | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'saves') })
+    if ($srcProfiles.Count -eq 0) { return }
+    $srcProf = $srcProfiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $srcSaves = Join-Path $srcProf.FullName 'saves'
+    $srcCount = @(Get-ChildItem -LiteralPath $srcSaves -Recurse -File -Force -ErrorAction SilentlyContinue).Count
+    if ($srcCount -eq 0) { return }
+    $dstProf = $null
+    $dstProfiles = @(Get-ProfileDirs $dstData)
+    $match = $dstProfiles | Where-Object { $_.Name -ieq $srcProf.Name } | Select-Object -First 1
+    if ($match) { $dstProf = $match.FullName }
+    elseif ($dstProfiles.Count -gt 0) { $dstProf = ($dstProfiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName }
+    else { $dstProf = Join-Path $dstData $srcProf.Name; New-Item -ItemType Directory -Force -Path $dstProf | Out-Null }
+    $dstSaves = Join-Path $dstProf 'saves'
+    $dstCount = @(Get-ChildItem -LiteralPath $dstSaves -Recurse -File -Force -ErrorAction SilentlyContinue).Count
+    if ($dstCount -gt 0) { return }
+    if (Test-Path -LiteralPath $dstSaves) { Remove-Item -LiteralPath $dstSaves -Recurse -Force -ErrorAction SilentlyContinue }
+    Copy-Item -LiteralPath $srcSaves -Destination $dstSaves -Recurse -Force
+    $srcStorage = Join-Path $srcProf.FullName 'storage'
+    $dstStorage = Join-Path $dstProf 'storage'
+    if (Test-Path -LiteralPath $srcStorage) {
+        if (Test-Path -LiteralPath $dstStorage) { Remove-Item -LiteralPath $dstStorage -Recurse -Force -ErrorAction SilentlyContinue }
+        Copy-Item -LiteralPath $srcStorage -Destination $dstStorage -Recurse -Force
+    }
+    Add-Log ((T 'msg.savesSynced') -f $b.name, $src.name)
+}
+
 function Import-Saves {
     $b = Get-Build
     if ($b.process -and (Get-Process -Name $b.process -ErrorAction SilentlyContinue)) {
@@ -2169,6 +2206,7 @@ function Start-SelectedGame {
         if (-not (Test-GameDir ([string]$script:cfg.gameDir))) { return }
     }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.gameOpen'); return }
+    Sync-SavesFromSource $b
     Backup-Saves $b
     Check-BuildUpdate $b
     $telProc = [string]$b.process

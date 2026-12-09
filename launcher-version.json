@@ -1,6 +1,6 @@
 {
-    "version":  "2.3.1",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.3.1/SpectreLauncherVI-launcher.zip",
-    "sha256":  "781DCE8486B56E3DDBC22B293F1A3BCB9A75F0A7AB544A04F99C13462E8505B7",
-    "notes":  "Badge AMD/NVIDIA, switch GPU LarpCity, UI piu grande, traduzioni complete."
+    "version":  "2.3.2",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.3.2/SpectreLauncherVI-launcher.zip",
+    "sha256":  "C8AA3FDC4223B19E0A881BE3B22C749B4B99DB3EC9775C240D5A9AEBC85ED3C5",
+    "notes":  "Import automatico salvataggi LARP -\u003e LarpCity."
 }
