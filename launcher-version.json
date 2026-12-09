@@ -1,6 +1,6 @@
 {
-    "version":  "2.3.4",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.3.4/SpectreLauncherVI-launcher.zip",
-    "sha256":  "EE16FB1184CF8949A0BDEAC3BBF522CA9C4AA0CB444C0D343FED3FBD8E09ACB9",
-    "notes":  "LarpCity Borderless dalle Launch Options."
+    "version":  "2.3.5",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.3.5/SpectreLauncherVI-launcher.zip",
+    "sha256":  "ED134C83CADD7C1C6D2CBF033C24D6C367256A21A05BEA03EC6C35007318101D",
+    "notes":  "Launch Options con toggle switch in stile launcher."
 }

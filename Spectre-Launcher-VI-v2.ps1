@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.3.4'
+$script:appVersion = '2.3.5'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -894,39 +894,53 @@ function Refresh-LaunchOptions {
     }
     foreach ($def in $defs) {
         $st = Get-LaunchOptionState $b $def $iniMap
-        $row = New-Object System.Windows.Controls.StackPanel
-        $row.Orientation = 'Horizontal'
+        $row = New-Object System.Windows.Controls.Border
+        $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#99110E1F')
+        $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#22FFFFFF')
+        $row.BorderThickness = '1'
+        $row.CornerRadius = '8'
+        $row.Padding = '12,8'
         $row.Margin = '0,0,0,6'
+        $grid = New-Object System.Windows.Controls.Grid
+        $c1 = New-Object System.Windows.Controls.ColumnDefinition
+        $c2 = New-Object System.Windows.Controls.ColumnDefinition
+        $c2.Width = [System.Windows.GridLength]::Auto
+        $grid.ColumnDefinitions.Add($c1)
+        $grid.ColumnDefinitions.Add($c2)
         $chk = New-Object System.Windows.Controls.CheckBox
+        $chk.Style = $win.FindResource('Toggle')
         $chk.Content = [string]$def.label
         $chk.IsChecked = [bool]$st.Enabled
-        $chk.Width = 270
-        $chk.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
-        $chk.FontFamily = 'Segoe UI'
-        $chk.FontSize = 12
+        $chk.HorizontalAlignment = 'Left'
         $chk.VerticalAlignment = 'Center'
-        [void]$row.Children.Add($chk)
+        [System.Windows.Controls.Grid]::SetColumn($chk, 0)
+        [void]$grid.Children.Add($chk)
         $inp = $null
         if ([string]$def.kind -eq 'choice') {
             $inp = New-Object System.Windows.Controls.ComboBox
             $inp.Style = $win.FindResource('Combo')
-            $inp.Width = 170
+            $inp.Width = 180
             foreach ($c in @($def.choices)) { [void]$inp.Items.Add($c) }
             if ($inp.Items.Contains([string]$st.Value)) { $inp.SelectedItem = [string]$st.Value } elseif ($inp.Items.Count -gt 0) { $inp.SelectedIndex = 0 }
             $inp.IsEnabled = [bool]$st.Enabled
-            [void]$row.Children.Add($inp)
+            $inp.VerticalAlignment = 'Center'
+            [System.Windows.Controls.Grid]::SetColumn($inp, 1)
+            [void]$grid.Children.Add($inp)
         } elseif ([string]$def.kind -eq 'text') {
             $inp = New-Object System.Windows.Controls.TextBox
             $inp.Style = $win.FindResource('Input')
-            $inp.Width = 170
+            $inp.Width = 180
             $inp.Text = [string]$st.Value
             $inp.IsEnabled = [bool]$st.Enabled
-            [void]$row.Children.Add($inp)
+            $inp.VerticalAlignment = 'Center'
+            [System.Windows.Controls.Grid]::SetColumn($inp, 1)
+            [void]$grid.Children.Add($inp)
         }
         if ($inp) {
             $handler = { $inp.IsEnabled = [bool]$chk.IsChecked }.GetNewClosure()
             $chk.Add_Click($handler)
         }
+        $row.Child = $grid
         [void]$ui.PnlLaunchOptions.Children.Add($row)
         $script:launchRows += @{ Def = $def; Check = $chk; Input = $inp }
     }
