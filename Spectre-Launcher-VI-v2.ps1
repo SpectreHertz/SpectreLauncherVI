@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.7.1'
+$script:appVersion = '2.7.2'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false

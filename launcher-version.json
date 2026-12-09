@@ -1,6 +1,6 @@
 {
-    "version":  "2.7.1",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.7.1/SpectreLauncherVI-launcher.zip",
-    "sha256":  "1E2E569CCB0B3184DFE2C5CB1D933F7A0EEAF0900B6B58D060AFDBD2AC7FA080",
-    "notes":  "Drag finestra protetto e grip header."
+    "version":  "2.7.2",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.7.2/SpectreLauncherVI-launcher.zip",
+    "sha256":  "5319B55152DFB50318518882692E7F8F1981C0A356C14E66F111812D2073C508",
+    "notes":  "Avatar Jason/Lucia, drag protetto, grip header."
 }

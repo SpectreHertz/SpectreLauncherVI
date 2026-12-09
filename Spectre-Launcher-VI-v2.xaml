@@ -415,10 +415,30 @@
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                <StackPanel>
-                  <TextBlock x:Name="TxtSaveMission" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="14" FontWeight="Bold" TextWrapping="Wrap"/>
-                  <TextBlock x:Name="TxtSaveTime" Foreground="#8F89AD" FontFamily="Segoe UI" FontSize="11" Margin="0,5,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column="0">
+                    <TextBlock x:Name="TxtSaveMission" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="14" FontWeight="Bold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TxtSaveTime" Foreground="#8F89AD" FontFamily="Segoe UI" FontSize="11" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,0,0,0">
+                    <StackPanel Margin="0,0,12,0" ToolTip="Jason">
+                      <Border Width="44" Height="44" CornerRadius="22" Background="#FF2F8F9D" BorderBrush="#66FFFFFF" BorderThickness="1">
+                        <TextBlock Text="J" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <TextBlock Text="Jason" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <StackPanel ToolTip="Lucia">
+                      <Border Width="44" Height="44" CornerRadius="22" Background="#FFFF7A3D" BorderBrush="#66FFFFFF" BorderThickness="1">
+                        <TextBlock Text="L" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <TextBlock Text="Lucia" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
               </Border>
               <Button x:Name="BtnQuickSetup" Style="{StaticResource Btn}" Tag="home.quickSetup" Content="Setup consigliato" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
               <TextBlock Style="{StaticResource Desc}" Tag="home.quickSetupDesc" Text=""/>
