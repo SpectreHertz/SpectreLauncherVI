@@ -1,6 +1,6 @@
 {
-    "version":  "2.3.5",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.3.5/SpectreLauncherVI-launcher.zip",
-    "sha256":  "ED134C83CADD7C1C6D2CBF033C24D6C367256A21A05BEA03EC6C35007318101D",
-    "notes":  "Launch Options con toggle switch in stile launcher."
+    "version":  "2.4.0",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.4.0/SpectreLauncherVI-launcher.zip",
+    "sha256":  "B39D036E9F3E5EA0D2F78E3B677A1F3EF0CBD9B75D07FE19B9AEE820906936D2",
+    "notes":  "Notifiche launcher, conferme interne, auto-update."
 }

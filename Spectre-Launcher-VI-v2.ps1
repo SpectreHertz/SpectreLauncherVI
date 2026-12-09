@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.3.5'
+$script:appVersion = '2.4.0'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -59,6 +59,13 @@ $script:crashWatchBuild = ''
 $script:crashBaseline = $true
 $script:suppressComboEvents = $false
 $script:launchRows = @()
+$script:toasts = @{}
+$script:toastSeq = 0
+$script:autoUpdateJob = $null
+$script:autoUpdateTimer = $null
+$script:pendingLauncherUpdate = $null
+$script:modalResult = ''
+$script:modalFrame = $null
 
 function Save-Config {
     try { $script:cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8 } catch { }
@@ -200,13 +207,14 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','TxtLaunchOptionsStatus','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
 $script:i18n = @{
     it = @{
         'app.title'='Spectre Launcher VI'
+        'common.yes'='Sì'; 'common.no'='No'; 'common.cancel'='Annulla'; 'common.ok'='OK'
         'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Build custom'; 'nav.launch'='Opzioni avvio'; 'nav.saves'='Salvataggi'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Pipelines e Shader'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
         'home.title'='Avvia'; 'home.subtitle'='La build selezionata e'' pronta. Backup salvataggi e controllo aggiornamenti inclusi.'
         'home.play'='AVVIA GIOCO'; 'home.playDesc'='Avvia la build selezionata. Se il gioco e'' aperto, chiudilo prima.'
@@ -282,6 +290,8 @@ $script:i18n = @{
         'patch.title'='Patch'; 'patch.paging'='Patch paging'; 'patch.pagingDesc'='Rileva un pagefile insufficiente e lo porta al valore necessario (richiede admin e riavvio).'
         'patch.defender'='Esclusioni Defender'; 'patch.defenderDesc'='Aggiunge gioco, cache ed exe alle esclusioni.'
         'launcher.title'='Launcher'; 'launcher.update'='Controlla aggiornamenti launcher'; 'launcher.updateDesc'='Verifica il manifest di aggiornamento del launcher.'
+        'launcher.updateNow'='Aggiorna ora'; 'launcher.downloading'='Scarico l''aggiornamento {0}...'
+        'launcher.updateFail'='Aggiornamento non riuscito: '; 'launcher.ready'='Aggiornamento pronto: chiudo e applico...'
         'launchOptions.title'='Opzioni di avvio'; 'launchOptions.desc'='Queste impostazioni vengono applicate quando avvii la build selezionata. Le opzioni disponibili cambiano con la build.'
         'launchOptions.save'='Salva opzioni'; 'launchOptions.reset'='Ripristina'; 'launchOptions.extra'='Argomenti extra'
         'launchOptions.none'='Nessuna opzione predefinita per questa build: usa gli argomenti extra.'
@@ -309,12 +319,25 @@ $script:i18n = @{
         'msg.precompiledUpdated'='Build precompilata: installata {0} - aggiornata (ultima release {1}).'
         'msg.precompiledNew'='Build precompilata: installata {0} - nuova release {1} disponibile.'
         'msg.larpClose'='LARP: chiudilo con Alt+F4 o dalla X. Il launcher non forza la chiusura, per non perdere la cache delle pipeline.'
+        'msg.closeGameFirst'='Chiudi prima il gioco.'
+        'msg.closeForRuntime'='Chiudi {0} prima di aggiornare il runtime.'
+        'msg.closeForUpdate'='Chiudi {0} prima di aggiornare.'
+        'msg.toolchainMissing'='ENSURE-TOOLCHAIN.ps1 assente.'
+        'msg.runtimeUpdated'='{0} aggiornato a {1}. Salvataggi, cache e impostazioni sono stati preservati.'
+        'msg.bogdyUpdated'='{0} aggiornato a {1}. Il primo avvio puo'' richiedere alcuni minuti per la preparazione shader.'
+        'msg.updateFail'='Aggiornamento {0} non riuscito: '
+        'confirm.toolchain'='Prerequisiti mancanti. Installarli ora con winget? Puo'' richiedere admin, diversi GB e un riavvio. Mancante: {0}'
+        'confirm.clearCaches'='Cancellare shader, pipeline e immagini di {0}? Salvataggi e impostazioni restano.'
+        'confirm.prepare'='Aggiorna, ricompila se serve, traduci e scalda {0}? Puo'' richiedere 15-40 minuti.'
+        'confirm.openRelease'='Ultima release {0} per {1}. Aprire la pagina?'
+        'confirm.larpUpdate'='Aggiornamento LARP disponibile: {0} (installato {1}). Aggiornare ora? Salvataggi, cache e impostazioni restano.'
         'log.crash'='CRASH'; 'log.crashMonitor'='Monitor crash attivo: {0} file di log controllati.'
         'log.crashDump'='Nuovo crash dump rilevato: {0}'
         'log.channel'='Canale aggiornamenti {0}: {1}'
     }
     en = @{
         'app.title'='Spectre Launcher VI'
+        'common.yes'='Yes'; 'common.no'='No'; 'common.cancel'='Cancel'; 'common.ok'='OK'
         'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Pipelines & Shaders'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
         'home.title'='Launch'; 'home.subtitle'='The selected build is ready. Save backup and update check included.'
         'home.play'='LAUNCH GAME'; 'home.playDesc'='Starts the selected build. If the game is open, close it first.'
@@ -390,6 +413,8 @@ $script:i18n = @{
         'patch.title'='Patch'; 'patch.paging'='Paging patch'; 'patch.pagingDesc'='Detects an insufficient pagefile and raises it to the needed size (admin + restart).'
         'patch.defender'='Defender exclusions'; 'patch.defenderDesc'='Adds game, cache and exe to the exclusions.'
         'launcher.title'='Launcher'; 'launcher.update'='Check launcher updates'; 'launcher.updateDesc'='Checks the launcher update manifest.'
+        'launcher.updateNow'='Update now'; 'launcher.downloading'='Downloading update {0}...'
+        'launcher.updateFail'='Update failed: '; 'launcher.ready'='Update ready: closing and applying...'
         'launchOptions.title'='Launch options'; 'launchOptions.desc'='These settings are applied when you start the selected build. The available options change with the build.'
         'launchOptions.save'='Save options'; 'launchOptions.reset'='Reset'; 'launchOptions.extra'='Extra arguments'
         'launchOptions.none'='No built-in options for this build: use the extra arguments.'
@@ -417,6 +442,18 @@ $script:i18n = @{
         'msg.precompiledUpdated'='Precompiled build: installed {0} - up to date (latest release {1}).'
         'msg.precompiledNew'='Precompiled build: installed {0} - new release {1} available.'
         'msg.larpClose'='LARP: close it with Alt+F4 or the X. The launcher does not force-close it, to avoid losing the pipeline cache.'
+        'msg.closeGameFirst'='Close the game first.'
+        'msg.closeForRuntime'='Close {0} before updating the runtime.'
+        'msg.closeForUpdate'='Close {0} before updating.'
+        'msg.toolchainMissing'='ENSURE-TOOLCHAIN.ps1 is missing.'
+        'msg.runtimeUpdated'='{0} updated to {1}. Saves, cache and settings were preserved.'
+        'msg.bogdyUpdated'='{0} updated to {1}. The first launch may take a few minutes to prepare shaders.'
+        'msg.updateFail'='Updating {0} failed: '
+        'confirm.toolchain'='Missing prerequisites. Install them now with winget? This may require admin, several GB and a restart. Missing: {0}'
+        'confirm.clearCaches'='Clear shaders, pipelines and images for {0}? Saves and settings stay.'
+        'confirm.prepare'='Update, rebuild if needed, translate and warm {0}? This can take 15-40 minutes.'
+        'confirm.openRelease'='Latest release {0} for {1}. Open the page?'
+        'confirm.larpUpdate'='LARP update available: {0} (installed {1}). Update now? Saves, cache and settings stay.'
         'log.crash'='CRASH'; 'log.crashMonitor'='Crash monitor active: {0} log files watched.'
         'log.crashDump'='New crash dump detected: {0}'
         'log.channel'='Update channel {0}: {1}'
@@ -434,6 +471,202 @@ function Add-Log([string]$m) {
 }
 function Set-Bar([double]$v) { $ui.Bar.Value = [Math]::Min(100, [Math]::Max(0, $v)) }
 function Pump { try { $win.Dispatcher.Invoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{}) } catch { } }
+
+function Close-Notification($border) {
+    if (-not $border) { return }
+    foreach ($k in @($script:toasts.Keys)) {
+        $st = $script:toasts[$k]
+        if ($st -and $st.Border -eq $border) {
+            try { $st.Timer.Stop() } catch { }
+            $script:toasts.Remove($k)
+        }
+    }
+    try { [void]$ui.ToastStack.Children.Remove($border) } catch { }
+}
+
+function Show-Notification([string]$title, [string]$message, [string]$type = 'info', [int]$seconds = 6, [string]$actionText = '', [scriptblock]$action = $null) {
+    if (-not $ui.ToastStack) { Add-Log ("$title - $message"); return }
+    $color = switch ([string]$type) {
+        'success' { '#4CD964' }
+        'warning' { '#FFB15C' }
+        'error' { '#FF5C5C' }
+        default { '#FF3D8B' }
+    }
+    $brush = [System.Windows.Media.BrushConverter]::new().ConvertFromString($color)
+    $border = New-Object System.Windows.Controls.Border
+    $border.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F21B1730')
+    $border.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#44FFFFFF')
+    $border.BorderThickness = '1'
+    $border.CornerRadius = '12'
+    $border.Padding = '12,10'
+    $border.Margin = '0,0,0,8'
+    $border.Width = 380
+    $border.RenderTransform = New-Object System.Windows.Media.TranslateTransform(24, 0)
+    $border.Opacity = 0
+    $grid = New-Object System.Windows.Controls.Grid
+    $r1 = New-Object System.Windows.Controls.RowDefinition
+    $r2 = New-Object System.Windows.Controls.RowDefinition
+    $r2.Height = [System.Windows.GridLength]::Auto
+    $grid.RowDefinitions.Add($r1)
+    $grid.RowDefinitions.Add($r2)
+    $content = New-Object System.Windows.Controls.Grid
+    $c1 = New-Object System.Windows.Controls.ColumnDefinition
+    $c1.Width = [System.Windows.GridLength]::new(4, [System.Windows.GridUnitType]::Pixel)
+    $c2 = New-Object System.Windows.Controls.ColumnDefinition
+    $c3 = New-Object System.Windows.Controls.ColumnDefinition
+    $c3.Width = [System.Windows.GridLength]::Auto
+    $content.ColumnDefinitions.Add($c1)
+    $content.ColumnDefinitions.Add($c2)
+    $content.ColumnDefinitions.Add($c3)
+    $accent = New-Object System.Windows.Controls.Border
+    $accent.Background = $brush
+    $accent.CornerRadius = '2'
+    $accent.Margin = '0,0,10,0'
+    [System.Windows.Controls.Grid]::SetColumn($accent, 0)
+    [void]$content.Children.Add($accent)
+    $stack = New-Object System.Windows.Controls.StackPanel
+    [System.Windows.Controls.Grid]::SetColumn($stack, 1)
+    [void]$content.Children.Add($stack)
+    $t = New-Object System.Windows.Controls.TextBlock
+    $t.Text = $title
+    $t.FontWeight = 'Bold'
+    $t.FontSize = 13
+    $t.TextWrapping = 'Wrap'
+    $t.Foreground = [System.Windows.Media.Brushes]::White
+    $m = New-Object System.Windows.Controls.TextBlock
+    $m.Text = $message
+    $m.FontSize = 11.5
+    $m.TextWrapping = 'Wrap'
+    $m.Margin = '0,3,0,0'
+    $m.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CFCBE6')
+    [void]$stack.Children.Add($t)
+    [void]$stack.Children.Add($m)
+    if ($actionText -and $action) {
+        $btn = New-Object System.Windows.Controls.Button
+        $btn.Style = $win.FindResource('Btn')
+        $btn.Content = $actionText
+        $btn.Height = 28
+        $btn.FontSize = 11
+        $btn.HorizontalAlignment = 'Left'
+        $btn.Margin = '0,8,0,0'
+        $handler = { try { & $action } catch { }; Close-Notification $border }.GetNewClosure()
+        $btn.Add_Click($handler)
+        [void]$stack.Children.Add($btn)
+    }
+    $close = New-Object System.Windows.Controls.Button
+    $close.Style = $win.FindResource('TitleBtn')
+    $close.Content = [char]0xE8BB
+    $close.Width = 24
+    $close.Height = 22
+    $close.VerticalAlignment = 'Top'
+    [System.Windows.Controls.Grid]::SetColumn($close, 2)
+    [void]$content.Children.Add($close)
+    $bar = New-Object System.Windows.Controls.ProgressBar
+    $bar.Style = $win.FindResource('Bar')
+    $bar.Height = 3
+    $bar.Margin = '0,10,0,0'
+    $bar.Foreground = $brush
+    $bar.Minimum = 0
+    $bar.Maximum = 100
+    $bar.Value = 100
+    [System.Windows.Controls.Grid]::SetRow($content, 0)
+    [System.Windows.Controls.Grid]::SetRow($bar, 1)
+    [void]$grid.Children.Add($content)
+    [void]$grid.Children.Add($bar)
+    $border.Child = $grid
+    while ($ui.ToastStack.Children.Count -ge 4) { $ui.ToastStack.Children.RemoveAt(0) }
+    [void]$ui.ToastStack.Children.Add($border)
+    $fade = New-Object System.Windows.Media.Animation.DoubleAnimation(0, 1, [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds(180)))
+    $border.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $fade)
+    $slide = New-Object System.Windows.Media.Animation.DoubleAnimation(24, 0, [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds(220)))
+    $border.RenderTransform.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, $slide)
+    $total = [Math]::Max(1500, $seconds * 1000)
+    $remaining = $total
+    $script:toastSeq = [int]$script:toastSeq + 1
+    $id = $script:toastSeq
+    $timer = New-Object System.Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(100)
+    $script:toasts[$id] = @{ Timer = $timer; Border = $border }
+    $timer.Add_Tick({
+        $st = $script:toasts[$id]
+        if (-not $st) { $timer.Stop(); return }
+        $remaining -= 100
+        if ($remaining -le 0) { $timer.Stop(); Close-Notification $border; return }
+        $bar.Value = [Math]::Max(0, ($remaining / $total) * 100)
+    }.GetNewClosure())
+    $closeHandler = { $timer.Stop(); Close-Notification $border }.GetNewClosure()
+    $close.Add_Click($closeHandler)
+    $timer.Start()
+}
+
+function Show-Confirm([string]$title, [string]$message, [string]$yesText = '', [string]$noText = '', [string]$cancelText = '') {
+    if (-not $ui.ModalHost) { return 'No' }
+    if (-not $yesText) { $yesText = T 'common.yes' }
+    if (-not $noText) { $noText = T 'common.no' }
+    $ui.ModalContent.Children.Clear()
+    $t = New-Object System.Windows.Controls.TextBlock
+    $t.Text = $title
+    $t.FontWeight = 'Bold'
+    $t.FontSize = 17
+    $t.Foreground = [System.Windows.Media.Brushes]::White
+    $t.TextWrapping = 'Wrap'
+    [void]$ui.ModalContent.Children.Add($t)
+    $m = New-Object System.Windows.Controls.TextBlock
+    $m.Text = $message
+    $m.FontSize = 12
+    $m.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CFCBE6')
+    $m.TextWrapping = 'Wrap'
+    $m.Margin = '0,10,0,0'
+    [void]$ui.ModalContent.Children.Add($m)
+    $buttons = New-Object System.Windows.Controls.StackPanel
+    $buttons.Orientation = 'Horizontal'
+    $buttons.HorizontalAlignment = 'Right'
+    $buttons.Margin = '0,18,0,0'
+    $script:modalResult = ''
+    $script:modalFrame = New-Object System.Windows.Threading.DispatcherFrame
+    $yes = New-Object System.Windows.Controls.Button
+    $yes.Style = $win.FindResource('Primary')
+    $yes.Content = $yesText
+    $yes.Width = 120
+    $yes.Height = 36
+    $yes.FontSize = 12
+    $yes.HorizontalContentAlignment = 'Center'
+    $yes.Margin = '0,0,8,0'
+    $no = New-Object System.Windows.Controls.Button
+    $no.Style = $win.FindResource('Btn')
+    $no.Content = $noText
+    $no.Width = 110
+    $no.Height = 36
+    $no.FontSize = 12
+    $no.HorizontalContentAlignment = 'Center'
+    $no.Margin = '0,0,8,0'
+    $yesHandler = { $script:modalResult = 'Yes'; $ui.ModalHost.Visibility = 'Collapsed'; if ($script:modalFrame) { $script:modalFrame.Continue = $false } }.GetNewClosure()
+    $noHandler = { $script:modalResult = 'No'; $ui.ModalHost.Visibility = 'Collapsed'; if ($script:modalFrame) { $script:modalFrame.Continue = $false } }.GetNewClosure()
+    $yes.Add_Click($yesHandler)
+    $no.Add_Click($noHandler)
+    [void]$buttons.Children.Add($yes)
+    [void]$buttons.Children.Add($no)
+    if ($cancelText) {
+        $cancel = New-Object System.Windows.Controls.Button
+        $cancel.Style = $win.FindResource('Btn')
+        $cancel.Content = $cancelText
+        $cancel.Width = 110
+        $cancel.Height = 36
+        $cancel.FontSize = 12
+        $cancel.HorizontalContentAlignment = 'Center'
+        $cancelHandler = { $script:modalResult = 'Cancel'; $ui.ModalHost.Visibility = 'Collapsed'; if ($script:modalFrame) { $script:modalFrame.Continue = $false } }.GetNewClosure()
+        $cancel.Add_Click($cancelHandler)
+        [void]$buttons.Children.Add($cancel)
+    }
+    [void]$ui.ModalContent.Children.Add($buttons)
+    $ui.ModalHost.Visibility = 'Visible'
+    try {
+        [System.Windows.Threading.Dispatcher]::PushFrame($script:modalFrame)
+    } finally {
+        $ui.ModalHost.Visibility = 'Collapsed'
+    }
+    return [string]$script:modalResult
+}
 
 # --- Monitor crash: legge i log della build selezionata (default e custom) ---
 function Get-CrashLogFiles($b) {
@@ -1306,8 +1539,8 @@ function Test-CargoToolchain {
 }
 
 function Install-Toolchain([string]$why) {
-    $ans = [System.Windows.MessageBox]::Show((T 'msg.customToolchainInstall') + "`n`nMancante: $why", 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
-    if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return $false }
+    $ans = Show-Confirm (T 'app.title') ((T 'confirm.toolchain') -f $why)
+    if ($ans -ne 'Yes') { return $false }
     $ensure = Join-Path $root 'ENSURE-TOOLCHAIN.ps1'
     if (-not (Test-Path -LiteralPath $ensure)) {
         try {
@@ -1317,7 +1550,7 @@ function Install-Toolchain([string]$why) {
         } catch { Add-Log ('Download ENSURE fallito: ' + $_.Exception.Message) }
     }
     if (-not (Test-Path -LiteralPath $ensure)) {
-        [System.Windows.MessageBox]::Show('ENSURE-TOOLCHAIN.ps1 assente.', 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        Show-Notification (T 'app.title') (T 'msg.toolchainMissing') 'error' 10
         return $false
     }
     Add-Log 'Installazione prerequisiti (UAC)...'
@@ -1331,7 +1564,7 @@ function Install-Toolchain([string]$why) {
     if (Test-Path -LiteralPath $cand) { $script:cargo = $cand }
     $tc = Test-CargoToolchain
     if (-not $tc.Ok) {
-        [System.Windows.MessageBox]::Show((T 'msg.customToolchainFail') + "`n`n" + $tc.Why, 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.customToolchainFail') + "`n`n" + $tc.Why) 'warning' 8
         return $false
     }
     return $true
@@ -1472,15 +1705,15 @@ function Import-Dlls {
     $exeName = ''
     try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
     if ($b.process -ne 'larp' -and $exeName -ne 'larp') {
-        [System.Windows.MessageBox]::Show((T 'msg.dllNotLarp'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.dllNotLarp')) 'warning' 8
         return
     }
     if (-not $b.custom) {
-        [System.Windows.MessageBox]::Show((T 'msg.dllManaged'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.dllManaged')) 'info' 5
         return
     }
     if (Test-LarpRuntimeLibs $b) {
-        [System.Windows.MessageBox]::Show((T 'msg.dllAlready'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.dllAlready')) 'info' 5
         Update-Status
         return
     }
@@ -1490,16 +1723,16 @@ function Import-Dlls {
     Update-Status
     if ($ok) {
         $ui.TxtCustomStatus.Text = (T 'msg.dllImported')
-        [System.Windows.MessageBox]::Show((T 'msg.dllImported'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.dllImported')) 'info' 5
     } else {
-        [System.Windows.MessageBox]::Show((T 'msg.dllImportFail'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.dllImportFail')) 'warning' 8
     }
 }
 
 function Add-CustomBuild {
     $url = ([string]$ui.TxtCustomUrl.Text).Trim()
     if ($url -notmatch '^https://github\.com/([^/]+)/([^/#?]+?)(?:\.git)?/?$') {
-        [System.Windows.MessageBox]::Show((T 'msg.customUrlInvalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.customUrlInvalid')) 'warning' 8
         return
     }
     $owner = $Matches[1]
@@ -1525,7 +1758,7 @@ function Add-CustomBuild {
         } catch {
             Add-Log ((T 'msg.customCloneFail') + $_.Exception.Message)
             if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
-            [System.Windows.MessageBox]::Show(((T 'msg.customCloneFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+            Show-Notification (T 'app.title') (((T 'msg.customCloneFail') + $_.Exception.Message)) 'error' 10
             return
         }
     }
@@ -1662,7 +1895,7 @@ function Add-CustomZip {
     } catch {
         Add-Log ('ZIP: ' + $_.Exception.Message)
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
-        [System.Windows.MessageBox]::Show(((T 'msg.customCloneFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        Show-Notification (T 'app.title') (((T 'msg.customCloneFail') + $_.Exception.Message)) 'error' 10
         return
     } finally {
         Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
@@ -1689,7 +1922,7 @@ function Add-CustomZip {
     }
     if (-not $manifestRel -and -not $exeRel) {
         Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
-        [System.Windows.MessageBox]::Show((T 'msg.customZipInvalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.customZipInvalid')) 'warning' 8
         return
     }
     if ($manifestRel) {
@@ -1787,8 +2020,8 @@ function Remove-CustomBuild {
     $id = if ($item -and $item.Tag) { [string]$item.Tag } else { [string]$script:buildId }
     $b = $script:cfg.builds.$id
     if (-not $b -or -not $b.custom) { Add-Log (T 'msg.customNoCustom'); return }
-    $ans = [System.Windows.MessageBox]::Show((T 'msg.customDeleteConfirm') -f $b.name, 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
-    if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+    $ans = Show-Confirm (T 'app.title') ((T 'msg.customDeleteConfirm') -f $b.name)
+    if ($ans -ne 'Yes') { return }
     $repo = Get-RepoPath $b
     $homePath = Get-HomePath $b
     $script:cfg.builds.PSObject.Properties.Remove($id)
@@ -1823,7 +2056,7 @@ function Select-GameDir {
     }
     if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         if (-not (Test-GameDir $dlg.SelectedPath)) {
-            [System.Windows.MessageBox]::Show((T 'settings.invalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+            Show-Notification (T 'app.title') ((T 'settings.invalid')) 'warning' 8
             return $false
         }
         $script:cfg.gameDir = $dlg.SelectedPath
@@ -1837,7 +2070,7 @@ function Select-GameDir {
 function Save-GameSettings {
     $p = ([string]$ui.TxtGamePath.Text).Trim().Trim('"')
     if (-not (Test-GameDir $p)) {
-        [System.Windows.MessageBox]::Show((T 'settings.invalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'settings.invalid')) 'warning' 8
         return
     }
     $script:cfg.gameDir = $p
@@ -1848,7 +2081,7 @@ function Save-GameSettings {
 function Ensure-GameDir {
     if (Test-GameDir ([string]$script:cfg.gameDir)) { return }
     Add-Log (T 'msg.selectGame')
-    [System.Windows.MessageBox]::Show((T 'msg.selectGame'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+    Show-Notification (T 'app.title') ((T 'msg.selectGame')) 'info' 5
     if (-not (Select-GameDir)) {
         Show-Page 'settings'
         Add-Log (T 'msg.gameMissing')
@@ -2009,13 +2242,13 @@ function Sync-SavesFromSource($b) {
 function Import-Saves {
     $b = Get-Build
     if ($b.process -and (Get-Process -Name $b.process -ErrorAction SilentlyContinue)) {
-        [System.Windows.MessageBox]::Show((T 'msg.savesCloseGame'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.savesCloseGame')) 'warning' 8
         return
     }
-    $ans = [System.Windows.MessageBox]::Show((T 'msg.savesChoose'), 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNoCancel, [System.Windows.MessageBoxImage]::Question)
-    if ($ans -eq [System.Windows.MessageBoxResult]::Cancel) { return }
+    $ans = Show-Confirm (T 'app.title') (T 'msg.savesChoose') (T 'common.yes') (T 'common.no') (T 'common.cancel')
+    if ($ans -eq '' -or $ans -eq 'Cancel') { return }
     Add-Type -AssemblyName System.Windows.Forms
-    $useZip = ($ans -eq [System.Windows.MessageBoxResult]::Yes)
+    $useZip = ($ans -eq 'Yes')
     $source = ''
     if ($useZip) {
         $dlg = New-Object System.Windows.Forms.OpenFileDialog
@@ -2039,12 +2272,12 @@ function Import-Saves {
         }
         $found = Find-SavesSource $source
         if (-not $found) {
-            [System.Windows.MessageBox]::Show((T 'msg.savesNotFound'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+            Show-Notification (T 'app.title') ((T 'msg.savesNotFound')) 'warning' 8
             return
         }
         $target = Resolve-TargetProfile $b ([string]$found.Profile) ([string]$found.ProfileId)
         if (-not $target) {
-            [System.Windows.MessageBox]::Show((T 'msg.savesNoProfile'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+            Show-Notification (T 'app.title') ((T 'msg.savesNoProfile')) 'warning' 8
             return
         }
         Backup-SavesFolder $b $target
@@ -2073,11 +2306,12 @@ function Import-Saves {
         Update-Status
         $msg = (T 'msg.savesImported') + "`n`nBuild: $buildName`nProfilo: $profName`nFile: $n`n$stText`nSlot: $slotText`n`n$targetSaves"
         if (-not $storageCopied) { $msg += "`n`n" + (T 'msg.savesStorageMissing') }
-        [System.Windows.MessageBox]::Show($msg, 'Spectre Launcher VI', 'OK', $(if ($storageCopied) { 'Information' } else { 'Warning' })) | Out-Null
-        if ($n -eq 0) { [System.Windows.MessageBox]::Show((T 'msg.savesNotFound'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null }
+        if ($storageCopied) { Show-Notification (T 'app.title') ($msg) 'info' 8 }
+        else { Show-Notification (T 'app.title') ($msg) 'warning' 12 }
+        if ($n -eq 0) { Show-Notification (T 'app.title') ((T 'msg.savesNotFound')) 'warning' 8 }
     } catch {
         Add-Log ((T 'msg.savesImportFail') + $_.Exception.Message)
-        [System.Windows.MessageBox]::Show(((T 'msg.savesImportFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        Show-Notification (T 'app.title') (((T 'msg.savesImportFail') + $_.Exception.Message)) 'error' 10
     } finally {
         if ($temp) { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -2088,13 +2322,13 @@ function Export-Saves {
     $data = Get-SavesDataDir $b
     $profiles = Get-ProfileDirs $data
     if ($profiles.Count -eq 0) {
-        [System.Windows.MessageBox]::Show((T 'msg.savesNone'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.savesNone')) 'info' 5
         return
     }
     $profile = $profiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     $saves = Join-Path $profile.FullName 'saves'
     if (-not (Test-Path -LiteralPath $saves)) {
-        [System.Windows.MessageBox]::Show((T 'msg.savesNone'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.savesNone')) 'info' 5
         return
     }
     Add-Type -AssemblyName System.Windows.Forms
@@ -2114,11 +2348,11 @@ function Export-Saves {
         Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $dlg.FileName -Force
         Add-Log ((T 'msg.savesExportDone') + $dlg.FileName)
         $ui.TxtSavesStatus.Text = (T 'msg.savesExportDone') + (Split-Path -Leaf $dlg.FileName)
-        [System.Windows.MessageBox]::Show(((T 'msg.savesExportDone') + "`n`n$($dlg.FileName)"), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') (((T 'msg.savesExportDone') + "`n`n$($dlg.FileName)")) 'info' 5
         try { Start-Process explorer.exe "/select,`"$($dlg.FileName)`"" } catch { }
     } catch {
         Add-Log ((T 'msg.savesExportFail') + $_.Exception.Message)
-        [System.Windows.MessageBox]::Show(((T 'msg.savesExportFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        Show-Notification (T 'app.title') (((T 'msg.savesExportFail') + $_.Exception.Message)) 'error' 10
     } finally {
         Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -2130,7 +2364,7 @@ function Open-SavesFolder {
     if ($data -and (Test-Path -LiteralPath $data)) {
         Start-Process explorer.exe $data
     } else {
-        [System.Windows.MessageBox]::Show((T 'msg.savesNone'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.savesNone')) 'info' 5
     }
 }
 
@@ -2191,8 +2425,8 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
         $pre = if ($rel.prerelease) { ' (pre-release)' } else { '' }
         Add-Log "Ultima release$pre`: $tag"
         if ($Prompt -and $tag -and $url -and -not ($b.precompiled -and $script:buildId -eq 'larp')) {
-            $ans = [System.Windows.MessageBox]::Show("Ultima release $tag per $($b.name).`n`nAprire la pagina?", 'Spectre Launcher VI - Aggiornamento', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Information)
-            if ($ans -eq [System.Windows.MessageBoxResult]::Yes) { Start-Process $url }
+            $ans = Show-Confirm (T 'app.title') ((T 'confirm.openRelease') -f $tag, $b.name)
+            if ($ans -eq 'Yes') { Start-Process $url }
         }
     } catch { Add-Log ("Release check: " + $_.Exception.Message) }
     if ($Fetch -and -not $b.precompiled) {
@@ -2233,8 +2467,8 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
             else {
                 Add-Log ((T 'msg.precompiledNew') -f $installed, $tag)
                 if ($Prompt -and $b.precompiled -and $script:buildId -eq 'larp') {
-                    $ans = [System.Windows.MessageBox]::Show("Aggiornamento LARP disponibile: $tag (installato $installed).`n`nAggiornare ora? Salvataggi, cache e impostazioni restano.", 'Spectre Launcher VI - LARP', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
-                    if ($ans -eq [System.Windows.MessageBoxResult]::Yes) { Install-LarpRuntime }
+                    $ans = Show-Confirm (T 'app.title') ((T 'confirm.larpUpdate') -f $tag, $installed)
+                    if ($ans -eq 'Yes') { Install-LarpRuntime }
                 }
             }
         } else { Add-Log (T 'msg.precompiled') }
@@ -2387,7 +2621,7 @@ function Start-SelectedGame {
             Start-Process powershell -ArgumentList $psArgs -WorkingDirectory $rt -WindowStyle Hidden
         } else {
             $cmd = Join-Path $rt $launchFile
-            if (-not (Test-Path -LiteralPath $cmd)) { Add-Log (T 'msg.larpMissing'); [System.Windows.MessageBox]::Show((T 'msg.larpMissing'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null; return }
+            if (-not (Test-Path -LiteralPath $cmd)) { Add-Log (T 'msg.larpMissing'); Show-Notification (T 'app.title') ((T 'msg.larpMissing')) 'warning' 8; return }
             Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "`"$cmd`"" -WorkingDirectory $rt -WindowStyle Hidden
         }
         Add-Log "Avvio $($b.name) ($console)..."
@@ -2400,8 +2634,8 @@ function Start-SelectedGame {
 
 function Clear-Caches {
     $b = Get-Build
-    $ans = [System.Windows.MessageBox]::Show("Cancellare shader, pipeline e immagini di $($b.name)?`n`nSalvataggi e impostazioni restano.", 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
-    if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+    $ans = Show-Confirm (T 'app.title') ((T 'confirm.clearCaches') -f $b.name)
+    if ($ans -ne 'Yes') { return }
     $targets = @()
     $homePath = Get-HomePath $b
     if ($homePath) { foreach ($s in @('shaders','pipelines','images')) { $targets += (Join-Path $homePath (Join-Path $b.cache $s)) } }
@@ -2435,7 +2669,7 @@ function Rebuild-Selected {
 function Compile-Selected {
     $b = Get-Build
     if ($b.precompiled) { Add-Log (T 'msg.precompiled'); return }
-    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { [System.Windows.MessageBox]::Show('Chiudi prima il gioco.', 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null; return }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Show-Notification (T 'app.title') (T 'msg.closeGameFirst') 'warning' 8; return }
     if ($script:buildProc -and -not $script:buildProc.HasExited) { Add-Log 'Compilazione gia in corso.'; return }
     $manifest = Get-ManifestPath $b
     if (-not (Test-Path -LiteralPath $manifest)) { Add-Log 'Cargo.toml assente: build non compilabile automaticamente.'; return }
@@ -2487,7 +2721,7 @@ function Set-CustomSourceTag($b, [string]$tag) {
 }
 
 function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
-    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.closeGameFirst'); return }
     $chan = if ([string]$b.channel -eq 'pre') { 'pre-release/RC' } else { 'stabile' }
     Add-Log "Aggiorno $($b.name) dal canale $chan..."
     $zip = ''
@@ -2541,12 +2775,12 @@ function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
 function Install-ReleaseFromLink {
     $b = Get-Build
     if (-not $b -or -not $b.custom) {
-        [System.Windows.MessageBox]::Show((T 'msg.releaseOnlyCustom'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.releaseOnlyCustom')) 'warning' 8
         return
     }
     $text = ([string]$ui.TxtReleaseUrl.Text).Trim()
     if (-not $text) {
-        [System.Windows.MessageBox]::Show((T 'msg.releaseUrlInvalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.releaseUrlInvalid')) 'warning' 8
         return
     }
     $tag = ''
@@ -2559,12 +2793,12 @@ function Install-ReleaseFromLink {
     } elseif ($text -match '^[A-Za-z0-9._-]+$') {
         $tag = $text
     } else {
-        [System.Windows.MessageBox]::Show((T 'msg.releaseUrlInvalid'), 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.releaseUrlInvalid')) 'warning' 8
         return
     }
     if ($owner -and $b.updateRepo -and ("$owner/$repoName" -ne [string]$b.updateRepo)) {
-        $ans = [System.Windows.MessageBox]::Show(((T 'msg.releaseRepoMismatch') -f "$owner/$repoName", [string]$b.updateRepo), 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
-        if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        $ans = Show-Confirm (T 'app.title') (((T 'msg.releaseRepoMismatch') -f "$owner/$repoName", [string]$b.updateRepo))
+        if ($ans -ne 'Yes') { return }
     }
     try {
         Add-Log "Installo la release/tag $tag per $($b.name)..."
@@ -2580,15 +2814,15 @@ function Install-ReleaseFromLink {
         Update-Status
     } catch {
         Add-Log ((T 'msg.releaseInstallFail') + $_.Exception.Message)
-        [System.Windows.MessageBox]::Show(((T 'msg.releaseInstallFail') + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        Show-Notification (T 'app.title') (((T 'msg.releaseInstallFail') + $_.Exception.Message)) 'error' 10
     }
 }
 
 function Install-BogdyBuild($b) {
     if (-not $b) { return }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
-        Add-Log "Chiudi $($b.name) prima di aggiornare."
-        [System.Windows.MessageBox]::Show("Chiudi $($b.name) prima di aggiornare.", 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Add-Log ((T 'msg.closeForUpdate') -f $b.name)
+        Show-Notification (T 'app.title') ((T 'msg.closeForUpdate') -f $b.name) 'warning' 8
         return
     }
     Add-Log "Download $($b.name)..."
@@ -2654,10 +2888,10 @@ function Install-BogdyBuild($b) {
         Set-Bar 100; Pump
         Add-Log "$($b.name) aggiornato: $tag ($relExe)"
         Update-Status
-        [System.Windows.MessageBox]::Show("$($b.name) aggiornato a $tag.`n`nIl primo avvio puo' richiedere alcuni minuti per la preparazione shader.", 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.bogdyUpdated') -f $b.name, $tag) 'info' 8
     } catch {
         Add-Log ("$($b.name): " + $_.Exception.Message)
-        [System.Windows.MessageBox]::Show(("Aggiornamento $($b.name) non riuscito: " + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        Show-Notification (T 'app.title') (((T 'msg.updateFail') -f $b.name) + $_.Exception.Message) 'error' 10
         Set-Bar 0
     } finally {
         if ($zip) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
@@ -2678,7 +2912,7 @@ function Prepare-Selected {
         return
     }
     if ($b.custom) {
-        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
+        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.closeGameFirst'); return }
         $repo = Get-RepoPath $b
         $rel = $null
         try { $rel = Get-LatestRelease $b } catch { }
@@ -2731,9 +2965,9 @@ function Prepare-Selected {
         return
     }
     if ($b.launchMode -eq 'script') {
-        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
-        $ans = [System.Windows.MessageBox]::Show("Aggiorna, ricompila se serve, traduci e scalda $($b.name)?`n`nPuo' richiedere 15-40 minuti.", 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
-        if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.closeGameFirst'); return }
+        $ans = Show-Confirm (T 'app.title') ((T 'confirm.prepare') -f $b.name)
+        if ($ans -ne 'Yes') { return }
         $script:updateStatusPath = Join-Path (Get-HomePath $b) 'update-status.txt'
         if (Test-Path -LiteralPath $script:updateStatusPath) { Remove-Item -LiteralPath $script:updateStatusPath -Force -ErrorAction SilentlyContinue }
         $script:lastUpdateMsg = ''
@@ -2742,7 +2976,7 @@ function Prepare-Selected {
         $script:updateTimer.Start()
         Add-Log 'Aggiorna & Prepara: avviato.'
     } else {
-        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log 'Chiudi prima il gioco.'; return }
+        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.closeGameFirst'); return }
         Add-Log 'LARP: aggiorno il sorgente e ricompilo.'
         $repo = Get-RepoPath $b
         if ($git) {
@@ -2797,7 +3031,7 @@ function Close-SelectedGame {
     $still = Get-Process -Name $b.process -ErrorAction SilentlyContinue
     if ($still) {
         Add-Log (T 'msg.larpClose')
-        [System.Windows.MessageBox]::Show((T 'msg.larpClose'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.larpClose')) 'info' 5
     }
 }
 
@@ -2816,8 +3050,8 @@ function Install-LarpRuntime($b = $null) {
     if (-not $b) { $b = $script:cfg.builds.larp }
     if (-not $b) { Add-Log 'Build LARP non configurata.'; return }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
-        Add-Log "Chiudi $($b.name) prima di aggiornare il runtime."
-        [System.Windows.MessageBox]::Show("Chiudi $($b.name) prima di aggiornare il runtime.", 'Spectre Launcher VI', 'OK', 'Warning') | Out-Null
+        Add-Log ((T 'msg.closeForRuntime') -f $b.name)
+        Show-Notification (T 'app.title') ((T 'msg.closeForRuntime') -f $b.name) 'warning' 8
         return
     }
     Add-Log "Download runtime $($b.name)..."
@@ -2916,10 +3150,10 @@ function Install-LarpRuntime($b = $null) {
         Add-Log "Runtime $($b.name) aggiornato: $tag ($rt)"
         Add-Log "Backup configurazioni precedenti: $bk"
         Update-Status
-        [System.Windows.MessageBox]::Show("$($b.name) aggiornato a $tag.`n`nSalvataggi, cache e impostazioni sono stati preservati.", 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.runtimeUpdated') -f $b.name, $tag) 'info' 8
     } catch {
         Add-Log ("Runtime $($b.name): " + $_.Exception.Message)
-        [System.Windows.MessageBox]::Show(("Aggiornamento $($b.name) non riuscito: " + $_.Exception.Message), 'Spectre Launcher VI', 'OK', 'Error') | Out-Null
+        Show-Notification (T 'app.title') (((T 'msg.updateFail') -f $b.name) + $_.Exception.Message) 'error' 10
         Set-Bar 0
     } finally {
         if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
@@ -2934,17 +3168,19 @@ function Patch-Paging {
     try {
         Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
         Add-Log (T 'msg.pagingApplied')
-        [System.Windows.MessageBox]::Show((T 'msg.pagingApplied'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null
+        Show-Notification (T 'app.title') ((T 'msg.pagingApplied')) 'info' 5
         Update-Status
     } catch { Add-Log ('Paging: ' + $_.Exception.Message) }
 }
 
-function Check-LauncherUpdate {
+function Test-NewerVersion([string]$new, [string]$current) {
+    try { return ([version]$new -gt [version]$current) } catch { return ($new -and $new -ne $current) }
+}
+
+function Get-LauncherUpdateInfo {
     $url = [string]$script:cfg.launcherUpdateUrl
-    if (-not $url) { Add-Log (T 'msg.launcherNoUrl'); [System.Windows.MessageBox]::Show((T 'msg.launcherNoUrl'), 'Spectre Launcher VI', 'OK', 'Information') | Out-Null; return }
+    if (-not $url) { return [pscustomobject]@{ Version = ''; Url = ''; Sha256 = ''; Error = (T 'msg.launcherNoUrl') } }
     try {
-        # raw.githubusercontent.com/main puo' essere servito da cache CDN anche per minuti.
-        # Risolvo il commit corrente di main e leggo il manifest a quel commit (immutabile).
         $fetchUrl = $url
         if ($url -match '^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$') {
             $owner = $Matches[1]; $repoName = $Matches[2]; $branch = $Matches[3]; $path = $Matches[4]
@@ -2957,37 +3193,118 @@ function Check-LauncherUpdate {
         $fetchUrl = $fetchUrl + $sep + 'cb=' + [guid]::NewGuid().ToString('N')
         $resp = Invoke-RestMethod -Uri $fetchUrl -Headers @{ 'User-Agent'='Spectre-Launcher-VI'; 'Cache-Control'='no-cache'; 'Pragma'='no-cache' } -TimeoutSec 15
         if ($resp -is [string]) { $m = $resp.TrimStart([char]0xFEFF) | ConvertFrom-Json } else { $m = $resp }
-        $new = [string]$m.version
-        if ($new -and $new -ne [string]$script:cfg.launcherVersion) {
-            Add-Log ((T 'msg.launcherAvailable') + " $new")
-            $ans = [System.Windows.MessageBox]::Show("Launcher $new disponibile (attuale $($script:cfg.launcherVersion)).`n`nAggiornare ora?", 'Spectre Launcher VI', [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
-            if ($ans -eq [System.Windows.MessageBoxResult]::Yes -and $m.url) {
-                $zip = Join-Path $env:TEMP 'spectre-launcher-update.zip'
-                Invoke-WebRequest -Uri $m.url -OutFile $zip -UseBasicParsing -TimeoutSec 300
-                if ($m.sha256) {
-                    $h = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-                    if ($h -ne [string]$m.sha256) { throw 'sha256 non corrisponde' }
-                }
-                $tmp = Join-Path $env:TEMP ('spectre-launcher-' + [guid]::NewGuid().ToString('N'))
-                Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
-                $stage = Join-Path $env:TEMP ('spectre-update-stage-' + [guid]::NewGuid().ToString('N'))
-                New-Item -ItemType Directory -Force -Path $stage | Out-Null
-                Copy-Item -Path (Join-Path $tmp '*') -Destination $stage -Recurse -Force
-                Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-                $updater = Join-Path $root 'APPLY-UPDATE.ps1'
-                if (-not (Test-Path -LiteralPath $updater)) {
+        return [pscustomobject]@{ Version = [string]$m.version; Url = [string]$m.url; Sha256 = [string]$m.sha256; Error = '' }
+    } catch {
+        return [pscustomobject]@{ Version = ''; Url = ''; Sha256 = ''; Error = $_.Exception.Message }
+    }
+}
+
+function Start-LauncherUpdate($info) {
+    if (-not $info -or -not $info.Url) {
+        Show-Notification (T 'launcher.title') (T 'launcher.updateFail') 'error' 10
+        return
+    }
+    Add-Log ((T 'launcher.downloading') -f $info.Version)
+    Show-Notification (T 'launcher.title') ((T 'launcher.downloading') -f $info.Version) 'info' 30
+    try {
+        $zip = Join-Path $env:TEMP 'spectre-launcher-update.zip'
+        Invoke-WebRequest -Uri $info.Url -OutFile $zip -UseBasicParsing -TimeoutSec 300
+        if ($info.Sha256) {
+            $h = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+            if ($h -ne [string]$info.Sha256) { throw 'sha256 non corrisponde' }
+        }
+        $tmp = Join-Path $env:TEMP ('spectre-launcher-' + [guid]::NewGuid().ToString('N'))
+        Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+        $stage = Join-Path $env:TEMP ('spectre-update-stage-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Force -Path $stage | Out-Null
+        Copy-Item -Path (Join-Path $tmp '*') -Destination $stage -Recurse -Force
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        $updater = Join-Path $root 'APPLY-UPDATE.ps1'
+        if (-not (Test-Path -LiteralPath $updater)) {
+            try { Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/APPLY-UPDATE.ps1' -OutFile $updater -UseBasicParsing -TimeoutSec 30 } catch { }
+        }
+        if (-not (Test-Path -LiteralPath $updater)) { throw 'APPLY-UPDATE.ps1 non disponibile' }
+        Add-Log (T 'launcher.ready')
+        Show-Notification (T 'launcher.title') (T 'launcher.ready') 'success' 4
+        Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$updater`" -Root `"$root`" -Stage `"$stage`" -Version `"$($info.Version)`" -WaitPid $PID" -WindowStyle Hidden
+        Start-Sleep -Milliseconds 600
+        $win.Close()
+    } catch {
+        Add-Log ((T 'launcher.updateFail') + $_.Exception.Message)
+        Show-Notification (T 'launcher.title') ((T 'launcher.updateFail') + $_.Exception.Message) 'error' 12
+    }
+}
+
+function Check-LauncherUpdate {
+    $info = Get-LauncherUpdateInfo
+    if ($info.Error) {
+        Add-Log ((T 'launcher.updateFail') + $info.Error)
+        Show-Notification (T 'launcher.title') ((T 'launcher.updateFail') + $info.Error) 'error' 10
+        return
+    }
+    $new = [string]$info.Version
+    if ($new -and (Test-NewerVersion $new ([string]$script:cfg.launcherVersion))) {
+        Add-Log ((T 'msg.launcherAvailable') + " $new")
+        $script:pendingLauncherUpdate = $info
+        Show-Notification (T 'launcher.title') ("Launcher $new disponibile (attuale $($script:cfg.launcherVersion)).") 'info' 20 (T 'launcher.updateNow') { Start-LauncherUpdate $script:pendingLauncherUpdate }
+    } else {
+        Add-Log (T 'msg.launcherUpToDate')
+        Show-Notification (T 'launcher.title') (T 'msg.launcherUpToDate') 'success' 4
+    }
+}
+
+function Start-AutoUpdateCheck {
+    if ($script:autoUpdateJob) { return }
+    $url = [string]$script:cfg.launcherUpdateUrl
+    if (-not $url) { return }
+    try {
+        $script:autoUpdateJob = Start-Job -ScriptBlock {
+            param($u)
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                $h = @{ 'User-Agent'='Spectre-Launcher-VI'; 'Accept'='application/vnd.github+json' }
+                $fetchUrl = $u
+                if ($u -match '^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$') {
+                    $owner = $Matches[1]; $repoName = $Matches[2]; $branch = $Matches[3]; $path = $Matches[4]
                     try {
-                        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/APPLY-UPDATE.ps1' -OutFile $updater -UseBasicParsing -TimeoutSec 30
+                        $ci = Invoke-RestMethod -Uri "https://api.github.com/repos/$owner/$repoName/commits/$branch" -Headers $h -TimeoutSec 10
+                        if ($ci.sha) { $fetchUrl = "https://raw.githubusercontent.com/$owner/$repoName/$($ci.sha)/$path" }
                     } catch { }
                 }
-                if (-not (Test-Path -LiteralPath $updater)) { throw 'APPLY-UPDATE.ps1 non disponibile' }
-                Add-Log 'Aggiornamento pronto: chiudo e applico...'
-                Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$updater`" -Root `"$root`" -Stage `"$stage`" -Version `"$new`" -WaitPid $PID" -WindowStyle Hidden
-                Start-Sleep -Milliseconds 500
-                $win.Close()
+                $sep = if ($fetchUrl.Contains('?')) { '&' } else { '?' }
+                $fetchUrl = $fetchUrl + $sep + 'cb=' + [guid]::NewGuid().ToString('N')
+                $r = Invoke-RestMethod -Uri $fetchUrl -Headers @{ 'User-Agent'='Spectre-Launcher-VI'; 'Cache-Control'='no-cache'; 'Pragma'='no-cache' } -TimeoutSec 15
+                if ($r -is [string]) { $r = $r.TrimStart([char]0xFEFF) | ConvertFrom-Json }
+                [pscustomobject]@{ Version = [string]$r.version; Url = [string]$r.url; Sha256 = [string]$r.sha256; Error = '' }
+            } catch {
+                [pscustomobject]@{ Version = ''; Url = ''; Sha256 = ''; Error = $_.Exception.Message }
             }
-        } else { Add-Log (T 'msg.launcherUpToDate') }
-    } catch { Add-Log ('Launcher update: ' + $_.Exception.Message) }
+        } -ArgumentList $url
+    } catch {
+        Add-Log ('Auto update: ' + $_.Exception.Message)
+        return
+    }
+    $script:autoUpdateTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $script:autoUpdateTimer.Interval = [TimeSpan]::FromSeconds(1)
+    $script:autoUpdateTimer.Add_Tick({
+        if (-not $script:autoUpdateJob) { $script:autoUpdateTimer.Stop(); return }
+        if ($script:autoUpdateJob.State -notin @('Completed', 'Failed')) { return }
+        $res = $null
+        try { $res = @($script:autoUpdateJob | Receive-Job -ErrorAction SilentlyContinue) | Select-Object -First 1 } catch { }
+        Remove-Job $script:autoUpdateJob -Force -ErrorAction SilentlyContinue
+        $script:autoUpdateJob = $null
+        $script:autoUpdateTimer.Stop()
+        if (-not $res -or $res.Error) {
+            if ($res -and $res.Error) { Add-Log ('Auto update: ' + $res.Error) }
+            return
+        }
+        if ($res.Version -and (Test-NewerVersion $res.Version ([string]$script:cfg.launcherVersion))) {
+            Add-Log ((T 'msg.launcherAvailable') + " $($res.Version)")
+            $script:pendingLauncherUpdate = $res
+            Show-Notification (T 'launcher.title') ("Launcher $($res.Version) disponibile (attuale $($script:cfg.launcherVersion)).") 'info' 20 (T 'launcher.updateNow') { Start-LauncherUpdate $script:pendingLauncherUpdate }
+        }
+    })
+    $script:autoUpdateTimer.Start()
 }
 
 # Timers
@@ -3169,6 +3486,7 @@ $statusTimer.Start()
 $win.Add_Loaded({
     try { $win.Activate() | Out-Null; $win.Topmost = $true; $win.Topmost = $false; $win.Focus() | Out-Null } catch { }
     Ensure-GameDir
+    try { Start-AutoUpdateCheck } catch { }
 })
 
 if ($Test) {

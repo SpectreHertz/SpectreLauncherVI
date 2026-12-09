@@ -552,6 +552,7 @@
             </StackPanel>
           </Grid>
           </ScrollViewer>
+          <StackPanel x:Name="ToastStack" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,8" Width="380"/>
         </Grid>
 
         <ProgressBar x:Name="Bar" Grid.Row="2" Style="{StaticResource Bar}" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="0"/>
@@ -559,6 +560,13 @@
           <TextBox x:Name="Log" Background="Transparent" BorderThickness="0" Foreground="#CFCBE6" FontFamily="Consolas" FontSize="11"
                    IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" TextWrapping="Wrap"/>
         </Border>
+
+        <Grid x:Name="ModalHost" Grid.RowSpan="4" Background="#B0000000" Visibility="Collapsed" Panel.ZIndex="100">
+          <Border x:Name="ModalCard" Background="#F21B1730" BorderBrush="#44FFFFFF" BorderThickness="1" CornerRadius="14" Padding="22,18"
+                  Width="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel x:Name="ModalContent"/>
+          </Border>
+        </Grid>
       </Grid>
     </Grid>
   </Border>
