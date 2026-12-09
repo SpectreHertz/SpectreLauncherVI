@@ -1,6 +1,6 @@
 {
-    "version":  "2.7.4",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.7.4/SpectreLauncherVI-launcher.zip",
-    "sha256":  "B92B637DA83D034FD6CCBB1444FFDF33DD7A4C789B79D1CBD50E8F1D1CA6B2CC",
-    "notes":  "Dispatcher unhandled exception guard e timer protetto."
+    "version":  "2.7.5",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.7.5/SpectreLauncherVI-launcher.zip",
+    "sha256":  "A72FD3CBBB99C9083F4D31CB9E72CB8F3814100A1F7CA04E5A67D7EEE8794136",
+    "notes":  "Avatar Jason/Lucia e crash guard."
 }

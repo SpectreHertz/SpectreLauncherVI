@@ -426,15 +426,17 @@
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,0,0,0">
                     <StackPanel Margin="0,0,12,0" ToolTip="Jason">
-                      <Border Width="44" Height="44" CornerRadius="22" Background="#FF2F8F9D" BorderBrush="#66FFFFFF" BorderThickness="1">
-                        <TextBlock Text="J" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                      </Border>
+                      <Grid Width="44" Height="44">
+                        <Ellipse x:Name="ImgJason" Width="44" Height="44" Fill="#FF2F8F9D" Stroke="#66FFFFFF" StrokeThickness="1"/>
+                        <TextBlock x:Name="TxtAvatarJason" Text="J" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Grid>
                       <TextBlock Text="Jason" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                     </StackPanel>
                     <StackPanel ToolTip="Lucia">
-                      <Border Width="44" Height="44" CornerRadius="22" Background="#FFFF7A3D" BorderBrush="#66FFFFFF" BorderThickness="1">
-                        <TextBlock Text="L" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                      </Border>
+                      <Grid Width="44" Height="44">
+                        <Ellipse x:Name="ImgLucia" Width="44" Height="44" Fill="#FFFF7A3D" Stroke="#66FFFFFF" StrokeThickness="1"/>
+                        <TextBlock x:Name="TxtAvatarLucia" Text="L" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Grid>
                       <TextBlock Text="Lucia" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                     </StackPanel>
                   </StackPanel>
