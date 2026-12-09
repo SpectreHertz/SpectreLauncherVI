@@ -1,6 +1,6 @@
 {
-    "version":  "2.6.0",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.6.0/SpectreLauncherVI-launcher.zip",
-    "sha256":  "B897058B63351FBEFC3EA06827F542CEE0D842512B6BD651DA059A35CCD5C129",
-    "notes":  "Auto build update, preset/gruppi, restore backup."
+    "version":  "2.6.1",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.6.1/SpectreLauncherVI-launcher.zip",
+    "sha256":  "C82792F11E9BC4B88E5C1C123CE620FD90F058FE35E2B17A4E28FB9C77A6E5D1",
+    "notes":  "Splash screen pre-avvio."
 }

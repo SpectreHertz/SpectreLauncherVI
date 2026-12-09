@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.6.0'
+$script:appVersion = '2.6.1'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -168,7 +168,104 @@ try {
     if ($needSync) { $script:cfg.launcherVersion = $script:appVersion; Save-Config }
 } catch { }
 
+# ----- Splash pre-avvio -----
+$script:splash = New-Object System.Windows.Window
+$script:splash.Title = 'Spectre Launcher VI'
+$script:splash.Width = 480
+$script:splash.Height = 260
+$script:splash.WindowStyle = 'None'
+$script:splash.AllowsTransparency = $true
+$script:splash.Background = [System.Windows.Media.Brushes]::Transparent
+$script:splash.WindowStartupLocation = 'CenterScreen'
+$script:splash.Topmost = $true
+$script:splash.ShowInTaskbar = $false
+$script:splash.ResizeMode = 'NoResize'
+$splashBorder = New-Object System.Windows.Controls.Border
+$splashBorder.CornerRadius = '16'
+$splashBorder.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#44FFFFFF')
+$splashBorder.BorderThickness = '1'
+$sbg = New-Object System.Windows.Media.LinearGradientBrush
+$sbg.StartPoint = New-Object System.Windows.Point(0, 0)
+$sbg.EndPoint = New-Object System.Windows.Point(1, 1)
+$sbg.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString('#1B1730'), 0)))
+$sbg.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString('#0B0A14'), 1)))
+$splashBorder.Background = $sbg
+$shadow = New-Object System.Windows.Media.Effects.DropShadowEffect
+$shadow.Color = [System.Windows.Media.Colors]::Black
+$shadow.BlurRadius = 28
+$shadow.ShadowDepth = 0
+$shadow.Opacity = 0.55
+$splashBorder.Effect = $shadow
+$splashStack = New-Object System.Windows.Controls.StackPanel
+$splashStack.Margin = '30,26,30,22'
+$titleRow = New-Object System.Windows.Controls.StackPanel
+$titleRow.Orientation = 'Horizontal'
+foreach ($part in @(@('SPECTRE', '#FFFFFF'), @(' LAUNCHER ', '#FF3D8B'), @('VI', '#FFB15C'))) {
+    $tb = New-Object System.Windows.Controls.TextBlock
+    $tb.Text = $part[0]
+    $tb.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($part[1])
+    $tb.FontFamily = 'Segoe UI'
+    $tb.FontSize = 26
+    $tb.FontWeight = 'Bold'
+    [void]$titleRow.Children.Add($tb)
+}
+$sub = New-Object System.Windows.Controls.TextBlock
+$sub.Text = 'Avvio in corso...'
+$sub.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+$sub.FontFamily = 'Segoe UI'
+$sub.FontSize = 12
+$sub.Margin = '0,8,0,22'
+$track = New-Object System.Windows.Controls.Border
+$track.Width = 400
+$track.Height = 6
+$track.CornerRadius = '3'
+$track.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FFFFFF')
+$bar = New-Object System.Windows.Controls.Border
+$bar.Width = 0
+$bar.Height = 6
+$bar.CornerRadius = '3'
+$bar.HorizontalAlignment = 'Left'
+$bar.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FF3D8B')
+$track.Child = $bar
+$status = New-Object System.Windows.Controls.TextBlock
+$status.Text = ''
+$status.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CFCBE6')
+$status.FontFamily = 'Segoe UI'
+$status.FontSize = 11
+$status.Margin = '0,10,0,0'
+$ver = New-Object System.Windows.Controls.TextBlock
+$ver.Text = 'v' + $script:appVersion
+$ver.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#6F6A8A')
+$ver.FontFamily = 'Consolas'
+$ver.FontSize = 10
+$ver.HorizontalAlignment = 'Right'
+$ver.Margin = '0,20,0,0'
+[void]$splashStack.Children.Add($titleRow)
+[void]$splashStack.Children.Add($sub)
+[void]$splashStack.Children.Add($track)
+[void]$splashStack.Children.Add($status)
+[void]$splashStack.Children.Add($ver)
+$splashBorder.Child = $splashStack
+$script:splash.Content = $splashBorder
+$script:splashBar = $bar
+$script:splashStatus = $status
+function Update-Splash([int]$pct, [string]$text) {
+    try {
+        $script:splashBar.Width = [Math]::Max(0, [Math]::Min(400, 400 * $pct / 100))
+        $script:splashStatus.Text = $text
+        $script:splash.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Render)
+    } catch { }
+}
+function Close-Splash { try { $script:splash.Close() } catch { } }
+$script:splash.Show()
+$script:splash.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Render)
+Update-Splash 8 'Avvio...'
+Start-Sleep -Milliseconds 250
+Update-Splash 20 'Carico interfaccia...'
+Start-Sleep -Milliseconds 500
+
 $win = [Windows.Markup.XamlReader]::Parse((Get-Content -LiteralPath $xamlPath -Raw))
+Update-Splash 45 'Preparo interfaccia...'
 $bgCandidates = @(
     (Join-Path $root 'assets\background.jpg'),
     (Join-Path $root 'builds\revictory\apps\victory\assets\background.jpg'),
@@ -3983,9 +4080,12 @@ $ui.BtnLangEn.Add_Click({ Apply-Language 'en' })
 Update-BuildButtons
 Update-DefaultBuildList
 Update-CustomList
+Update-Splash 60 'Carico build...'
 Apply-Language $script:lang
+Update-Splash 75 'Carico impostazioni...'
 Show-Page 'home'
 Update-Status
+Update-Splash 90 'Quasi pronto...'
 try { Refresh-LaunchOptions } catch { }
 Add-Log 'Spectre Launcher VI v2 pronto.'
 Add-Log ("Build: " + (Get-Build).name)
@@ -4010,6 +4110,9 @@ if ($Test) {
     $script:testTimer.Add_Tick({ $script:testTimer.Stop(); $win.Close() })
     $script:testTimer.Start()
 }
+Update-Splash 100 'Pronto'
+Start-Sleep -Milliseconds 350
+Close-Splash
 [void]$win.ShowDialog()
 
 
