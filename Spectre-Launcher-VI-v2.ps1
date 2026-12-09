@@ -1,4 +1,4 @@
-param([switch]$Test)
+﻿param([switch]$Test)
 
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.3.0'
+$script:appVersion = '2.3.1'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -81,21 +81,22 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$true
             }
             larp = [pscustomobject]@{
-                name='LARP (AMD)'; repoUrl='https://github.com/iceboerg00/larp-amd'; repo='builds\larp'
+                name='LARP'; repoUrl='https://github.com/iceboerg00/larp-amd'; repo='builds\larp'
                 manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'
                 home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'
                 launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'
                 cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='larpamd'; forceFsr31=$true; preserveLaunch=$true; telemetry=$true
+                gpuVendor='amd'; gpuSwitch=$false
             }
             larpcity = [pscustomobject]@{
-                name='LarpCity (AMD)'; repoUrl='https://github.com/larpcity/larp'; repo='run-larpcity'
+                name='LarpCity'; repoUrl='https://github.com/larpcity/larp'; repo='run-larpcity'
                 manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'
                 home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'
                 launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'
                 cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='larpcity'; assetFilter='windows-amd'; forceFsr31=$false; preserveLaunch=$false
-                telemetry=$true; channelSelect=$true
+                telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true
             }
             bogdy = [pscustomobject]@{
                 name='Victory Bogdy'; repoUrl='https://github.com/ByBogdy/victory-bogdy'; repo='run-bogdy'
@@ -104,27 +105,38 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'
                 cargoPackage=''; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'
-                envData=$true; telemetry=$true; channelSelect=$true
+                envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false
             }
         }
     }
     Save-Config
 }
 if (-not $script:cfg.builds.revictory) { $script:cfg.builds | Add-Member -NotePropertyName revictory -NotePropertyValue ([pscustomobject]@{ name='ReVIctory'; repo='builds\revictory'; manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'; cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'; launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'; updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$true }) -Force }
-if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP (AMD)'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
-if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity (AMD)'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true }) -Force }
-if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true }) -Force }
+if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
+if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true }) -Force }
+if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false }) -Force }
 $buildProps = @{
-    revictory = @{ installer = 'source' }
-    larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true }
-    larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true }
-    bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true }
+    revictory = @{ installer = 'source'; gpuVendor = ''; gpuSwitch = $false }
+    larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true; gpuVendor = 'amd'; gpuSwitch = $false }
+    larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true }
+    bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false }
 }
 foreach ($bid in $buildProps.Keys) {
     $bb = $script:cfg.builds.$bid
     if (-not $bb) { continue }
     foreach ($pk in $buildProps[$bid].Keys) {
         if (-not $bb.PSObject.Properties[$pk]) { $bb | Add-Member -NotePropertyName $pk -NotePropertyValue $buildProps[$bid][$pk] -Force }
+    }
+    if ([string]$bb.name -match ' \(AMD\)$') { $bb.name = ([string]$bb.name -replace ' \(AMD\)$', '') }
+    # LarpCity: riallinea percorsi/filtro al vendor corrente.
+    if ($bid -eq 'larpcity') {
+        if ([string]$bb.gpuVendor -eq 'nvidia') {
+            $bb.repo = 'run-larpcity-nvidia'; $bb.runtime = 'run-larpcity-nvidia'; $bb.home = 'run-larpcity-nvidia'
+            $bb.buildInfo = 'build-info-larpcity-nvidia.txt'; $bb.assetFilter = 'windows-nvidia'
+        } else {
+            $bb.repo = 'run-larpcity'; $bb.runtime = 'run-larpcity'; $bb.home = 'run-larpcity'
+            $bb.buildInfo = 'build-info-larpcity.txt'; $bb.assetFilter = 'windows-amd'
+        }
     }
 }
 Save-Config
@@ -188,7 +200,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','TxtLaunchOptionsStatus','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','BtnSaveImport','BtnSaveExport','BtnSaveFolder','TxtSavesStatus','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','TxtLaunchOptionsStatus','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -203,31 +215,33 @@ $script:i18n = @{
         'build.title'='Seleziona build'; 'build.subtitle'='Scegli quale compatibilita'' usare. Il controllo aggiornamenti segue la build selezionata.'
         'build.revi'='ReVIctory'; 'build.reviDesc'='Fork principale, stabile e testato. Aggiornamenti da ReTerryDavis/ReVIctory.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Fork community per AMD. Aggiornamenti da iceboerg00/larp-amd. Richiede il runtime LARP.'
-        'build.larpcity'='LarpCity (AMD)'; 'build.larpcityDesc'='LarpCity per Windows AMD: release stabile o pre-release/RC da larpcity/larp.'
+        'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity per Windows: release stabile o pre-release/RC, con selettore AMD/NVIDIA.'
         'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: release stabile o pre-release da ByBogdy/victory-bogdy.'
         'build.update'='Aggiorna build'; 'build.manageCustom'='Build custom'
         'build.customUrl'='URL GitHub o ZIP locale'
         'build.check'='Controlla aggiornamenti build'; 'build.compile'='Compila'; 'build.folder'='Apri cartella'
         'build.install'='Installa runtime LARP'; 'build.installDesc'='Scarica e installa la release selezionata (stabile o pre-release) preservando salvataggi, cache e impostazioni.'
-        'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finchÃ© non la elimini.'
+        'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finche'' non la elimini.'
         'build.customAdd'='Aggiungi build'; 'build.customExe'='Imposta exe'; 'build.customDelete'='Elimina'; 'build.customEmpty'='Nessuna build custom.'
+        'build.customCount'='{0} build custom.'
         'build.customAddZip'='Aggiungi da ZIP'
         'msg.customZipPick'='Scegli il file ZIP della build'
         'msg.customZipInvalid'='Lo ZIP non contiene un Cargo.toml ne'' un eseguibile.'
         'build.importDlls'='Importa DLL FSR/DLSS'
         'build.channel'='Canale:'; 'build.channelStable'='Stabile (stable)'; 'build.channelPre'='Pre-release / RC'
         'build.console'='Avvio:'; 'build.consoleS'='Series S'; 'build.consoleX'='Series X'
+        'build.gpu'='GPU:'
         'build.releaseLink'='Link release/tag (facoltativo):'
         'build.installRelease'='Installa release da link'
         'msg.releaseOnlyCustom'='Seleziona una build custom.'
         'msg.releaseUrlInvalid'='Link release/tag non valido. Es: https://github.com/larpcity/larp/releases/tag/v1.2.6-rc.1 oppure solo il tag.'
         'msg.releaseRepoMismatch'='Il link e'' per {0}, ma la build usa {1}. Continuare comunque?'
         'msg.releaseInstallFail'='Installazione release non riuscita: '
-        'msg.dllNotLarp'='Questa build non Ã¨ LARP: le DLL FSR/DLSS si applicano alle build LARP/LarpCity.'
-        'msg.dllManaged'='La build LARP gestita ha giÃ  le DLL. Usa "Importa DLL" su una build custom.'
-        'msg.dllImported'='Librerie FSR/DLSS (piÃ¹ D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sarÃ  disponibile.'
+        'msg.dllNotLarp'='Questa build non e'' LARP: le DLL FSR/DLSS si applicano alle build LARP/LarpCity.'
+        'msg.dllManaged'='La build LARP gestita ha gia'' le DLL. Usa "Importa DLL" su una build custom.'
+        'msg.dllImported'='Librerie FSR/DLSS (piu'' D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sara'' disponibile.'
         'msg.dllImportFail'='Import DLL non riuscito. Serve una build LARP/LarpCity o una release con lo zip FULL.'
-        'msg.dllAlready'='Le DLL FSR/DLSS sono giÃ  presenti e corrette per questa build.'
+        'msg.dllAlready'='Le DLL FSR/DLSS sono gia'' presenti e corrette per questa build.'
         'msg.customUrlInvalid'='Link GitHub non valido. Usa https://github.com/utente/repo.'
         'msg.customCloning'='Clono la build da GitHub...'; 'msg.customCloneFail'='Clone fallito: '
         'msg.customNoBuild'='Nessun Cargo.toml o eseguibile trovato nel repository.'
@@ -238,7 +252,7 @@ $script:i18n = @{
         'msg.customZipUpdate'='Aggiornamento build custom via ZIP GitHub...'
         'saves.title'='Salvataggi'; 'saves.desc'='Importa da una cartella o ZIP (anche un backup) oppure esporta i salvataggi della build selezionata. Per un profilo completo servono sia "saves" sia "storage".'
         'saves.import'='Importa salvataggi'; 'saves.export'='Esporta salvataggi'; 'saves.folder'='Apri cartella'
-        'msg.savesChoose'='Importare da un file ZIP (SÃ¬) o da una cartella (No)?'
+        'msg.savesChoose'='Importare da un file ZIP (Si'') o da una cartella (No)?'
         'msg.savesPickZip'='Scegli il file ZIP dei salvataggi'
         'msg.savesPickFolder'='Scegli la cartella dei salvataggi'
         'msg.savesExportTitle'='Salva lo ZIP dei salvataggi'
@@ -252,7 +266,7 @@ $script:i18n = @{
         'msg.savesNoProfile'='Profilo di salvataggio non trovato. Avvia il gioco almeno una volta, poi reimporta; oppure zippa la cartella del profilo che contiene "saves".'
         'msg.savesStorageMissing'='Manca la cartella "storage": il gioco puo'' vedere il profilo come vuoto e sovrascriverlo. Zippa la cartella profilo completa (che contiene "saves" e "storage") e reimporta.'
         'msg.customToolchain'='Per compilare servono Rust e Visual Studio Build Tools (C++).'
-        'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? PuÃ² richiedere admin, diversi GB e un riavvio.'
+        'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Puo'' richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Installazione prerequisiti non completata.'
         'msg.customCompile'='Compilazione avviata in background.'
         'msg.customExePick'='Scegli l''eseguibile della build.'
@@ -296,6 +310,7 @@ $script:i18n = @{
         'msg.larpClose'='LARP: chiudilo con Alt+F4 o dalla X. Il launcher non forza la chiusura, per non perdere la cache delle pipeline.'
         'log.crash'='CRASH'; 'log.crashMonitor'='Monitor crash attivo: {0} file di log controllati.'
         'log.crashDump'='Nuovo crash dump rilevato: {0}'
+        'log.channel'='Canale aggiornamenti {0}: {1}'
     }
     en = @{
         'app.title'='Spectre Launcher VI'
@@ -307,31 +322,33 @@ $script:i18n = @{
         'build.title'='Select build'; 'build.subtitle'='Choose which compatibility layer to use. The update check follows the selected build.'
         'build.revi'='ReVIctory'; 'build.reviDesc'='Main fork, stable and tested. Updates from ReTerryDavis/ReVIctory.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Community AMD fork. Updates from iceboerg00/larp-amd. Requires the LARP runtime.'
-        'build.larpcity'='LarpCity (AMD)'; 'build.larpcityDesc'='LarpCity for Windows AMD: stable or pre-release/RC from larpcity/larp.'
+        'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity for Windows: stable or pre-release/RC, with an AMD/NVIDIA selector.'
         'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: stable or pre-release from ByBogdy/victory-bogdy.'
         'build.update'='Update build'; 'build.manageCustom'='Custom builds'
         'build.customUrl'='GitHub URL or local ZIP'
         'build.check'='Check build updates'; 'build.compile'='Compile'; 'build.folder'='Open folder'
         'build.install'='Install LARP runtime'; 'build.installDesc'='Downloads and installs the selected release (stable or pre-release), keeping saves, cache and settings.'
-        'build.customTitle'='Custom build'; 'build.customDesc'='Add a GitHub fork: the launcher clones it, detects it, compiles it and prepares cache/data. The build stays in the list until you delete it.'
+        'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finche'' non la elimini.'
         'build.customAdd'='Add build'; 'build.customExe'='Set exe'; 'build.customDelete'='Delete'; 'build.customEmpty'='No custom builds.'
+        'build.customCount'='{0} custom build(s).'
         'build.customAddZip'='Add from ZIP'
         'msg.customZipPick'='Choose the build ZIP file'
         'msg.customZipInvalid'='The ZIP contains neither a Cargo.toml nor an executable.'
         'build.importDlls'='Import FSR/DLSS DLLs'
         'build.channel'='Channel:'; 'build.channelStable'='Stable'; 'build.channelPre'='Pre-release / RC'
         'build.console'='Launch:'; 'build.consoleS'='Series S'; 'build.consoleX'='Series X'
+        'build.gpu'='GPU:'
         'build.releaseLink'='Release/tag link (optional):'
         'build.installRelease'='Install release from link'
         'msg.releaseOnlyCustom'='Select a custom build.'
         'msg.releaseUrlInvalid'='Invalid release/tag link. Example: https://github.com/larpcity/larp/releases/tag/v1.2.6-rc.1 or just the tag.'
         'msg.releaseRepoMismatch'='The link is for {0}, but the build uses {1}. Continue anyway?'
         'msg.releaseInstallFail'='Release install failed: '
-        'msg.dllNotLarp'='This build is not LARP: the FSR/DLSS DLLs apply to LARP/LarpCity builds.'
-        'msg.dllManaged'='The managed LARP build already has the DLLs. Use "Import DLLs" on a custom build.'
-        'msg.dllImported'='FSR/DLSS libraries (plus D3D12 and shader-replace) copied next to larp.exe. Launch the build: frame gen will be available.'
+        'msg.dllNotLarp'='Questa build non e'' LARP: le DLL FSR/DLSS si applicano alle build LARP/LarpCity.'
+        'msg.dllManaged'='La build LARP gestita ha gia'' le DLL. Usa "Importa DLL" su una build custom.'
+        'msg.dllImported'='Librerie FSR/DLSS (piu'' D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sara'' disponibile.'
         'msg.dllImportFail'='DLL import failed. A LARP/LarpCity build or a release with the FULL zip is required.'
-        'msg.dllAlready'='The FSR/DLSS DLLs are already present and correct for this build.'
+        'msg.dllAlready'='Le DLL FSR/DLSS sono gia'' presenti e corrette per questa build.'
         'msg.customUrlInvalid'='Invalid GitHub link. Use https://github.com/user/repo.'
         'msg.customCloning'='Cloning the build from GitHub...'; 'msg.customCloneFail'='Clone failed: '
         'msg.customNoBuild'='No Cargo.toml or executable found in the repository.'
@@ -342,7 +359,7 @@ $script:i18n = @{
         'msg.customZipUpdate'='Updating custom build via GitHub ZIP...'
         'saves.title'='Saves'; 'saves.desc'='Import from a folder or ZIP (even a backup) or export the selected build saves. A full profile needs both "saves" and "storage".'
         'saves.import'='Import saves'; 'saves.export'='Export saves'; 'saves.folder'='Open folder'
-        'msg.savesChoose'='Import from a ZIP file (Yes) or from a folder (No)?'
+        'msg.savesChoose'='Importare da un file ZIP (Si'') o da una cartella (No)?'
         'msg.savesPickZip'='Choose the saves ZIP file'
         'msg.savesPickFolder'='Choose the saves folder'
         'msg.savesExportTitle'='Save the saves ZIP'
@@ -356,7 +373,7 @@ $script:i18n = @{
         'msg.savesNoProfile'='Save profile not found. Start the game once, then import again; or zip the profile folder that contains "saves".'
         'msg.savesStorageMissing'='The "storage" folder is missing: the game may see the profile as empty and overwrite it. Zip the full profile folder (containing both "saves" and "storage") and import again.'
         'msg.customToolchain'='Rust and Visual Studio Build Tools (C++) are required to compile.'
-        'msg.customToolchainInstall'='Missing prerequisites. Install them now with winget? This may require admin, several GB and a restart.'
+        'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Puo'' richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Prerequisite installation did not complete.'
         'msg.customCompile'='Compilation started in the background.'
         'msg.customExePick'='Choose the build executable.'
@@ -400,6 +417,7 @@ $script:i18n = @{
         'msg.larpClose'='LARP: close it with Alt+F4 or the X. The launcher does not force-close it, to avoid losing the pipeline cache.'
         'log.crash'='CRASH'; 'log.crashMonitor'='Crash monitor active: {0} log files watched.'
         'log.crashDump'='New crash dump detected: {0}'
+        'log.channel'='Update channel {0}: {1}'
     }
 }
 
@@ -597,6 +615,14 @@ function Apply-Language([string]$lang) {
             [void]$ui.CmbConsole.Items.Add($dict['build.consoleX'])
             if ($ci -lt 0 -or $ci -gt 1) { $ci = 0 }
             $ui.CmbConsole.SelectedIndex = $ci
+        }
+        if ($ui.CmbGpu) {
+            $gi = $ui.CmbGpu.SelectedIndex
+            $ui.CmbGpu.Items.Clear()
+            [void]$ui.CmbGpu.Items.Add('AMD')
+            [void]$ui.CmbGpu.Items.Add('NVIDIA')
+            if ($gi -lt 0 -or $gi -gt 1) { $gi = 0 }
+            $ui.CmbGpu.SelectedIndex = $gi
         }
     } finally {
         $script:suppressComboEvents = $false
@@ -1028,6 +1054,13 @@ function Update-Status {
                 if ($ui.CmbConsole.SelectedIndex -ne $wantC) { $ui.CmbConsole.SelectedIndex = $wantC }
             }
         }
+        if ($ui.CmbGpu) {
+            $ui.CmbGpu.IsEnabled = [bool]$b.gpuSwitch
+            if ($ui.CmbGpu.Items.Count -ge 2) {
+                $wantG = if ([string]$b.gpuVendor -eq 'nvidia') { 1 } else { 0 }
+                if ($ui.CmbGpu.SelectedIndex -ne $wantG) { $ui.CmbGpu.SelectedIndex = $wantG }
+            }
+        }
     } finally {
         $script:suppressComboEvents = $false
     }
@@ -1041,10 +1074,37 @@ function Update-DefaultBuildList {
         $li = New-Object System.Windows.Controls.ListBoxItem
         $li.Tag = $p.Name
         $sp = New-Object System.Windows.Controls.StackPanel
+        $head = New-Object System.Windows.Controls.StackPanel
+        $head.Orientation = 'Horizontal'
         $t1 = New-Object System.Windows.Controls.TextBlock
         $t1.Text = [string]$p.Value.name
         $t1.FontWeight = 'SemiBold'
         $t1.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
+        [void]$head.Children.Add($t1)
+        $vendor = [string]$p.Value.gpuVendor
+        if ($vendor) {
+            $badge = New-Object System.Windows.Controls.Border
+            $badge.CornerRadius = '4'
+            $badge.Padding = '6,1'
+            $badge.Margin = '8,0,0,0'
+            $badge.VerticalAlignment = 'Center'
+            $bt = New-Object System.Windows.Controls.TextBlock
+            $bt.FontFamily = 'Segoe UI'
+            $bt.FontSize = 9
+            $bt.FontWeight = 'Bold'
+            if ($vendor -eq 'nvidia') {
+                $badge.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#76B900')
+                $bt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#0B0A14')
+                $bt.Text = 'NVIDIA'
+            } else {
+                $badge.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#E64545')
+                $bt.Foreground = [System.Windows.Media.Brushes]::White
+                $bt.Text = 'AMD'
+            }
+            $badge.Child = $bt
+            [void]$head.Children.Add($badge)
+        }
+        [void]$sp.Children.Add($head)
         $descKey = switch ($p.Name) {
             'revictory' { 'build.reviDesc' }
             'larp' { 'build.larpDesc' }
@@ -1059,10 +1119,7 @@ function Update-DefaultBuildList {
             $t2.TextWrapping = 'Wrap'
             $t2.Margin = '0,2,0,0'
             $t2.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
-            [void]$sp.Children.Add($t1)
             [void]$sp.Children.Add($t2)
-        } else {
-            [void]$sp.Children.Add($t1)
         }
         $li.Content = $sp
         [void]$ui.LstDefaultBuilds.Items.Add($li)
@@ -1122,11 +1179,34 @@ function Set-SelectedChannel([int]$idx) {
     $b | Add-Member -NotePropertyName channel -NotePropertyValue $val -Force
     Save-Config
     $ch = if ($val -eq 'pre') { 'pre-release/RC' } else { 'stable' }
-    Add-Log ("Canale aggiornamenti $($b.name): $ch")
+    Add-Log ((T 'log.channel') -f $b.name, $ch)
     $want = if ($val -eq 'pre') { 1 } else { 0 }
     foreach ($cmb in @($ui.CmbChannel, $ui.CmbChannelCustom)) {
         if ($cmb -and $cmb.SelectedIndex -ne $want) { $cmb.SelectedIndex = $want }
     }
+}
+
+function Set-SelectedGpu([int]$idx) {
+    if ($script:suppressComboEvents) { return }
+    $b = Get-Build
+    if (-not $b -or -not $b.gpuSwitch) { return }
+    $vendor = if ($idx -eq 1) { 'nvidia' } else { 'amd' }
+    if ([string]$b.gpuVendor -eq $vendor) { return }
+    $b | Add-Member -NotePropertyName gpuVendor -NotePropertyValue $vendor -Force
+    if ([string]$b.installer -eq 'larpcity' -or $script:buildId -eq 'larpcity') {
+        if ($vendor -eq 'nvidia') {
+            $b.repo = 'run-larpcity-nvidia'; $b.runtime = 'run-larpcity-nvidia'; $b.home = 'run-larpcity-nvidia'
+            $b.buildInfo = 'build-info-larpcity-nvidia.txt'; $b.assetFilter = 'windows-nvidia'
+        } else {
+            $b.repo = 'run-larpcity'; $b.runtime = 'run-larpcity'; $b.home = 'run-larpcity'
+            $b.buildInfo = 'build-info-larpcity.txt'; $b.assetFilter = 'windows-amd'
+        }
+    }
+    Save-Config
+    Update-DefaultBuildList
+    Update-Status
+    try { Refresh-LaunchOptions } catch { }
+    Add-Log ("GPU $($b.name): $($vendor.ToUpperInvariant())")
 }
 
 function Expand-RepoArchive([string]$repoUrl, [string]$dest, [string]$ref = 'HEAD') {
@@ -1223,7 +1303,7 @@ function Update-CustomList {
         if ($p.Name -eq $script:buildId) { $li.IsSelected = $true }
     }
     if ($customs.Count -eq 0) { $ui.TxtCustomStatus.Text = T 'build.customEmpty' }
-    else { $ui.TxtCustomStatus.Text = "$($customs.Count) build custom." }
+    else { $ui.TxtCustomStatus.Text = (T 'build.customCount') -f $customs.Count }
 }
 
 function Get-AvviaScriptRel {
@@ -1972,6 +2052,16 @@ function Open-SavesFolder {
     }
 }
 
+function Test-ReleaseAssetName([string]$name, $b) {
+    if (-not $b) { return $true }
+    $filter = [string]$b.assetFilter
+    if ($filter -eq 'windows-nvidia') {
+        return ($name -match 'windows') -and ($name -notmatch 'amd|arc|linux|proton')
+    }
+    if (-not $filter) { return $true }
+    return ($name -match [regex]::Escape($filter))
+}
+
 function Get-LatestRelease($b) {
     $repo = [string]$b.updateRepo
     if (-not $repo) { return $null }
@@ -1980,7 +2070,7 @@ function Get-LatestRelease($b) {
     $hasAsset = {
         param($rel)
         if (-not $filter) { return $true }
-        return (@($rel.assets | Where-Object { $_.name -match [regex]::Escape($filter) }).Count -gt 0)
+        return (@($rel.assets | Where-Object { Test-ReleaseAssetName $_.name $b }).Count -gt 0)
     }
     if ([string]$b.channel -eq 'pre') {
         $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=30" -Headers $headers -TimeoutSec 20
@@ -2416,7 +2506,7 @@ function Install-BogdyBuild($b) {
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = [string]$rel.tag_name
         $zips = @($rel.assets | Where-Object { $_.name -match '\.zip$' })
-        if ($b.assetFilter) { $zips = @($zips | Where-Object { $_.name -match [regex]::Escape([string]$b.assetFilter) }) }
+        if ($b.assetFilter) { $zips = @($zips | Where-Object { Test-ReleaseAssetName $_.name $b }) }
         $asset = $zips | Sort-Object { -$_.size } | Select-Object -First 1
         $exeAsset = $rel.assets | Where-Object { $_.name -match '(?i)victory.*\.exe$' } | Select-Object -First 1
         $dest = Get-RepoPath $b
@@ -2645,7 +2735,7 @@ function Install-LarpRuntime($b = $null) {
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = [string]$rel.tag_name
         $assets = @($rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch 'linux|proton' })
-        if ($b.assetFilter) { $assets = @($assets | Where-Object { $_.name -match [regex]::Escape([string]$b.assetFilter) }) }
+        if ($b.assetFilter) { $assets = @($assets | Where-Object { Test-ReleaseAssetName $_.name $b }) }
         $asset = $assets | Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} | Select-Object -First 1
         if (-not $asset) { throw 'nessun asset zip adatto nella release' }
         $tmp = Join-Path $env:TEMP ('larp-runtime-' + [guid]::NewGuid().ToString('N') + '.zip')
@@ -2925,6 +3015,7 @@ $ui.BtnCustomDelete.Add_Click({ Remove-CustomBuild })
 $ui.BtnImportDlls.Add_Click({ Import-Dlls })
 $ui.CmbChannel.Add_SelectionChanged({ Set-SelectedChannel $ui.CmbChannel.SelectedIndex })
 $ui.CmbChannelCustom.Add_SelectionChanged({ Set-SelectedChannel $ui.CmbChannelCustom.SelectedIndex })
+$ui.CmbGpu.Add_SelectionChanged({ Set-SelectedGpu $ui.CmbGpu.SelectedIndex })
 $ui.CmbConsole.Add_SelectionChanged({
     if ($script:suppressComboEvents) { return }
     $b = Get-Build

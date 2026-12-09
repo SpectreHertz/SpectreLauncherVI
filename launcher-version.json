@@ -1,6 +1,6 @@
 {
-    "version":  "2.3.0",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.3.0/SpectreLauncherVI-launcher.zip",
-    "sha256":  "D8677ABBDCDED36028BF1595F38D25F5B9F4D5257F545DCEBED3CF9EBE6A7C10",
-    "notes":  "Build custom e salvataggi separati, launch options, LarpCity e Victory Bogdy nativi."
+    "version":  "2.3.1",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.3.1/SpectreLauncherVI-launcher.zip",
+    "sha256":  "781DCE8486B56E3DDBC22B293F1A3BCB9A75F0A7AB544A04F99C13462E8505B7",
+    "notes":  "Badge AMD/NVIDIA, switch GPU LarpCity, UI piu grande, traduzioni complete."
 }

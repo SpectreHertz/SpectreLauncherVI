@@ -394,9 +394,11 @@
               <TextBlock Style="{StaticResource Desc}" Tag="build.installDesc" Text="" Margin="0,0,0,8"/>
               <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                 <TextBlock Tag="build.channel" Text="Canale:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="CmbChannel" Style="{StaticResource Combo}" Width="210" Margin="0,0,22,0"/>
+                <ComboBox x:Name="CmbChannel" Style="{StaticResource Combo}" Width="190" Margin="0,0,18,0"/>
                 <TextBlock Tag="build.console" Text="Avvio:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="CmbConsole" Style="{StaticResource Combo}" Width="150"/>
+                <ComboBox x:Name="CmbConsole" Style="{StaticResource Combo}" Width="130" Margin="0,0,18,0"/>
+                <TextBlock Tag="build.gpu" Text="GPU:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="CmbGpu" Style="{StaticResource Combo}" Width="130"/>
               </StackPanel>
             </StackPanel>
 
