@@ -40,7 +40,7 @@ if (-not $env:SPECTRE_HOST_ROOT) {
 }
 
 $script:lang = 'it'
-$script:appVersion = '2.7.6'
+$script:appVersion = '2.8.0'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -74,6 +74,10 @@ $script:modalState = @{ Result = '' }
 $script:downloadState = @{ Cancelled = $false }
 $script:autoBuildId = ''
 $script:autoBuildName = ''
+$script:versionCache = @{}
+$script:versionComboBuild = ''
+$script:versionComboCustom = ''
+$script:versionFilling = $false
 $script:dlError = $null
 $script:activeDownloadJob = $null
 $script:downloadCancelled = $false
@@ -328,7 +332,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -365,6 +369,7 @@ $script:i18n = @{
         'msg.customZipInvalid'='Lo ZIP non contiene un Cargo.toml ne'' un eseguibile.'
         'build.importDlls'='Importa DLL FSR/DLSS'
         'build.channel'='Canale:'; 'build.channelStable'='Stabile (stable)'; 'build.channelPre'='Pre-release / RC'
+        'build.version'='Versione:'; 'build.versionAuto'='Auto (ultima)'
         'build.console'='Avvio:'; 'build.consoleS'='Series S'; 'build.consoleX'='Series X'
         'build.gpu'='GPU:'
         'build.releaseLink'='Link release/tag (facoltativo):'
@@ -481,6 +486,8 @@ $script:i18n = @{
         'log.crash'='CRASH'; 'log.crashMonitor'='Monitor crash attivo: {0} file di log controllati.'
         'log.crashDump'='Nuovo crash dump rilevato: {0}'
         'log.channel'='Canale aggiornamenti {0}: {1}'
+        'log.version'='Versione {0}: {1}'
+        'msg.versionFail'='Versioni non disponibili: '
         'download.start'='Scarico {0}...'; 'download.done'='Download completato: {0}'
         'download.cancel'='Annulla'; 'download.cancelled'='Download annullato.'
         'download.shaFail'='Il file scaricato non corrisponde allo SHA256 della release.'
@@ -517,6 +524,7 @@ $script:i18n = @{
         'msg.customZipInvalid'='The ZIP contains neither a Cargo.toml nor an executable.'
         'build.importDlls'='Import FSR/DLSS DLLs'
         'build.channel'='Channel:'; 'build.channelStable'='Stable'; 'build.channelPre'='Pre-release / RC'
+        'build.version'='Version:'; 'build.versionAuto'='Auto (latest)'
         'build.console'='Launch:'; 'build.consoleS'='Series S'; 'build.consoleX'='Series X'
         'build.gpu'='GPU:'
         'build.releaseLink'='Release/tag link (optional):'
@@ -633,6 +641,8 @@ $script:i18n = @{
         'log.crash'='CRASH'; 'log.crashMonitor'='Crash monitor active: {0} log files watched.'
         'log.crashDump'='New crash dump detected: {0}'
         'log.channel'='Update channel {0}: {1}'
+        'log.version'='Version {0}: {1}'
+        'msg.versionFail'='Versions unavailable: '
         'download.start'='Downloading {0}...'; 'download.done'='Download complete: {0}'
         'download.cancel'='Cancel'; 'download.cancelled'='Download cancelled.'
         'download.shaFail'='The downloaded file does not match the release SHA256.'
@@ -1161,6 +1171,8 @@ function Apply-Language([string]$lang) {
         $script:suppressComboEvents = $false
     }
     $script:cfg.language = $lang
+    $script:versionComboBuild = ''
+    $script:versionComboCustom = ''
     Save-Config
     Update-LangButtons
     Update-Status
@@ -1737,6 +1749,20 @@ function Update-Status {
                 }
             }
         }
+        if ($ui.CmbVersion) {
+            if ($script:versionComboBuild -ne [string]$script:buildId) {
+                Fill-VersionCombo $ui.CmbVersion $b
+                $script:versionComboBuild = [string]$script:buildId
+            }
+            Sync-VersionSelection $ui.CmbVersion $b
+        }
+        if ($ui.CmbVersionCustom) {
+            if ($script:versionComboCustom -ne [string]$script:buildId) {
+                Fill-VersionCombo $ui.CmbVersionCustom $b
+                $script:versionComboCustom = [string]$script:buildId
+            }
+            Sync-VersionSelection $ui.CmbVersionCustom $b
+        }
         if ($ui.CmbConsole) {
             $supportsConsole = @('larp', 'victory') -contains [string]$b.process
             $ui.CmbConsole.IsEnabled = $supportsConsole
@@ -1888,6 +1914,9 @@ function Set-SelectedChannel([int]$idx) {
     $current = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
     if ($val -eq $current) { return }
     $b | Add-Member -NotePropertyName channel -NotePropertyValue $val -Force
+    $b | Add-Member -NotePropertyName version -NotePropertyValue '' -Force
+    $script:versionComboBuild = ''
+    $script:versionComboCustom = ''
     Save-Config
     $ch = if ($val -eq 'pre') { 'pre-release/RC' } else { 'stable' }
     Add-Log ((T 'log.channel') -f $b.name, $ch)
@@ -1895,6 +1924,7 @@ function Set-SelectedChannel([int]$idx) {
     foreach ($cmb in @($ui.CmbChannel, $ui.CmbChannelCustom)) {
         if ($cmb -and $cmb.SelectedIndex -ne $want) { $cmb.SelectedIndex = $want }
     }
+    Update-Status
 }
 
 function Set-SelectedGpu([int]$idx) {
@@ -3079,6 +3109,120 @@ function Get-LatestRelease($b) {
     return $rel
 }
 
+function Get-ReleaseList($b) {
+    $repo = [string]$b.updateRepo
+    if (-not $repo) { return @() }
+    $chanKey = if ([string]$b.channel -eq 'pre') { 'all' } else { 'stable' }
+    $key = $repo + '|' + $chanKey + '|' + [string]$b.assetFilter
+    $cached = $script:versionCache[$key]
+    if ($cached -and ((Get-Date) - $cached.At).TotalMinutes -lt 10) { return @($cached.Items) }
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' }
+    $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=50" -Headers $headers -TimeoutSec 20
+    $items = New-Object System.Collections.Generic.List[object]
+    foreach ($r in @($rels)) {
+        if (-not $r -or $r.draft) { continue }
+        if ($chanKey -ne 'all' -and $r.prerelease) { continue }
+        $tag = [string]$r.tag_name
+        if (-not $tag) { continue }
+        if ($tag -match '(?i)linux|proton') { continue }
+        if ([string]$b.assetFilter) {
+            $ok = $false
+            foreach ($a in @($r.assets)) { if (Test-ReleaseAssetName ([string]$a.name) $b) { $ok = $true; break } }
+            if (-not $ok) { continue }
+        }
+        [void]$items.Add([pscustomobject]@{ Tag = $tag; Pre = [bool]$r.prerelease; Date = ([datetime]$r.published_at) })
+    }
+    $sorted = @($items | Sort-Object Date -Descending)
+    $script:versionCache[$key] = @{ At = Get-Date; Items = $sorted }
+    return $sorted
+}
+
+function Get-ReleaseByTag($b, [string]$tag) {
+    if (-not $tag -or -not $b.updateRepo) { return $null }
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' }
+    return (Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/tags/$tag" -Headers $headers -TimeoutSec 20)
+}
+
+function Get-TargetRelease($b) {
+    $tag = [string]$b.version
+    if ($tag) { return (Get-ReleaseByTag $b $tag) }
+    return (Get-LatestRelease $b)
+}
+
+function Sync-VersionSelection($cmb, $b) {
+    if (-not $cmb -or -not $b) { return }
+    $old = $script:suppressComboEvents
+    $script:suppressComboEvents = $true
+    try {
+        $cmb.IsEnabled = [bool]$b.updateRepo
+        $want = [string]$b.version
+        $idx = 0
+        for ($i = 0; $i -lt $cmb.Items.Count; $i++) {
+            $it = $cmb.Items[$i]
+            $tag = ''
+            if ($it -is [System.Windows.Controls.ComboBoxItem]) { $tag = [string]$it.Tag } else { $tag = [string]$it }
+            if ($want -and $tag -eq $want) { $idx = $i; break }
+        }
+        if ($cmb.SelectedIndex -ne $idx) { $cmb.SelectedIndex = $idx }
+    } finally { $script:suppressComboEvents = $old }
+}
+
+function Fill-VersionCombo($cmb, $b) {
+    if (-not $cmb -or -not $b) { return }
+    $old = $script:suppressComboEvents
+    $script:suppressComboEvents = $true
+    $script:versionFilling = $true
+    try {
+        $cmb.Items.Clear()
+        $auto = New-Object System.Windows.Controls.ComboBoxItem
+        $auto.Content = (T 'build.versionAuto')
+        $auto.Tag = ''
+        [void]$cmb.Items.Add($auto)
+        $sel = 0
+        $items = @()
+        if ($b.updateRepo) {
+            try { $items = @(Get-ReleaseList $b) } catch { Add-Log ((T 'msg.versionFail') + $_.Exception.Message) }
+        }
+        $want = [string]$b.version
+        foreach ($it in $items) {
+            $ci = New-Object System.Windows.Controls.ComboBoxItem
+            $ci.Content = if ($it.Pre) { $it.Tag + ' (pre)' } else { $it.Tag }
+            $ci.Tag = $it.Tag
+            [void]$cmb.Items.Add($ci)
+            if ($want -and [string]$it.Tag -eq $want) { $sel = $cmb.Items.Count - 1 }
+        }
+        if ($want -and $sel -eq 0) {
+            $ci = New-Object System.Windows.Controls.ComboBoxItem
+            $ci.Content = $want
+            $ci.Tag = $want
+            [void]$cmb.Items.Add($ci)
+            $sel = $cmb.Items.Count - 1
+        }
+        $cmb.SelectedIndex = $sel
+        $cmb.IsEnabled = [bool]$b.updateRepo
+    } finally {
+        $script:versionFilling = $false
+        $script:suppressComboEvents = $old
+    }
+}
+
+function Set-SelectedVersion($cmb) {
+    if ($script:suppressComboEvents -or $script:versionFilling) { return }
+    $b = Get-Build
+    if (-not $b) { return }
+    $tag = ''
+    if ($cmb -and $cmb.SelectedIndex -ge 0) {
+        $it = $cmb.Items[$cmb.SelectedIndex]
+        if ($it -is [System.Windows.Controls.ComboBoxItem]) { $tag = [string]$it.Tag }
+    }
+    if ($tag -eq [string]$b.version) { return }
+    $b | Add-Member -NotePropertyName version -NotePropertyValue $tag -Force
+    Save-Config
+    $label = if ($tag) { $tag } else { T 'build.versionAuto' }
+    Add-Log ((T 'log.version') -f $b.name, $label)
+    Update-Status
+}
+
 function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
     Add-Log (T 'msg.checking'); Set-Bar 25; Pump
     try {        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -3405,7 +3549,7 @@ function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
         if ($tagOverride) {
             $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/tags/$tagOverride" -Headers @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 20
         } else {
-            $rel = Get-LatestRelease $b
+            $rel = Get-TargetRelease $b
         }
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = if ($tagOverride) { $tagOverride } else { [string]$rel.tag_name }
@@ -3505,7 +3649,7 @@ function Install-BogdyBuild($b) {
     $stage = ''
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rel = Get-LatestRelease $b
+        $rel = Get-TargetRelease $b
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = [string]$rel.tag_name
         $zips = @($rel.assets | Where-Object { $_.name -match '\.zip$' })
@@ -3590,16 +3734,17 @@ function Prepare-Selected {
     if ($b.custom) {
         if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.closeGameFirst'); return }
         $repo = Get-RepoPath $b
+        $pinned = [string]$b.version
         $rel = $null
-        try { $rel = Get-LatestRelease $b } catch { }
-        $tag = if ($rel) { [string]$rel.tag_name } else { '' }
+        if (-not $pinned) { try { $rel = Get-LatestRelease $b } catch { } }
         $channel = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
+        $tag = if ($pinned) { $pinned } elseif ($channel -eq 'pre' -and $rel) { [string]$rel.tag_name } else { '' }
         if ($git -and (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
             try {
                 & $git -C $repo fetch --tags --prune origin 2>&1 | Out-Null
-                if ($channel -eq 'pre' -and $tag) {
+                if ($tag) {
                     & $git -C $repo checkout --force $tag 2>&1 | Out-Null
-                    if ($LASTEXITCODE -eq 0) { Add-Log "Build custom aggiornata al tag $tag (pre-release/RC)." }
+                    if ($LASTEXITCODE -eq 0) { Add-Log "Build custom aggiornata al tag $tag." }
                     else { Add-Log "Checkout tag $tag non riuscito: uso il branch."; & $git -C $repo pull --ff-only 2>&1 | Out-Null }
                 } else {
                     & $git -C $repo remote set-head origin -a 2>&1 | Out-Null
@@ -3648,7 +3793,9 @@ function Prepare-Selected {
         if (Test-Path -LiteralPath $script:updateStatusPath) { Remove-Item -LiteralPath $script:updateStatusPath -Force -ErrorAction SilentlyContinue }
         $script:lastUpdateMsg = ''
         $script:updateRunning = $true
-        $script:updateProc = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$root\UPDATE-SOURCE.ps1`" -ProgressFile `"$script:updateStatusPath`" -NoPause" -PassThru -WindowStyle Hidden
+        $tagArg = ''
+        if ([string]$b.version) { $tagArg = ' -Tag "' + ([string]$b.version).Replace('"', '') + '"' }
+        $script:updateProc = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$root\UPDATE-SOURCE.ps1`" -ProgressFile `"$script:updateStatusPath`" -NoPause$tagArg" -PassThru -WindowStyle Hidden
         $script:updateTimer.Start()
         Add-Log 'Aggiorna & Prepara: avviato.'
     } else {
@@ -3797,7 +3944,7 @@ function Install-LarpRuntime($b = $null) {
     $stage = ''
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rel = Get-LatestRelease $b
+        $rel = Get-TargetRelease $b
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = [string]$rel.tag_name
         $assets = @($rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch 'linux|proton' })
@@ -4069,6 +4216,7 @@ function Start-AutoBuildUpdateCheck {
     $b = Get-Build
     if (-not $b -or -not $b.precompiled -or -not $b.updateRepo) { return }
     if (-not (Test-Path -LiteralPath (Get-ExePath $b))) { return }
+    if ([string]$b.version) { return }
     $script:autoBuildId = [string]$script:buildId
     $script:autoBuildName = [string]$b.name
     $repo = [string]$b.updateRepo
@@ -4285,6 +4433,8 @@ $ui.BtnCustomDelete.Add_Click({ Remove-CustomBuild })
 $ui.BtnImportDlls.Add_Click({ Import-Dlls })
 $ui.CmbChannel.Add_SelectionChanged({ Set-SelectedChannel $ui.CmbChannel.SelectedIndex })
 $ui.CmbChannelCustom.Add_SelectionChanged({ Set-SelectedChannel $ui.CmbChannelCustom.SelectedIndex })
+$ui.CmbVersion.Add_SelectionChanged({ Set-SelectedVersion $ui.CmbVersion })
+$ui.CmbVersionCustom.Add_SelectionChanged({ Set-SelectedVersion $ui.CmbVersionCustom })
 $ui.CmbGpu.Add_SelectionChanged({ Set-SelectedGpu $ui.CmbGpu.SelectedIndex })
 $ui.CmbLogFilter.Add_SelectionChanged({
     if ($script:suppressComboEvents) { return }

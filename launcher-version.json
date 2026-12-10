@@ -1,6 +1,6 @@
 {
-    "version":  "2.7.6",
-    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.7.6/SpectreLauncherVI-launcher.zip",
-    "sha256":  "49B522449EBDEB4A2E151759EAFF890DD9391B697A65EC49616DE5F998594FCB",
-    "notes":  "Fix crash timer auto-build, conferme e notifiche."
+    "version":  "2.8.0",
+    "url":  "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.8.0/SpectreLauncherVI-launcher.zip",
+    "sha256":  "75F8C02F31B30F542C9C91B9025C246B9BF1B1BF13E9102258B29BFF8FF7FB5B",
+    "notes":  "Selettore versione build/custom; installer aggiornato."
 }
