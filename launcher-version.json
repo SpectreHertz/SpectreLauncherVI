@@ -1,6 +1,6 @@
 ﻿{
     "version":  "2.9.6",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/a6eb5eebebcb6e03807acddfe64facb5eb266a09/SpectreLauncherVI-launcher.zip",
     "sha256":  "836268438CBA4187C0973E0EC9CCE2BAA6A5B9291DB50B1C70A50185E70BFE6B",
     "notes":  "Custom builds from GitHub install the full release (executable + runtimes), missing custom files are repaired on Play, and all builds initialize their runtimes automatically."
 }
