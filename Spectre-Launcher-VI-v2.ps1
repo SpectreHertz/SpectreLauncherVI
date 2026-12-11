@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.9.5'
+$script:appVersion = '2.9.6'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -641,6 +641,7 @@ $script:i18n = @{
         'log.customZipTag'='Build custom: sorgente del tag {0} scaricato (ZIP).'
         'log.updatingFromChannel'='Aggiorno {0} dal canale {1}...'
         'log.customUpdatedTag'='Build custom aggiornata a {0} ({1}).'
+        'log.customInstallFail'='Installazione build custom non riuscita: {0}'
         'log.installingRelease'='Installo la release/tag {0} per {1}...'
         'log.releaseInstalled'='Release {0} installata (build precompilata).'
         'log.releaseSetCompile'='Release {0} impostata; compilazione avviata.'
@@ -962,6 +963,7 @@ $script:i18n = @{
         'log.customZipTag'='Custom build: tag {0} source downloaded (ZIP).'
         'log.updatingFromChannel'='Updating {0} from channel {1}...'
         'log.customUpdatedTag'='Custom build updated to {0} ({1}).'
+        'log.customInstallFail'='Custom build installation failed: {0}'
         'log.installingRelease'='Installing release/tag {0} for {1}...'
         'log.releaseInstalled'='Release {0} installed (precompiled build).'
         'log.releaseSetCompile'='Release {0} set; compilation started.'
@@ -2750,20 +2752,37 @@ function Add-CustomBuild {
         }
     }
     if (-not $exeRel) {
-        Add-Type -AssemblyName System.Windows.Forms
-        $dlg = New-Object System.Windows.Forms.OpenFileDialog
-        $dlg.Title = T 'msg.customExePick'
-        $dlg.Filter = (T 'dialog.executable') + '|*.exe'
-        $dlg.InitialDirectory = $dest
-        if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
-            Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
-            return
+        if (-not $manifestRel) {
+            $probe = [pscustomobject]@{
+                name = $repoName; custom = $true; repoUrl = $url; repo = "builds\custom\$slug"
+                manifest = ''; exe = ''; process = 'custom-probe'; home = "data\custom\$slug"
+                cache = 'cache'; data = 'data'; buildInfo = "builds\custom\$slug\build-info.txt"
+                launchMode = 'exe'; launchScript = ''; closeScript = ''; launchArgs = ''
+                updateRepo = "$owner/$repoName"; cargoPackage = ''; translate = $false; warm = $false
+                precompiled = $true; channel = 'stable'; gpuVendor = (Get-DetectedGpuVendor)
+                gpuSwitch = $true; saveFamily = 'victory'; console = 'series-s'; assetFilter = ''
+            }
+            if (Install-CustomRelease $probe -Probe) {
+                $exeRel = [string]$probe.exe
+                $process = [string]$probe.process
+            }
         }
-        $exeRel = $dlg.FileName.Substring($dest.Length).TrimStart('\')
+        if (-not $exeRel) {
+            Add-Type -AssemblyName System.Windows.Forms
+            $dlg = New-Object System.Windows.Forms.OpenFileDialog
+            $dlg.Title = T 'msg.customExePick'
+            $dlg.Filter = (T 'dialog.executable') + '|*.exe'
+            $dlg.InitialDirectory = $dest
+            if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
+                Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
+                return
+            }
+            $exeRel = $dlg.FileName.Substring($dest.Length).TrimStart('\')
+        }
     }
     $process = [IO.Path]::GetFileNameWithoutExtension($exeRel)
     $scriptMode = (Test-Path -LiteralPath (Join-Path $dest 'scripts\play.ps1')) -and ($process -eq 'victory')
-    $launchArgs = if ($process -eq 'larp') { 'run "{game}" --execute --console series-s' } else { 'run "{game}"' }
+    $launchArgs = if ($process -eq 'larp') { 'run "{game}" --execute --console series-s' } elseif ($process -like 'victory*') { 'run "{game}"' } else { '' }
     $obj = [pscustomobject]@{
         name = $repoName
         custom = $true
@@ -4634,6 +4653,142 @@ function Set-CustomSourceTag($b, [string]$tag) {
     }
 }
 
+function Write-CustomReleaseManifest($b) {
+    $repo = Get-RepoPath $b
+    $homePath = Get-HomePath $b
+    if (-not $repo -or -not $homePath -or -not (Test-Path -LiteralPath $repo)) { return }
+    $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'options.ini', 'bindings.ini', 'user.ps1', 'user.env', 'game-dir.txt', 'victory.toml', 'mods', '.git', '.runtime', 'runtime-manifest.txt')
+    $baseLen = $repo.Length
+    $lines = @()
+    foreach ($f in @(Get-ChildItem -LiteralPath $repo -Recurse -File -Force -ErrorAction SilentlyContinue)) {
+        $rel = $f.FullName.Substring($baseLen).TrimStart('\')
+        $top = ($rel -split '\\')[0]
+        if ($preserve -contains $top) { continue }
+        if ($rel -eq 'runtime-manifest.txt') { continue }
+        $lines += $rel
+    }
+    New-Item -ItemType Directory -Force -Path $homePath | Out-Null
+    Set-Content -LiteralPath (Join-Path $homePath 'runtime-manifest.txt') -Value $lines -Encoding UTF8
+}
+
+function Test-CustomReleaseFiles($b) {
+    $homePath = Get-HomePath $b
+    if (-not $homePath) { return $true }
+    $manifest = Join-Path $homePath 'runtime-manifest.txt'
+    if (-not (Test-Path -LiteralPath $manifest)) { return $true }
+    $repo = Get-RepoPath $b
+    foreach ($rel in @(Get-Content -LiteralPath $manifest -ErrorAction SilentlyContinue)) {
+        if ($rel -and -not (Test-Path -LiteralPath (Join-Path $repo $rel))) { return $false }
+    }
+    return $true
+}
+
+function Install-CustomRelease($b, [string]$tagOverride = '', [switch]$Probe) {
+    if (-not $b -or -not $b.updateRepo) { return $false }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        if (-not $Probe) { Show-Notification (T 'app.title') ((T 'msg.closeForUpdate') -f $b.name) 'warning' 8 }
+        return $false
+    }
+    if (-not $Probe) { Add-LogT 'log.downloading' @($b.name); Set-Bar 10; Pump }
+    $zip = ''; $stage = ''
+    try {
+        $rel = if ($tagOverride) { Get-ReleaseByTag $b $tagOverride } else { Get-TargetRelease $b }
+        if (-not $rel) { throw 'nessuna release trovata' }
+        $tag = [string]$rel.tag_name
+        $asset = Select-VendorAsset $b $rel.assets
+        if (-not $asset) {
+            $asset = $rel.assets | Where-Object { $_.name -match '(?i)\.zip$' -and $_.name -notmatch '(?i)linux|proton' } |
+                Sort-Object @{Expression={ -$_.size }} | Select-Object -First 1
+        }
+        $exeAsset = $null
+        if (-not $asset) {
+            $exeAsset = $rel.assets | Where-Object { $_.name -match '(?i)\.exe$' } |
+                Sort-Object @{Expression={ -$_.size }} | Select-Object -First 1
+        }
+        if (-not $asset -and -not $exeAsset) { throw 'nessun asset ZIP o EXE nella release' }
+        $dest = Get-RepoPath $b
+        New-Item -ItemType Directory -Force -Path $dest, (Join-Path $dest 'cache'), (Join-Path $dest 'data') | Out-Null
+        if ($asset) {
+            $zip = Join-Path $env:TEMP ('custom-release-' + [guid]::NewGuid().ToString('N') + '.zip')
+            $stage = Join-Path $env:TEMP ('custom-release-' + [guid]::NewGuid().ToString('N'))
+            Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name (Get-AssetSha $asset)
+            if (-not $Probe) { Set-Bar 55; Pump }
+            Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+            $srcRoot = $stage
+            $topDirs = @(Get-ChildItem -LiteralPath $stage -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '__MACOSX' })
+            $topFiles = @(Get-ChildItem -LiteralPath $stage -File -Force -ErrorAction SilentlyContinue)
+            if ($topDirs.Count -eq 1 -and $topFiles.Count -eq 0) { $srcRoot = $topDirs[0].FullName }
+            $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'options.ini', 'bindings.ini', 'user.ps1', 'user.env', 'game-dir.txt', 'victory.toml', 'mods', '.git', '.runtime', 'runtime-manifest.txt')
+            Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
+                if ($preserve -contains $_.Name) { return }
+                $target = Join-Path $dest $_.Name
+                if ($_.PSIsContainer) {
+                    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
+                    Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force
+                } else {
+                    Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+                }
+            }
+        } elseif ($exeAsset) {
+            $targetName = if ([string]$b.exe) { [IO.Path]::GetFileName([string]$b.exe) } else { $exeAsset.name }
+            $target = Join-Path $dest $targetName
+            Invoke-DownloadWithProgress $exeAsset.browser_download_url $target $exeAsset.name (Get-AssetSha $exeAsset)
+        }
+        $exeFile = $null
+        if ([string]$b.exe) {
+            $pref = Join-Path $dest ([string]$b.exe)
+            if (Test-Path -LiteralPath $pref) { $exeFile = Get-Item -LiteralPath $pref }
+        }
+        if (-not $exeFile) {
+            $exes = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -notmatch '(?i)unins|launcher|setup|install|crash|update' })
+            if ($exes.Count -eq 0) { $exes = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue) }
+            $exeFile = $exes | Sort-Object @{Expression={ if ($_.Name -match '(?i)larp|victory|vodka|minixs') { 0 } else { 1 } }}, @{Expression={ -$_.Length }} | Select-Object -First 1
+        }
+        if (-not $exeFile) { throw 'nessun eseguibile trovato nella release' }
+        $relExe = $exeFile.FullName.Substring($dest.Length).TrimStart('\')
+        $b.exe = $relExe
+        $process = [IO.Path]::GetFileNameWithoutExtension($exeFile.Name)
+        $b.process = $process
+        $b.launchMode = 'exe'
+        if ($process -eq 'larp') {
+            $b.launchArgs = 'run "{game}" --execute --console series-s'
+            $b.saveFamily = 'larp'
+        } elseif ($process -like 'victory*') {
+            $b.launchArgs = 'run "{game}" --execute'
+            $b.saveFamily = 'victory'
+        } else {
+            $b.launchArgs = ''
+            if (-not $b.saveFamily) { $b.saveFamily = 'victory' }
+        }
+        Write-CustomReleaseManifest $b
+        $bi = Get-BuildInfoPath $b
+        if ($bi) {
+            @("version=$(($tag -replace '^v', ''))", "tag=$tag", "installed=$((Get-Date).ToString('o'))", "exe=$relExe") | Set-Content -LiteralPath $bi -Encoding ASCII
+        }
+        Save-Config
+        if (-not $Probe) {
+            Set-Bar 100; Pump
+            $script:buildUpdateTags.Remove($script:buildId)
+            try { Update-DefaultBuildList } catch { }
+            Add-LogT 'log.customUpdatedTag' @($tag, $exeFile.Name)
+            Update-Status
+            Show-Notification (T 'app.title') ((T 'msg.runtimeUpdated') -f $b.name, $tag) 'info' 8
+        }
+        return $true
+    } catch {
+        Add-LogT 'log.customInstallFail' @($_.Exception.Message)
+        if (-not $Probe) {
+            Show-Notification (T 'app.title') (((T 'msg.updateFail') -f $b.name) + $_.Exception.Message) 'error' 10
+            Set-Bar 0
+        }
+        return $false
+    } finally {
+        if ($zip) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
+        if ($stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-LogT 'msg.closeGameFirst'; return }
     $chan = if ([string]$b.channel -eq 'pre') { 'pre-release/RC' } else { 'stabile' }
@@ -4720,7 +4875,7 @@ function Install-ReleaseFromLink {
     try {
         Add-LogT 'log.installingRelease' @($tag, $b.name)
         if ($b.precompiled) {
-            Update-PrecompiledCustom $b $tag
+            Install-CustomRelease $b $tag
             Add-LogT 'log.releaseInstalled' @($tag)
         } else {
             Set-CustomSourceTag $b $tag
@@ -4910,6 +5065,12 @@ function Initialize-BuildRuntime($b) {
     if (-not $b) { return $true }
     if ([string]$b.installer -eq 'vodka') { return (Initialize-VodkaRuntime $b) }
     if ([string]$b.installer -eq 'minixs') { return (Initialize-MiniXSRuntime $b) }
+    if ($b.custom -and $b.precompiled -and $b.updateRepo) {
+        if (-not (Test-CustomReleaseFiles $b)) {
+            Add-LogT 'log.runtimeRepair' @($b.name)
+            if (-not (Install-CustomRelease $b)) { return $false }
+        }
+    }
     $exeName = ''
     try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
     $isLarp = ($b.process -eq 'larp' -or $exeName -eq 'larp')
@@ -5070,7 +5231,7 @@ function Prepare-Selected {
         elseif ([string]$b.installer -eq 'bogdy') { Install-BogdyBuild $b }
         elseif ([string]$b.installer -eq 'minixs') { Install-MiniXS $b }
         elseif ([string]$b.installer -eq 'vodka') { Install-VodkaRuntime $b }
-        elseif ($b.custom) { Update-PrecompiledCustom $b }
+        elseif ($b.custom) { $null = Install-CustomRelease $b }
         else { Add-LogT 'msg.precompiled' }
         return
     }

@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.9.5",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/6f422dac5b7c763178ea0970e88e7178b428bc3c/SpectreLauncherVI-launcher.zip",
-    "sha256":  "7C376C1134D90DDFD6008C5D5194C5DECBBDF5B936AE48CD2186F868334CB6A9",
-    "notes":  "Automatic runtime initialization for every build on Play, repaired VODKA D3D12/DLSS/FSR/Streamline/XeSS/SDL3 installation, and missing-executable install/build prompts."
+    "version":  "2.9.6",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
+    "sha256":  "836268438CBA4187C0973E0EC9CCE2BAA6A5B9291DB50B1C70A50185E70BFE6B",
+    "notes":  "Custom builds from GitHub install the full release (executable + runtimes), missing custom files are repaired on Play, and all builds initialize their runtimes automatically."
 }

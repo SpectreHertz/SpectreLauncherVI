@@ -91,6 +91,8 @@ On the **Build** page:
 
 The same controls are available for custom builds on the **Build custom** page.
 
+To add a custom build, paste a GitHub repository URL. If the repository contains a Cargo workspace it is cloned and compiled; otherwise the launcher installs the latest release automatically, extracting the whole ZIP (executable and runtime files). Custom builds installed this way are verified on every Play: if the executable or any released runtime file is missing, the launcher downloads and restores the release automatically. A local ZIP can also be added from **Add from ZIP**.
+
 Not every project can be converted: VODKA is NVIDIA-only by design (AMD is not supported upstream) and MiniXS already ships AMD and NVIDIA support in the same executable.
 
 MiniXS and VODKA expose their own launch options (window mode, resolution, frame rate, upscaler, upscaler mode, frame generation/generator, NVIDIA Reflex, HDR10 and pipeline workers). The launcher applies them through the `LARP_*` environment variables at launch; these runtimes use their own `settings.ini` and do not read `options.ini`. Every launch also verifies the build runtimes and repairs them when needed: managed builds (LARP, LarpCity, Victory Bogdy, MiniXS, VODKA) download/install the missing runtime, custom builds sync or copy the required libraries, and source builds compile when the executable is missing.
@@ -165,7 +167,7 @@ Example:
 
 ```json
 {
-  "version": "2.9.5",
+  "version": "2.9.6",
   "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."
