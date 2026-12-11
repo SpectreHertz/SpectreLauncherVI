@@ -167,7 +167,7 @@ Example:
 
 ```json
 {
-  "version": "2.9.7",
+  "version": "2.9.8",
   "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."

@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.9.7'
+$script:appVersion = '2.9.8'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -1205,19 +1205,19 @@ function Show-Notification([string]$title, [string]$message, [string]$type = 'in
     $slide = New-Object System.Windows.Media.Animation.DoubleAnimation(24, 0, [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds(220)))
     $border.RenderTransform.BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, $slide)
     $total = [Math]::Max(1500, $seconds * 1000)
-    $remaining = $total
+    $toastState = @{ Remaining = $total }
     $script:toastSeq = [int]$script:toastSeq + 1
     $id = $script:toastSeq
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(100)
-    $script:toasts[$id] = @{ Timer = $timer; Border = $border }
+    $script:toasts[$id] = @{ Timer = $timer; Border = $border; State = $toastState }
     $toastsRef = $script:toasts
     $timer.Add_Tick({
         $st = $toastsRef[$id]
         if (-not $st) { $timer.Stop(); return }
-        $remaining -= 100
-        if ($remaining -le 0) { $timer.Stop(); Close-Notification $border; return }
-        $bar.Value = [Math]::Max(0, ($remaining / $total) * 100)
+        $st.State.Remaining -= 100
+        if ($st.State.Remaining -le 0) { $timer.Stop(); Close-Notification $border; return }
+        $bar.Value = [Math]::Max(0, ($st.State.Remaining / $total) * 100)
     }.GetNewClosure())
     $closeHandler = { $timer.Stop(); Close-Notification $border }.GetNewClosure()
     $close.Add_Click($closeHandler)

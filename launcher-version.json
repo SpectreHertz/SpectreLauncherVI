@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.9.7",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/58a452089f692579f224230481a20d45114f4118/SpectreLauncherVI-launcher.zip",
-    "sha256":  "0A9A08ED8859BD435CCAC8A470FC07C7F2912D618386788223FB8F7759E340A7",
-    "notes":  "Custom builds auto-detect the compiled executable name after a source build, preventing repeated compilation; full release install and automatic runtime initialization remain active."
+    "version":  "2.9.8",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
+    "sha256":  "82864D96D1275EC7A20336328AFE247D20344D4AD8FCE43633EA55CCD7080C13",
+    "notes":  "Fixed launcher update notifications closing on the first tick; the update toast now stays visible and the Update now button is clickable."
 }
