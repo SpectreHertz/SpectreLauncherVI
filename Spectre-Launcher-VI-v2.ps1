@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.9.3'
+$script:appVersion = '2.9.4'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -110,7 +110,7 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'
                 cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'
                 launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'
-                updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$true
+                updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$false
             }
             larp = [pscustomobject]@{
                 name='LARP'; repoUrl='https://github.com/iceboerg00/larp-amd'; repo='builds\larp'
@@ -162,7 +162,7 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
     }
     Save-Config
 }
-if (-not $script:cfg.builds.revictory) { $script:cfg.builds | Add-Member -NotePropertyName revictory -NotePropertyValue ([pscustomobject]@{ name='ReVIctory'; repo='builds\revictory'; manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'; cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'; launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'; updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$true }) -Force }
+if (-not $script:cfg.builds.revictory) { $script:cfg.builds | Add-Member -NotePropertyName revictory -NotePropertyValue ([pscustomobject]@{ name='ReVIctory'; repo='builds\revictory'; manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'; cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'; launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'; updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$false }) -Force }
 if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
 if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp' }) -Force }
 if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory' }) -Force }
@@ -190,6 +190,7 @@ foreach ($bid in $buildProps.Keys) {
         if (-not $bb.PSObject.Properties[$pk]) { $bb | Add-Member -NotePropertyName $pk -NotePropertyValue $buildProps[$bid][$pk] -Force }
     }
     if ([string]$bb.name -match ' \(AMD\)$') { $bb.name = ([string]$bb.name -replace ' \(AMD\)$', '') }
+    if ($bid -eq 'revictory') { $bb | Add-Member -NotePropertyName precompiled -NotePropertyValue $false -Force }
     # LarpCity: riallinea percorsi/filtro al vendor corrente.
     if ($bid -eq 'larpcity') {
         if ([string]$bb.gpuVendor -eq 'nvidia') {
@@ -552,7 +553,7 @@ $script:i18n = @{
         'msg.bcpackMissing'='Victory Bogdy richiede il file BCPack. Impostalo in Impostazioni.'
         'settings.saved'='Impostazioni salvate.'; 'settings.invalid'='Cartella non valida: game_scarlett_master.exe non trovato.'
         'msg.selectGame'='Seleziona la cartella del gioco per iniziare.'; 'msg.gameMissing'='Cartella del gioco non impostata. Vai in Impostazioni.'
-        'confirm.installMissing'='Il runtime di {0} non è installato. Scaricarlo e installarlo ora?'
+        'confirm.installMissing'='L''eseguibile di {0} non è presente. Scaricarlo o compilarlo ora?'
         'msg.exeMissing'='Eseguibile di {0} non trovato. Usa Installa/Aggiorna build.'
         'msg.precompiled'='Build precompilata: usa l''installer o la release per aggiornarla.'
         'msg.precompiledUpdated'='Build precompilata: installata {0} - aggiornata (ultima release {1}).'
@@ -868,7 +869,7 @@ $script:i18n = @{
         'msg.bcpackMissing'='Victory Bogdy requires the BCPack file. Set it in Settings.'
         'settings.saved'='Settings saved.'; 'settings.invalid'='Invalid folder: game_scarlett_master.exe not found.'
         'msg.selectGame'='Select the game folder to start.'; 'msg.gameMissing'='Game folder not set. Open Settings.'
-        'confirm.installMissing'='The {0} runtime is not installed. Download and install it now?'
+        'confirm.installMissing'='The {0} executable is missing. Download or build it now?'
         'msg.exeMissing'='Executable for {0} not found. Use Install/Update build.'
         'msg.precompiled'='Precompiled build: use the installer or release to update it.'
         'msg.precompiledUpdated'='Precompiled build: installed {0} - up to date (latest release {1}).'
@@ -4313,11 +4314,26 @@ function Start-SelectedGame {
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-LogT 'msg.gameOpen'; return }
     $exeCheck = Get-ExePath $b
     if (-not (Test-Path -LiteralPath $exeCheck)) {
-        if ($b.precompiled -and ([string]$b.installer -in @('larpamd', 'larpcity', 'bogdy', 'minixs', 'vodka'))) {
+        $manifestCheck = Get-ManifestPath $b
+        $canPrepare = $false
+        if ($b.precompiled) {
+            if ([string]$b.installer -or $b.custom) { $canPrepare = $true }
+        } else {
+            if ($b.custom -or [string]$b.installer -eq 'source' -or ($manifestCheck -and (Test-Path -LiteralPath $manifestCheck))) { $canPrepare = $true }
+        }
+        if ($canPrepare) {
             $ans = Show-Confirm (T 'app.title') ((T 'confirm.installMissing') -f $b.name)
             if ($ans -ne 'Yes') { return }
             Prepare-Selected
-            if (-not (Test-Path -LiteralPath (Get-ExePath $b))) { return }
+            if (-not (Test-Path -LiteralPath (Get-ExePath $b))) {
+                if ($script:buildProc -and -not $script:buildProc.HasExited) {
+                    Show-Notification (T 'app.title') (T 'msg.compiling') 'info' 10
+                } else {
+                    Add-LogT 'log.exeMissing' @($exeCheck)
+                    Show-Notification (T 'app.title') ((T 'msg.exeMissing') -f $b.name) 'warning' 10
+                }
+                return
+            }
         } else {
             Add-LogT 'log.exeMissing' @($exeCheck)
             Show-Notification (T 'app.title') ((T 'msg.exeMissing') -f $b.name) 'warning' 10

@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.9.3",
+    "version":  "2.9.4",
     "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
-    "sha256":  "3D7C5C31C8DC5E4A14D60C029FD2840609C23CE7A60B74A735563375BF0FACD8",
-    "notes":  "Launch options for MiniXS and VODKA (env-based), automatic install prompt when their runtime is missing, and translated build-state/detail labels."
+    "sha256":  "645E21E0460FC1044420621031D6BDD78B14EB129288319F619CF555C40F9B7C",
+    "notes":  "Missing-executable prompt for every build (install precompiled builds, compile source builds), launch options for MiniXS/VODKA, and translated state labels."
 }
