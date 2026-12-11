@@ -1,6 +1,6 @@
 ﻿{
     "version":  "2.9.4",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/ef8e91286da044e303c8b1c063488b2d27188b9b/SpectreLauncherVI-launcher.zip",
     "sha256":  "645E21E0460FC1044420621031D6BDD78B14EB129288319F619CF555C40F9B7C",
     "notes":  "Missing-executable prompt for every build (install precompiled builds, compile source builds), launch options for MiniXS/VODKA, and translated state labels."
 }
