@@ -93,7 +93,7 @@ The same controls are available for custom builds on the **Build custom** page.
 
 Not every project can be converted: VODKA is NVIDIA-only by design (AMD is not supported upstream) and MiniXS already ships AMD and NVIDIA support in the same executable.
 
-MiniXS and VODKA expose their own launch options (window mode, resolution, frame rate, upscaler, upscaler mode, frame generation/generator, NVIDIA Reflex, HDR10 and pipeline workers). The launcher applies them through the `LARP_*` environment variables at launch; these runtimes use their own `settings.ini` and do not read `options.ini`. If a build's executable is missing when you press **Play**, the launcher offers to install or build it first (download for precompiled builds, compile for source builds).
+MiniXS and VODKA expose their own launch options (window mode, resolution, frame rate, upscaler, upscaler mode, frame generation/generator, NVIDIA Reflex, HDR10 and pipeline workers). The launcher applies them through the `LARP_*` environment variables at launch; these runtimes use their own `settings.ini` and do not read `options.ini`. Every launch also verifies the build runtimes and repairs them when needed: managed builds (LARP, LarpCity, Victory Bogdy, MiniXS, VODKA) download/install the missing runtime, custom builds sync or copy the required libraries, and source builds compile when the executable is missing.
 
 ---
 
@@ -165,7 +165,7 @@ Example:
 
 ```json
 {
-  "version": "2.9.4",
+  "version": "2.9.5",
   "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."

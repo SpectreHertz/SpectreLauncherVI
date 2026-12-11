@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.9.4'
+$script:appVersion = '2.9.5'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -663,6 +663,11 @@ $script:i18n = @{
         'log.minixsDlss'='MiniXS: scarico DLSS/Streamline...'
         'log.minixsFsr'='MiniXS: scarico FidelityFX FSR...'
         'log.vodkaRuntimes'='VODKA: scarico i runtime D3D12/DLSS/FSR...'
+        'log.runtimeRepair'='Riparo i runtime di {0}...'
+        'log.vodkaRuntimesFail'='Runtime VODKA non installati (exit {0}).'
+        'log.minixsRuntimes'='MiniXS: verifico e installo i runtime...'
+        'log.minixsRuntimesFail'='Runtime MiniXS non installati.'
+        'msg.runtimeInitFail'='Inizializzazione runtime di {0} non riuscita. Controlla la connessione e riprova.'
         'log.runtimeUpdatedFull'='Runtime {0} aggiornato: {1} ({2})'
         'log.backupConfig'='Backup configurazioni precedenti: {0}'
         'log.prepareStarted'='Aggiorna & Prepara: avviato.'
@@ -979,6 +984,11 @@ $script:i18n = @{
         'log.minixsDlss'='MiniXS: downloading DLSS/Streamline...'
         'log.minixsFsr'='MiniXS: downloading FidelityFX FSR...'
         'log.vodkaRuntimes'='VODKA: downloading D3D12/DLSS/FSR runtimes...'
+        'log.runtimeRepair'='Repairing {0} runtimes...'
+        'log.vodkaRuntimesFail'='VODKA runtimes were not installed (exit {0}).'
+        'log.minixsRuntimes'='MiniXS: checking and installing runtimes...'
+        'log.minixsRuntimesFail'='MiniXS runtimes were not installed.'
+        'msg.runtimeInitFail'='Could not initialize the {0} runtime. Check your connection and try again.'
         'log.runtimeUpdatedFull'='Runtime {0} updated: {1} ({2})'
         'log.backupConfig'='Previous settings backed up: {0}'
         'log.prepareStarted'='Update & Prepare: started.'
@@ -4340,6 +4350,7 @@ function Start-SelectedGame {
             return
         }
     }
+    if (-not (Initialize-BuildRuntime $b)) { return }
     try { Sync-FamilySaves $b } catch { Add-LogT 'log.savesSyncFail' @($_.Exception.Message) }
     Backup-Saves $b
     $bcpack = [string]$script:cfg.bcpackPath
@@ -4808,6 +4819,138 @@ function Install-BogdyBuild($b) {
 }
 
 
+function Test-VodkaRuntimeFiles($b) {
+    $repo = Get-RepoPath $b
+    foreach ($f in @('D3D12\D3D12Core.dll', 'dlss\nvngx_dlss.dll', 'streamline\sl.interposer.dll', 'fsr\amd_fidelityfx_loader_dx12.dll', 'SDL3.dll')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $repo $f))) { return $false }
+    }
+    return $true
+}
+
+function Initialize-VodkaRuntime($b, [switch]$Force) {
+    $repo = Get-RepoPath $b
+    $script = Join-Path $repo 'scripts\get-runtimes.ps1'
+    if (-not $Force -and (Test-VodkaRuntimeFiles $b)) { return $true }
+    if (-not (Test-Path -LiteralPath $script)) { return $false }
+    Add-LogT 'log.vodkaRuntimes'
+    $cmd = "& '$script' -Destination '$repo' -Components @('D3D12','DLSS','Streamline','MFG','FSR','XeSS','SDL3')"
+    $proc = Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -Command `"$cmd`"" $repo -Wait
+    $ok = Test-Path -LiteralPath (Join-Path $repo 'D3D12\D3D12Core.dll')
+    if (-not $ok -or ($proc -and $proc.ExitCode -ne 0)) {
+        Add-LogT 'log.vodkaRuntimesFail' @($(if ($proc) { $proc.ExitCode } else { '?' }))
+        Show-Notification (T 'app.title') ((T 'msg.runtimeInitFail') -f $b.name) 'warning' 12
+        return $false
+    }
+    return $true
+}
+
+function Test-MiniXSRuntimeFiles($b) {
+    $repo = Get-RepoPath $b
+    if (-not (Test-Path -LiteralPath (Join-Path $repo 'D3D12\D3D12Core.dll'))) { return $false }
+    if ((Get-DetectedGpuVendor) -eq 'nvidia') { return (Test-Path -LiteralPath (Join-Path $repo 'dlss\nvngx_dlss.dll')) }
+    return (Test-Path -LiteralPath (Join-Path $repo 'fsr\amd_fidelityfx_loader_dx12.dll'))
+}
+
+function Initialize-MiniXSRuntime($b) {
+    $repo = Get-RepoPath $b
+    $exe = Get-ExePath $b
+    if (-not (Test-Path -LiteralPath $exe)) { return $false }
+    if (Test-MiniXSRuntimeFiles $b) { return $true }
+    Add-LogT 'log.minixsRuntimes'
+    if (-not (Test-Path -LiteralPath (Join-Path $repo 'D3D12\D3D12Core.dll'))) {
+        Start-HiddenProcess $exe 'get-d3d12' $repo -Wait | Out-Null
+    }
+    $vendor = Get-DetectedGpuVendor
+    if ($vendor -eq 'nvidia') {
+        if (-not (Test-Path -LiteralPath (Join-Path $repo 'dlss'))) { Start-HiddenProcess $exe 'get-dlss' $repo -Wait | Out-Null }
+    } else {
+        if (-not (Test-Path -LiteralPath (Join-Path $repo 'fsr'))) { Start-HiddenProcess $exe 'get-fsr' $repo -Wait | Out-Null }
+    }
+    $ok = Test-MiniXSRuntimeFiles $b
+    if (-not $ok) {
+        Add-LogT 'log.minixsRuntimesFail'
+        Show-Notification (T 'app.title') ((T 'msg.runtimeInitFail') -f $b.name) 'warning' 12
+    }
+    return $ok
+}
+
+function Test-BogdyRuntimeFiles($b) {
+    $repo = Get-RepoPath $b
+    foreach ($f in @('D3D12\D3D12Core.dll', 'dlss\nvngx_dlss.dll', 'fsr\amd_fidelityfx_loader_dx12.dll', 'SDL3.dll')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $repo $f))) { return $false }
+    }
+    return $true
+}
+
+function Test-VictoryRuntimeFiles($b) {
+    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    if (-not $exeDir -or -not (Test-Path -LiteralPath $exeDir)) { return $false }
+    foreach ($n in @('D3D12', 'dlss', 'fsr')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $exeDir $n))) { return $false }
+    }
+    return $true
+}
+
+function Sync-VictoryRuntimeLibs($b) {
+    $donor = Get-HomePath $script:cfg.builds.bogdy
+    if (-not $donor -or -not (Test-Path -LiteralPath $donor)) { return }
+    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    if (-not $exeDir) { return }
+    New-Item -ItemType Directory -Force -Path $exeDir | Out-Null
+    foreach ($n in @('D3D12', 'dlss', 'fsr', 'xess', 'shader-replace')) {
+        $s = Join-Path $donor $n
+        $t = Join-Path $exeDir $n
+        if ((Test-Path -LiteralPath $s) -and -not (Test-Path -LiteralPath $t)) {
+            Copy-Item -LiteralPath $s -Destination $t -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Initialize-BuildRuntime($b) {
+    if (-not $b) { return $true }
+    if ([string]$b.installer -eq 'vodka') { return (Initialize-VodkaRuntime $b) }
+    if ([string]$b.installer -eq 'minixs') { return (Initialize-MiniXSRuntime $b) }
+    $exeName = ''
+    try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
+    $isLarp = ($b.process -eq 'larp' -or $exeName -eq 'larp')
+    if ($isLarp) {
+        if (Test-LarpRuntimeLibs $b) { return $true }
+        Add-LogT 'log.runtimeRepair' @($b.name)
+        if ($b.custom) {
+            Sync-LarpRuntimeLibs $b
+        } else {
+            Install-LarpRuntime $b
+        }
+        if (Test-LarpRuntimeLibs $b) { return $true }
+        if ($b.custom) {
+            Prepare-Selected
+            Sync-LarpRuntimeLibs $b
+            if (Test-LarpRuntimeLibs $b) { return $true }
+        }
+        Show-Notification (T 'app.title') ((T 'msg.runtimeInitFail') -f $b.name) 'warning' 12
+        return $false
+    }
+    if ([string]$b.installer -eq 'bogdy') {
+        if (Test-BogdyRuntimeFiles $b) { return $true }
+        Add-LogT 'log.runtimeRepair' @($b.name)
+        Install-BogdyBuild $b
+        if (Test-BogdyRuntimeFiles $b) { return $true }
+        Show-Notification (T 'app.title') ((T 'msg.runtimeInitFail') -f $b.name) 'warning' 12
+        return $false
+    }
+    if ($b.custom -and ($b.process -like 'victory*' -or $exeName -like 'victory*')) {
+        if (Test-VictoryRuntimeFiles $b) { return $true }
+        Sync-VictoryRuntimeLibs $b
+        if (Test-VictoryRuntimeFiles $b) { return $true }
+        Prepare-Selected
+        Sync-VictoryRuntimeLibs $b
+        if (Test-VictoryRuntimeFiles $b) { return $true }
+        Show-Notification (T 'app.title') ((T 'msg.runtimeInitFail') -f $b.name) 'warning' 12
+        return $false
+    }
+    return $true
+}
+
 function Install-MiniXS($b, [string]$tagOverride = '') {
     if (-not $b) { return }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
@@ -4833,20 +4976,7 @@ function Install-MiniXS($b, [string]$tagOverride = '') {
         Set-Bar 60; Pump
         if (Test-Path -LiteralPath $exePath) { Copy-Item -LiteralPath $exePath -Destination ($exePath + '.bak') -Force -ErrorAction SilentlyContinue }
         Move-Item -LiteralPath $tmp -Destination $exePath -Force
-        $d3d = Join-Path $dest 'D3D12\D3D12Core.dll'
-        if (-not (Test-Path -LiteralPath $d3d)) {
-            Add-LogT 'log.minixsD3D12'
-            Start-HiddenProcess $exePath 'get-d3d12' $dest -Wait | Out-Null
-        }
-        $vendor = Get-DetectedGpuVendor
-        if ($vendor -eq 'nvidia' -and -not (Test-Path -LiteralPath (Join-Path $dest 'dlss'))) {
-            Add-LogT 'log.minixsDlss'
-            Start-HiddenProcess $exePath 'get-dlss' $dest -Wait | Out-Null
-        }
-        if ($vendor -ne 'nvidia' -and -not (Test-Path -LiteralPath (Join-Path $dest 'fsr'))) {
-            Add-LogT 'log.minixsFsr'
-            Start-HiddenProcess $exePath 'get-fsr' $dest -Wait | Out-Null
-        }
+        $null = Initialize-MiniXSRuntime $b
         $ver = ($tag -replace '^v', '')
         $bi = Get-BuildInfoPath $b
         if ($bi) { @("version=$ver", "tag=$tag", "installed=$((Get-Date).ToString('o'))", 'exe=MiniXS.exe') | Set-Content -LiteralPath $bi -Encoding ASCII }
@@ -4908,9 +5038,8 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
             }
         }
         $runScript = Join-Path $dest 'scripts\get-runtimes.ps1'
-        if ((Test-Path -LiteralPath $runScript) -and -not (Test-Path -LiteralPath (Join-Path $dest 'D3D12\D3D12Core.dll'))) {
-            Add-LogT 'log.vodkaRuntimes'
-            Start-HiddenPowerShell ("-NoProfile -ExecutionPolicy Bypass -File `"$runScript`" -Components D3D12,DLSS,Streamline,MFG,FSR,SDL3") $dest -Wait | Out-Null
+        if (Test-Path -LiteralPath $runScript) {
+            $null = Initialize-VodkaRuntime $b -Force
         }
         $ver = ($tag -replace '^v', '')
         $bi = Get-BuildInfoPath $b
