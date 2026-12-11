@@ -31,16 +31,8 @@ else {
 $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
-# Host .exe (icona in barra, niente processo powershell). Se manca, lo scarica per il prossimo avvio.
-if (-not $env:SPECTRE_HOST_ROOT) {
-    $hostExe = Join-Path $root 'SpectreLauncherVI.exe'
-    if (-not (Test-Path -LiteralPath $hostExe)) {
-        try { Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI.exe' -OutFile $hostExe -UseBasicParsing -TimeoutSec 30 } catch { }
-    }
-}
-
 $script:lang = 'it'
-$script:appVersion = '2.8.0'
+$script:appVersion = '2.9.1'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -50,6 +42,7 @@ $script:buildProc = $null
 $script:buildLog = $null
 $script:buildLogLines = 0
 $script:buildIdRunning = ''
+$script:sourceBuildCtx = $null
 $script:updateProc = $null
 $script:updateStatusPath = ''
 $script:updateRunning = $false
@@ -67,6 +60,9 @@ $script:pendingLauncherUpdate = $null
 $script:autoBuildJob = $null
 $script:autoBuildTimer = $null
 $script:pendingBuildUpdate = $null
+$script:pendingCommits = $null
+$script:postCompileBuild = ''
+$script:postCompilePrepare = $false
 $script:buildUpdateTags = @{}
 $script:modalResult = ''
 $script:modalFrame = $null
@@ -78,6 +74,8 @@ $script:versionCache = @{}
 $script:versionComboBuild = ''
 $script:versionComboCustom = ''
 $script:versionFilling = $false
+$script:versionPending = $false
+$script:versionTimer = $null
 $script:dlError = $null
 $script:activeDownloadJob = $null
 $script:downloadCancelled = $false
@@ -121,13 +119,14 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 gpuVendor='amd'; gpuSwitch=$false
             }
             larpcity = [pscustomobject]@{
-                name='LarpCity'; repoUrl='https://github.com/larpcity/larp'; repo='run-larpcity'
+                name='LarpCity'; repoUrl='https://git.larpcity.xyz/larpcity/larp'; repo='run-larpcity'
                 manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'
                 home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'
-                launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'
+                launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; repoHost='git.larpcity.xyz'
                 cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='larpcity'; assetFilter='windows-amd'; forceFsr31=$false; preserveLaunch=$false
-                telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp'
+                telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp'; saveFamily='larp'
+                gpuAssets=@{ amd='windows-amd'; nvidia='windows-nvidia' }
             }
             bogdy = [pscustomobject]@{
                 name='Victory Bogdy'; repoUrl='https://github.com/ByBogdy/victory-bogdy'; repo='run-bogdy'
@@ -136,7 +135,25 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'
                 cargoPackage=''; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'
-                envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false
+                envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory'
+            }
+            minixs = [pscustomobject]@{
+                name='MiniXS'; repoUrl='https://github.com/Androtim/MiniXS'; repo='run-minixs'
+                manifest=''; exe='MiniXS.exe'; process='MiniXS'; runtime='run-minixs'
+                home='run-minixs'; cache='cache'; data='data'; buildInfo='build-info-minixs.txt'; launchMode='minixs'
+                launchScript=''; closeScript=''; updateRepo='Androtim/MiniXS'
+                cargoPackage=''; translate=$false; warm=$false; precompiled=$true
+                console='series-s'; installer='minixs'; assetFilter='MiniXS.exe'; envData=$true
+                telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp'
+            }
+            vodka = [pscustomobject]@{
+                name='VODKA'; repoUrl='https://github.com/skuza-oss/vodka'; repo='run-vodka'
+                manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'
+                home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'
+                launchScript=''; closeScript=''; updateRepo='skuza-oss/vodka'
+                cargoPackage=''; translate=$false; warm=$false; precompiled=$true
+                console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true
+                telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia'
             }
         }
     }
@@ -145,12 +162,23 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
 if (-not $script:cfg.builds.revictory) { $script:cfg.builds | Add-Member -NotePropertyName revictory -NotePropertyValue ([pscustomobject]@{ name='ReVIctory'; repo='builds\revictory'; manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'; cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'; launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'; updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$true }) -Force }
 if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
 if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp' }) -Force }
-if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false }) -Force }
+if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory' }) -Force }
+if (-not $script:cfg.builds.minixs) { $script:cfg.builds | Add-Member -NotePropertyName minixs -NotePropertyValue ([pscustomobject]@{ name='MiniXS'; repoUrl='https://github.com/Androtim/MiniXS'; repo='run-minixs'; manifest=''; exe='MiniXS.exe'; process='MiniXS'; runtime='run-minixs'; home='run-minixs'; cache='cache'; data='data'; buildInfo='build-info-minixs.txt'; launchMode='minixs'; launchScript=''; closeScript=''; updateRepo='Androtim/MiniXS'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='minixs'; assetFilter='MiniXS.exe'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp' }) -Force }
+if (-not $script:cfg.builds.vodka) { $script:cfg.builds | Add-Member -NotePropertyName vodka -NotePropertyValue ([pscustomobject]@{ name='VODKA'; repoUrl='https://github.com/skuza-oss/vodka'; repo='run-vodka'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'; home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza-oss/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia' }) -Force }
+# LarpCity si e' spostata su git.larpcity.xyz (Gitea): aggiorna le config esistenti.
+$lc = $script:cfg.builds.larpcity
+if ($lc) {
+    if (-not $lc.PSObject.Properties['repoHost']) { $lc | Add-Member -NotePropertyName repoHost -NotePropertyValue 'git.larpcity.xyz' -Force }
+    if (-not $lc.PSObject.Properties['repoUrl'] -or [string]$lc.repoUrl -match '(?i)github\.com/larpcity') { $lc | Add-Member -NotePropertyName repoUrl -NotePropertyValue 'https://git.larpcity.xyz/larpcity/larp' -Force }
+    if (-not $lc.PSObject.Properties['updateRepo']) { $lc | Add-Member -NotePropertyName updateRepo -NotePropertyValue 'larpcity/larp' -Force }
+}
 $buildProps = @{
-    revictory = @{ installer = 'source'; gpuVendor = ''; gpuSwitch = $false }
-    larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true; gpuVendor = 'amd'; gpuSwitch = $false }
-    larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true; savesFrom = 'larp' }
-    bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false }
+    revictory = @{ installer = 'source'; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'victory' }
+    larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/iceboerg00/larp-amd'; sourceDir = 'sources\larp'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
+    larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true; savesFrom = 'larp'; saveFamily = 'larp'; repoHost = 'git.larpcity.xyz'; gpuAssets = @{ amd = 'windows-amd'; nvidia = 'windows-nvidia' }; sourceRepo = 'https://git.larpcity.xyz/larpcity/larp'; sourceDir = 'sources\larpcity'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
+    bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'victory'; sourceRepo = 'https://github.com/ByBogdy/victory-bogdy'; sourceDir = 'sources\bogdy'; sourceManifest = 'runtime\Cargo.toml'; sourceBin = 'victory-amd'; sourceOutput = 'runtime\target\release\victory-amd.exe'; sourceLocked = $true }
+    minixs = @{ installer = 'minixs'; assetFilter = 'MiniXS.exe'; telemetry = $false; channelSelect = $true; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/Androtim/MiniXS'; sourceDir = 'sources\minixs'; sourceManifest = 'Cargo.toml'; sourceBin = 'MiniXS'; sourceOutput = 'target\release\MiniXS.exe' }
+    vodka = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'nvidia'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'nvidia'; sourceRepo = 'https://github.com/skuza-oss/vodka'; sourceDir = 'sources\vodka'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
 }
 foreach ($bid in $buildProps.Keys) {
     $bb = $script:cfg.builds.$bid
@@ -170,6 +198,8 @@ foreach ($bid in $buildProps.Keys) {
         }
     }
 }
+$lp = $script:cfg.builds.larp
+if ($lp -and [string]$lp.sourceDir -eq 'forks-esterni\larp-amd') { $lp.sourceDir = 'sources\larp' }
 if (-not $script:cfg.PSObject.Properties['bcpackPath']) { $script:cfg | Add-Member -NotePropertyName bcpackPath -NotePropertyValue '' -Force }
 if (-not $script:cfg.PSObject.Properties['telemetryEnabled']) { $script:cfg | Add-Member -NotePropertyName telemetryEnabled -NotePropertyValue $true -Force }
 if (-not $script:cfg.PSObject.Properties['telemetryPosition']) { $script:cfg | Add-Member -NotePropertyName telemetryPosition -NotePropertyValue 'top-center' -Force }
@@ -189,6 +219,13 @@ try {
     if ($cfgVer) { $needSync = ([version]$cfgVer -lt [version]$script:appVersion) }
     if ($needSync) { $script:cfg.launcherVersion = $script:appVersion; Save-Config }
 } catch { }
+
+$script:lang = if ($script:cfg -and [string]$script:cfg.language -eq 'en') { 'en' } else { 'it' }
+$script:bootTexts = @{
+    it = @{ starting='Avvio in corso...'; start='Avvio...'; ui='Carico interfaccia...'; prepare='Preparo interfaccia...'; builds='Carico build...'; settings='Carico impostazioni...'; almost='Quasi pronto...'; ready='Pronto' }
+    en = @{ starting='Starting...'; start='Starting...'; ui='Loading interface...'; prepare='Preparing interface...'; builds='Loading builds...'; settings='Loading settings...'; almost='Almost ready...'; ready='Ready' }
+}
+$script:bootText = $script:bootTexts[$script:lang]
 
 # ----- Splash pre-avvio -----
 $script:splash = New-Object System.Windows.Window
@@ -232,7 +269,7 @@ foreach ($part in @(@('SPECTRE', '#FFFFFF'), @(' LAUNCHER ', '#FF3D8B'), @('VI',
     [void]$titleRow.Children.Add($tb)
 }
 $sub = New-Object System.Windows.Controls.TextBlock
-$sub.Text = 'Avvio in corso...'
+$sub.Text = $script:bootText.starting
 $sub.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
 $sub.FontFamily = 'Segoe UI'
 $sub.FontSize = 12
@@ -281,28 +318,19 @@ function Update-Splash([int]$pct, [string]$text) {
 function Close-Splash { try { $script:splash.Close() } catch { } }
 $script:splash.Show()
 $script:splash.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Render)
-Update-Splash 8 'Avvio...'
+Update-Splash 8 $script:bootText.start
 Start-Sleep -Milliseconds 250
-Update-Splash 20 'Carico interfaccia...'
+Update-Splash 20 $script:bootText.ui
 Start-Sleep -Milliseconds 500
 
 $win = [Windows.Markup.XamlReader]::Parse((Get-Content -LiteralPath $xamlPath -Raw))
-Update-Splash 45 'Preparo interfaccia...'
+Update-Splash 45 $script:bootText.prepare
 $bgCandidates = @(
     (Join-Path $root 'assets\background.jpg'),
     (Join-Path $root 'builds\revictory\apps\victory\assets\background.jpg'),
     (Join-Path $root 'forks-esterni\ReVIctory\apps\victory\assets\background.jpg')
 )
 $bgPath = $bgCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-if (-not $bgPath) {
-    try {
-        $assetsDir = Join-Path $root 'assets'
-        New-Item -ItemType Directory -Force -Path $assetsDir | Out-Null
-        $bgDl = Join-Path $assetsDir 'background.jpg'
-        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/assets/background.jpg' -OutFile $bgDl -UseBasicParsing -TimeoutSec 20
-        if (Test-Path -LiteralPath $bgDl) { $bgPath = $bgDl }
-    } catch { }
-}
 if ($bgPath -and (Test-Path -LiteralPath $bgPath)) {
     try {
         $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
@@ -332,7 +360,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -354,6 +382,8 @@ $script:i18n = @{
         'home.buildLabel'='Build'; 'home.gameLabel'='Gioco'; 'home.cacheLabel'='Cache'; 'home.backupLabel'='Backup'
         'build.title'='Seleziona build'; 'build.subtitle'='Scegli quale compatibilita'' usare. Il controllo aggiornamenti segue la build selezionata.'
         'build.revi'='ReVIctory'; 'build.reviDesc'='Fork principale, stabile e testato. Aggiornamenti da ReTerryDavis/ReVIctory.'
+        'build.minixsDesc'='Runtime minimale AMD/NVIDIA, pensato per VRAM e RAM basse. Release da Androtim/MiniXS.'
+        'build.vodkaDesc'='Runtime VODKA (solo NVIDIA), orientato alle prestazioni. Release da skuza-oss/vodka.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Fork community per AMD. Aggiornamenti da iceboerg00/larp-amd. Richiede il runtime LARP.'
         'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity per Windows: release stabile o pre-release/RC, con selettore AMD/NVIDIA.'
         'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: release stabile o pre-release da ByBogdy/victory-bogdy.'
@@ -370,8 +400,10 @@ $script:i18n = @{
         'build.importDlls'='Importa DLL FSR/DLSS'
         'build.channel'='Canale:'; 'build.channelStable'='Stabile (stable)'; 'build.channelPre'='Pre-release / RC'
         'build.version'='Versione:'; 'build.versionAuto'='Auto (ultima)'
+        'build.convertGpu'='Cambia variante GPU'; 'build.convertGpuDesc'='Scarica la variante AMD/NVIDIA della stessa release e sostituisce solo il runtime, mantenendo salvataggi, cache e impostazioni. Funziona solo se la release pubblica entrambe le varianti.'
         'build.console'='Avvio:'; 'build.consoleS'='Series S'; 'build.consoleX'='Series X'
         'build.gpu'='GPU:'
+        'build.gpuSwitchDesc'='Cambia variante AMD/NVIDIA. Se la variante non è installata, il launcher chiede di scaricarla (salvataggi e cache restano).'
         'build.releaseLink'='Link release/tag (facoltativo):'
         'build.installRelease'='Installa release da link'
         'msg.releaseOnlyCustom'='Seleziona una build custom.'
@@ -417,6 +449,44 @@ $script:i18n = @{
         'msg.customExePick'='Scegli l''eseguibile della build.'
         'msg.customNoCustom'='Nessuna build custom selezionata.'
         'updates.title'='Aggiornamenti'; 'updates.check'='Controlla aggiornamenti'; 'updates.checkDesc'='Verifica release e commit della build selezionata.'
+        'updates.checkStable'='Controlla aggiornamenti stabili'; 'updates.checkStableDesc'='Cerca nuove release della build selezionata (stabili o pre-release/RC, in base al canale).'
+        'updates.checkCommits'='Controlla nuovi commit'; 'updates.checkCommitsDesc'='Cerca commit piu recenti dell''ultima release installata. Non sono aggiornamenti ufficiali e possono rompere la build.'
+        'updates.installCommits'='Installa nuovi commit'; 'updates.installCommitsDesc'='Compila e installa i commit trovati. Disponibile per tutte le build con sorgente (native e custom).'
+        'msg.checkingCommits'='Controllo nuovi commit...'
+        'msg.noCommitRepo'='Questa build non ha una repository per i commit.'
+        'msg.checkCommitsFirst'='Prima controlla i nuovi commit.'
+        'msg.gitMissing'='Git non disponibile: impossibile installare i commit.'
+        'msg.rateLimit'='Limite API GitHub raggiunto. Riprova tra qualche minuto.'
+        'msg.prepareSkipped'='Preparazione pipeline non disponibile per questa build.'
+        'msg.prepareAfterCommit'='Preparazione pipeline avviata per {0}...'
+        'log.gpuAuto'='GPU rilevata: {0}'
+        'msg.noNewCommits'='Nessun nuovo commit per {0}.'
+        'msg.newCommits'='{0}: {1} nuovi commit su {2} (head {3}).'
+        'msg.commitsSourceOnly'='Questa build non ha un sorgente compilabile: i nuovi commit non sono installabili dal launcher. Serve una release.'
+        'confirm.installCommits'='Questo tipo di aggiornamento potrebbe causare un malfunzionamento della build non essendo ancora stati rilasciati come release ufficiale. Vuoi procedere?'
+        'log.commitsChecked'='Nuovi commit {0}: {1} (ramo {2}).'
+        'log.commitsNone'='Nessun nuovo commit per {0}.'
+        'log.commitsInstalled'='Commit {0} installato per {1}. Compilazione avviata.'
+        'log.installingCommits'='Installo il commit {0} per {1}...'
+        'log.commitBackup'='Backup commit: branch {0}, patch {1}'
+        'log.commitBackupFail'='Backup commit: branch {0} non creata.'
+        'log.commitBackupUntracked'='File non tracciati non inclusi nel backup: {0}'
+        'log.commitsInstallFail'='Installazione commit non riuscita: {0}'
+        'log.sourceCloning'='Clono il sorgente: {0}...'
+        'log.sourceCloneFail'='Clone del sorgente non riuscito: {0}'
+        'log.sourceDirBusy'='Cartella sorgente non vuota e non gestita da git: {0}'
+        'log.sourceCommitMissing'='Commit {0} non presente nel sorgente.'
+        'log.sourceCheckoutFail'='Checkout del commit {0} non riuscito.'
+        'log.sourceCheckout'='Sorgente {0} impostato sul commit {1}.'
+        'log.sourceBuildStart'='Compilazione da sorgente di {0} avviata...'
+        'log.sourceBuildNoExe'='Compilazione completata ma eseguibile non trovato: {0}'
+        'log.sourceBuildDone'='{0} ricompilata dal commit {1} (sha {2}) e installata.'
+        'log.sourceInstallFail'='Copia della build compilata non riuscita: {0}'
+        'msg.sourceBuildDone'='{0}: commit compilati e installati.'
+        'status.commitsFound'='{0} nuovi commit ({1}, head {2})'
+        'status.commitsNone'='Nessun nuovo commit.'
+        'status.commitsError'='Controllo commit non riuscito: {0}'
+        'status.commitsNotInstallable'='Build senza sorgente: i commit richiedono una release.'
         'updates.prepare'='Aggiorna & Prepara'; 'updates.prepareDesc'='Aggiorna il sorgente, ricompila se serve, traduce shader e scalda le pipeline. Il gioco deve essere chiuso.'
         'updates.backup'='Backup salvataggi'; 'updates.backupDesc'='Copia i salvataggi in backups\ con rotazione.'
         'pipes.title'='Pipelines e Shader'; 'pipes.translate'='Traduci shader'; 'pipes.translateDesc'='Traduce gli shader del gioco nella cache.'
@@ -474,6 +544,41 @@ $script:i18n = @{
         'msg.closeGameFirst'='Chiudi prima il gioco.'
         'msg.closeForRuntime'='Chiudi {0} prima di aggiornare il runtime.'
         'msg.closeForUpdate'='Chiudi {0} prima di aggiornare.'
+        'msg.convertNoAssets'='Questa build non pubblica varianti AMD e NVIDIA separate.'
+        'msg.gpuOnly'='Questa build supporta solo {0}: non esiste una variante {1}.'
+        'confirm.installGpuVariant'='La variante {1} di {0} non è installata. Scaricarla ora? Salvataggi, cache e impostazioni restano.'
+        'confirm.convertGpu'='Convertire {0} a {1} (attuale {2})? Verranno mantenuti salvataggi, cache e impostazioni.'
+        'log.convertGpu'='Conversione GPU di {0} verso {1}...'
+        'log.savesSync'='Salvataggi sincronizzati: {0} file ({1})'
+        'log.savesAligned'='Salvataggi gia'' allineati per {0}.'
+        'log.launchOptionsReset'='Opzioni avvio ripristinate: {0}'
+        'log.customCloning'='Clono la build custom: {0}...'
+        'log.customCloneFail'='Clone build custom non riuscito: {0}'
+        'log.customAdded'='Build custom aggiunta: {0}'
+        'log.customDeleted'='Build custom eliminata: {0}'
+        'log.bcpackPath'='BCPack: {0}'
+        'log.savesImportFail'='Import salvataggi non riuscito: {0}'
+        'log.savesExportDone'='Salvataggi esportati: {0}'
+        'log.savesExportFail'='Export salvataggi non riuscito: {0}'
+        'log.versionFail'='Versioni non disponibili: {0}'
+        'log.buildNeed'='Build da aggiornare: {0}'
+        'log.cacheCleared'='Cache pulite: {0} MB'
+        'log.releaseInstallFail'='Installazione release non riuscita: {0}'
+        'log.launcherUpdateFail'='Aggiornamento launcher non riuscito: {0}'
+        'log.launcherAvailable'='Launcher {0} disponibile.'
+        'log.compileFail'='Compilazione fallita ({0}).'
+        'log.crashLine'='[CRASH] {0}'
+        'log.selected'='Build selezionata: {0}'
+        'log.setup'='Setup: {0} - GPU {1} - BCPack {2}'
+        'log.savesImported'='Salvataggi importati in {0} (profilo {1}, {2} file, {3}, slot: {4}) -> {5}'
+        'log.customExeSet'='Build custom: exe impostato a {0}'
+        'log.sourceReady'='Sorgente pronto: {0}'
+        'log.savesSyncFail'='Sync salvataggi: {0}'
+        'log.ensureFail'='Download ENSURE fallito: {0}'
+        'log.uacFail'='UAC: {0}'
+        'log.larpLibsFail'='Librerie LARP: {0}'
+        'log.zipFail'='ZIP: {0}'
+        'saves.scopeAll'='tutte le build'
         'msg.toolchainMissing'='ENSURE-TOOLCHAIN.ps1 assente.'
         'msg.runtimeUpdated'='{0} aggiornato a {1}. Salvataggi, cache e impostazioni sono stati preservati.'
         'msg.bogdyUpdated'='{0} aggiornato a {1}. Il primo avvio puo'' richiedere alcuni minuti per la preparazione shader.'
@@ -486,7 +591,65 @@ $script:i18n = @{
         'log.crash'='CRASH'; 'log.crashMonitor'='Monitor crash attivo: {0} file di log controllati.'
         'log.crashDump'='Nuovo crash dump rilevato: {0}'
         'log.channel'='Canale aggiornamenti {0}: {1}'
+        'log.gpuSelected'='GPU {0}: {1}'
+        'log.gpuVariantMissing'='Variante {1} di {0} non installata: usa "Aggiorna build" per scaricarla.'
         'log.version'='Versione {0}: {1}'
+        'log.ready'='Launcher pronto.'
+        'log.build'='Build: {0}'
+        'log.toolchainDownloaded'='ENSURE-TOOLCHAIN.ps1 scaricato.'
+        'log.prereqInstall'='Installazione prerequisiti (UAC)...'
+        'log.downloadLibs'='Scarico le librerie FSR/DLSS per {0}...'
+        'log.libsReady'='Librerie LARP pronte: {0} ({1})'
+        'log.libsNoFsr'='Librerie LARP: cartella bin/fsr non trovata nello zip.'
+        'log.libsCopied'='Copiate {0} cartelle runtime (fsr/dlss/D3D12/shader-replace) in {1}'
+        'log.importDlls'='Importo le DLL FSR/DLSS in {0}...'
+        'log.zipExtract'='Estraggo la build ZIP: {0}'
+        'log.latestRelease'='Ultima release{0}: {1}'
+        'log.upstreamRelease'='Upstream: release {0} disponibile.'
+        'log.upstreamAtTag'="Upstream: gia' al tag {0}."
+        'log.upstreamTagMissing'='Upstream: tag {0} non trovato in locale.'
+        'log.upstreamCommits'='Upstream: {0} commit nuovi su origin/main.'
+        'log.upstreamNoCommits'='Upstream: nessun commit nuovo.'
+        'log.upstreamFetchFail'='Upstream: fetch non riuscito.'
+        'log.upstreamNoGit'='Upstream: git non disponibile.'
+        'log.savesMigrated'='Salvataggi esistenti migrati da {0} a {1}'
+        'log.scriptMissing'='Script assente: {0}'
+        'log.seriesXMissing'="series-x.cmd assente: uso la modalita' Series S."
+        'log.fsrForced'='LARP: FSR 3.1 forzato (LARP_FSR_VERSION=3).'
+        'log.rebuildStarted'='Rigenerazione avviata (translate + warm, {0}).'
+        'log.compileRunning'='Compilazione gia in corso.'
+        'log.manifestMissing'='Cargo.toml assente: build non compilabile automaticamente.'
+        'log.customCheckout'='Build custom: checkout tag {0}.'
+        'log.customZipTag'='Build custom: sorgente del tag {0} scaricato (ZIP).'
+        'log.updatingFromChannel'='Aggiorno {0} dal canale {1}...'
+        'log.customUpdatedTag'='Build custom aggiornata a {0} ({1}).'
+        'log.installingRelease'='Installo la release/tag {0} per {1}...'
+        'log.releaseInstalled'='Release {0} installata (build precompilata).'
+        'log.releaseSetCompile'='Release {0} impostata; compilazione avviata.'
+        'log.customTagUpdated'='Build custom aggiornata al tag {0}.'
+        'log.checkoutFailedBranch'='Checkout tag {0} non riuscito: uso il branch.'
+        'log.customBranchUpdated'='Build custom: sorgente aggiornato (branch).'
+        'log.customZipUpdated'='Build custom: sorgente aggiornato (ZIP{0}).'
+        'log.larpSourceUpdate'='LARP: aggiorno il sorgente e ricompilo.'
+        'log.larpNoGit'='LARP: git non disponibile, uso il sorgente presente.'
+        'log.defenderRequest'='Richiesta esclusioni Defender (UAC)...'
+        'log.downloadRuntime'='Download runtime {0}...'
+        'log.pagefileScriptMissing'='PATCH-PAGEFILE.ps1 assente.'
+        'log.pagingAdmin'='Patch paging: richiesta admin...'
+        'log.downloading'='Download {0}...'
+        'log.updated'='{0} aggiornato: {1}'
+        'log.noRelease'='Nessuna release trovata.'
+        'log.launching'='Avvio {0} ({1})...'
+        'log.savesMissing'='Salvataggi assenti: {0}'
+        'log.minixsD3D12'='MiniXS: installo il runtime D3D12...'
+        'log.minixsDlss'='MiniXS: scarico DLSS/Streamline...'
+        'log.minixsFsr'='MiniXS: scarico FidelityFX FSR...'
+        'log.vodkaRuntimes'='VODKA: scarico i runtime D3D12/DLSS/FSR...'
+        'log.runtimeUpdatedFull'='Runtime {0} aggiornato: {1} ({2})'
+        'log.backupConfig'='Backup configurazioni precedenti: {0}'
+        'log.prepareStarted'='Aggiorna & Prepara: avviato.'
+        'log.noBuildLarp'='Build LARP non configurata.'
+        'log.buildCustomReady'='Build custom pronta ({0}).'
         'msg.versionFail'='Versioni non disponibili: '
         'download.start'='Scarico {0}...'; 'download.done'='Download completato: {0}'
         'download.cancel'='Annulla'; 'download.cancelled'='Download annullato.'
@@ -509,6 +672,8 @@ $script:i18n = @{
         'home.buildLabel'='Build'; 'home.gameLabel'='Game'; 'home.cacheLabel'='Cache'; 'home.backupLabel'='Backup'
         'build.title'='Select build'; 'build.subtitle'='Choose which compatibility layer to use. The update check follows the selected build.'
         'build.revi'='ReVIctory'; 'build.reviDesc'='Main fork, stable and tested. Updates from ReTerryDavis/ReVIctory.'
+        'build.minixsDesc'='Minimal AMD/NVIDIA runtime for low VRAM and RAM. Releases from Androtim/MiniXS.'
+        'build.vodkaDesc'='VODKA runtime (NVIDIA only), performance oriented. Releases from skuza-oss/vodka.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Community AMD fork. Updates from iceboerg00/larp-amd. Requires the LARP runtime.'
         'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity for Windows: stable or pre-release/RC, with an AMD/NVIDIA selector.'
         'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: stable or pre-release from ByBogdy/victory-bogdy.'
@@ -525,8 +690,10 @@ $script:i18n = @{
         'build.importDlls'='Import FSR/DLSS DLLs'
         'build.channel'='Channel:'; 'build.channelStable'='Stable'; 'build.channelPre'='Pre-release / RC'
         'build.version'='Version:'; 'build.versionAuto'='Auto (latest)'
+        'build.convertGpu'='Switch GPU variant'; 'build.convertGpuDesc'='Downloads the AMD/NVIDIA variant of the same release and replaces only the runtime, keeping saves, cache and settings. Works only when the release publishes both variants.'
         'build.console'='Launch:'; 'build.consoleS'='Series S'; 'build.consoleX'='Series X'
         'build.gpu'='GPU:'
+        'build.gpuSwitchDesc'='Switch AMD/NVIDIA variant. If the variant is not installed, the launcher offers to download it (saves and cache stay).'
         'build.releaseLink'='Release/tag link (optional):'
         'build.installRelease'='Install release from link'
         'msg.releaseOnlyCustom'='Select a custom build.'
@@ -572,6 +739,44 @@ $script:i18n = @{
         'msg.customExePick'='Choose the build executable.'
         'msg.customNoCustom'='No custom build selected.'
         'updates.title'='Updates'; 'updates.check'='Check for updates'; 'updates.checkDesc'='Checks releases and commits for the selected build.'
+        'updates.checkStable'='Check stable updates'; 'updates.checkStableDesc'='Checks for new releases of the selected build (stable or pre-release/RC, depending on the channel).'
+        'updates.checkCommits'='Check new commits'; 'updates.checkCommitsDesc'='Checks for commits newer than the last installed release. They are not official updates and may break the build.'
+        'updates.installCommits'='Install new commits'; 'updates.installCommitsDesc'='Builds and installs the commits found. Available for all builds with source (native and custom).'
+        'msg.checkingCommits'='Checking new commits...'
+        'msg.noCommitRepo'='This build has no repository for commits.'
+        'msg.checkCommitsFirst'='Check new commits first.'
+        'msg.gitMissing'='Git not available: cannot install commits.'
+        'msg.rateLimit'='GitHub API rate limit reached. Try again in a few minutes.'
+        'msg.prepareSkipped'='Pipeline preparation is not available for this build.'
+        'msg.prepareAfterCommit'='Pipeline preparation started for {0}...'
+        'log.gpuAuto'='Detected GPU: {0}'
+        'msg.noNewCommits'='No new commits for {0}.'
+        'msg.newCommits'='{0}: {1} new commits on {2} (head {3}).'
+        'msg.commitsSourceOnly'='This build has no compilable source: new commits cannot be installed by the launcher. A release is required.'
+        'confirm.installCommits'='This kind of update may break the build because it has not been released officially yet. Do you want to proceed?'
+        'log.commitsChecked'='New commits {0}: {1} (branch {2}).'
+        'log.commitsNone'='No new commits for {0}.'
+        'log.commitsInstalled'='Commit {0} installed for {1}. Compilation started.'
+        'log.installingCommits'='Installing commit {0} for {1}...'
+        'log.commitBackup'='Commit backup: branch {0}, patch {1}'
+        'log.commitBackupFail'='Commit backup: branch {0} not created.'
+        'log.commitBackupUntracked'='Untracked files not included in the backup: {0}'
+        'log.commitsInstallFail'='Commit installation failed: {0}'
+        'log.sourceCloning'='Cloning source: {0}...'
+        'log.sourceCloneFail'='Source clone failed: {0}'
+        'log.sourceDirBusy'='Source folder is not empty and not managed by git: {0}'
+        'log.sourceCommitMissing'='Commit {0} not found in the source.'
+        'log.sourceCheckoutFail'='Checkout of commit {0} failed.'
+        'log.sourceCheckout'='Source {0} set to commit {1}.'
+        'log.sourceBuildStart'='Source build of {0} started...'
+        'log.sourceBuildNoExe'='Build finished but executable not found: {0}'
+        'log.sourceBuildDone'='{0} rebuilt from commit {1} (sha {2}) and installed.'
+        'log.sourceInstallFail'='Copy of the compiled build failed: {0}'
+        'msg.sourceBuildDone'='{0}: commits compiled and installed.'
+        'status.commitsFound'='{0} new commits ({1}, head {2})'
+        'status.commitsNone'='No new commits.'
+        'status.commitsError'='Commit check failed: {0}'
+        'status.commitsNotInstallable'='Build without source: commits require a release.'
         'updates.prepare'='Update & Prepare'; 'updates.prepareDesc'='Updates the source, rebuilds if needed, translates shaders and warms pipelines. The game must be closed.'
         'updates.backup'='Backup saves'; 'updates.backupDesc'='Copies saves to backups\ with rotation.'
         'pipes.title'='Pipelines & Shaders'; 'pipes.translate'='Translate shaders'; 'pipes.translateDesc'='Translates the game shaders into the cache.'
@@ -629,6 +834,41 @@ $script:i18n = @{
         'msg.closeGameFirst'='Close the game first.'
         'msg.closeForRuntime'='Close {0} before updating the runtime.'
         'msg.closeForUpdate'='Close {0} before updating.'
+        'msg.convertNoAssets'='This build does not publish separate AMD and NVIDIA variants.'
+        'msg.gpuOnly'='This build supports {0} only: no {1} variant exists.'
+        'confirm.installGpuVariant'='The {1} variant of {0} is not installed. Download it now? Saves, cache and settings stay.'
+        'confirm.convertGpu'='Convert {0} to {1} (current {2})? Saves, cache and settings are kept.'
+        'log.convertGpu'='Converting {0} GPU runtime to {1}...'
+        'log.savesSync'='Saves synced: {0} files ({1})'
+        'log.savesAligned'='Saves already aligned for {0}.'
+        'log.launchOptionsReset'='Launch options reset: {0}'
+        'log.customCloning'='Cloning custom build: {0}...'
+        'log.customCloneFail'='Custom build clone failed: {0}'
+        'log.customAdded'='Custom build added: {0}'
+        'log.customDeleted'='Custom build removed: {0}'
+        'log.bcpackPath'='BCPack: {0}'
+        'log.savesImportFail'='Save import failed: {0}'
+        'log.savesExportDone'='Saves exported: {0}'
+        'log.savesExportFail'='Save export failed: {0}'
+        'log.versionFail'='Versions unavailable: {0}'
+        'log.buildNeed'='Build needs update: {0}'
+        'log.cacheCleared'='Cache cleared: {0} MB'
+        'log.releaseInstallFail'='Release installation failed: {0}'
+        'log.launcherUpdateFail'='Launcher update failed: {0}'
+        'log.launcherAvailable'='Launcher {0} available.'
+        'log.compileFail'='Compilation failed ({0}).'
+        'log.crashLine'='[CRASH] {0}'
+        'log.selected'='Selected build: {0}'
+        'log.setup'='Setup: {0} - GPU {1} - BCPack {2}'
+        'log.savesImported'='Saves imported into {0} (profile {1}, {2} files, {3}, slot: {4}) -> {5}'
+        'log.customExeSet'='Custom build: exe set to {0}'
+        'log.sourceReady'='Source ready: {0}'
+        'log.savesSyncFail'='Saves sync: {0}'
+        'log.ensureFail'='ENSURE download failed: {0}'
+        'log.uacFail'='UAC: {0}'
+        'log.larpLibsFail'='LARP libraries: {0}'
+        'log.zipFail'='ZIP: {0}'
+        'saves.scopeAll'='all builds'
         'msg.toolchainMissing'='ENSURE-TOOLCHAIN.ps1 is missing.'
         'msg.runtimeUpdated'='{0} updated to {1}. Saves, cache and settings were preserved.'
         'msg.bogdyUpdated'='{0} updated to {1}. The first launch may take a few minutes to prepare shaders.'
@@ -641,7 +881,65 @@ $script:i18n = @{
         'log.crash'='CRASH'; 'log.crashMonitor'='Crash monitor active: {0} log files watched.'
         'log.crashDump'='New crash dump detected: {0}'
         'log.channel'='Update channel {0}: {1}'
+        'log.gpuSelected'='GPU {0}: {1}'
+        'log.gpuVariantMissing'='{1} variant of {0} is not installed: use "Update build" to download it.'
         'log.version'='Version {0}: {1}'
+        'log.ready'='Launcher ready.'
+        'log.build'='Build: {0}'
+        'log.toolchainDownloaded'='ENSURE-TOOLCHAIN.ps1 downloaded.'
+        'log.prereqInstall'='Installing prerequisites (UAC)...'
+        'log.downloadLibs'='Downloading FSR/DLSS libraries for {0}...'
+        'log.libsReady'='LARP libraries ready: {0} ({1})'
+        'log.libsNoFsr'='LARP libraries: bin/fsr folder not found in the ZIP.'
+        'log.libsCopied'='Copied {0} runtime folders (fsr/dlss/D3D12/shader-replace) to {1}'
+        'log.importDlls'='Importing FSR/DLSS DLLs into {0}...'
+        'log.zipExtract'='Extracting build ZIP: {0}'
+        'log.latestRelease'='Latest release{0}: {1}'
+        'log.upstreamRelease'='Upstream: release {0} available.'
+        'log.upstreamAtTag'='Upstream: already at tag {0}.'
+        'log.upstreamTagMissing'='Upstream: tag {0} not found locally.'
+        'log.upstreamCommits'='Upstream: {0} new commits on origin/main.'
+        'log.upstreamNoCommits'='Upstream: no new commits.'
+        'log.upstreamFetchFail'='Upstream: fetch failed.'
+        'log.upstreamNoGit'='Upstream: git not available.'
+        'log.savesMigrated'='Existing saves migrated from {0} to {1}'
+        'log.scriptMissing'='Script missing: {0}'
+        'log.seriesXMissing'='series-x.cmd missing: using Series S mode.'
+        'log.fsrForced'='LARP: FSR 3.1 forced (LARP_FSR_VERSION=3).'
+        'log.rebuildStarted'='Rebuild started (translate + warm, {0}).'
+        'log.compileRunning'='Compilation already running.'
+        'log.manifestMissing'='Cargo.toml missing: build cannot be compiled automatically.'
+        'log.customCheckout'='Custom build: checkout tag {0}.'
+        'log.customZipTag'='Custom build: tag {0} source downloaded (ZIP).'
+        'log.updatingFromChannel'='Updating {0} from channel {1}...'
+        'log.customUpdatedTag'='Custom build updated to {0} ({1}).'
+        'log.installingRelease'='Installing release/tag {0} for {1}...'
+        'log.releaseInstalled'='Release {0} installed (precompiled build).'
+        'log.releaseSetCompile'='Release {0} set; compilation started.'
+        'log.customTagUpdated'='Custom build updated to tag {0}.'
+        'log.checkoutFailedBranch'='Checkout of tag {0} failed: using the branch.'
+        'log.customBranchUpdated'='Custom build: source updated (branch).'
+        'log.customZipUpdated'='Custom build: source updated (ZIP{0}).'
+        'log.larpSourceUpdate'='LARP: updating source and recompiling.'
+        'log.larpNoGit'='LARP: git not available, using the current source.'
+        'log.defenderRequest'='Requesting Defender exclusions (UAC)...'
+        'log.downloadRuntime'='Downloading runtime {0}...'
+        'log.pagefileScriptMissing'='PATCH-PAGEFILE.ps1 missing.'
+        'log.pagingAdmin'='Paging patch: requesting admin...'
+        'log.downloading'='Downloading {0}...'
+        'log.updated'='{0} updated: {1}'
+        'log.noRelease'='No release found.'
+        'log.launching'='Launching {0} ({1})...'
+        'log.savesMissing'='Saves missing: {0}'
+        'log.minixsD3D12'='MiniXS: installing the D3D12 runtime...'
+        'log.minixsDlss'='MiniXS: downloading DLSS/Streamline...'
+        'log.minixsFsr'='MiniXS: downloading FidelityFX FSR...'
+        'log.vodkaRuntimes'='VODKA: downloading D3D12/DLSS/FSR runtimes...'
+        'log.runtimeUpdatedFull'='Runtime {0} updated: {1} ({2})'
+        'log.backupConfig'='Previous settings backed up: {0}'
+        'log.prepareStarted'='Update & Prepare: started.'
+        'log.noBuildLarp'='LARP build not configured.'
+        'log.buildCustomReady'='Custom build ready ({0}).'
         'msg.versionFail'='Versions unavailable: '
         'download.start'='Downloading {0}...'; 'download.done'='Download complete: {0}'
         'download.cancel'='Cancel'; 'download.cancelled'='Download cancelled.'
@@ -660,23 +958,75 @@ function Test-LogVisible([string]$line) {
     if ($script:logFilter -eq 'warnings' -and $line -match '(?i)warn|warning|avvis') { return $true }
     return $false
 }
+function Format-LogEntry($entry) {
+    if (-not $entry) { return '' }
+    if ($entry.Key) {
+        $tmpl = T $entry.Key
+        if ($entry.Args -and @($entry.Args).Count -gt 0) {
+            try { return ($tmpl -f @($entry.Args)) } catch { return $tmpl }
+        }
+        return $tmpl
+    }
+    return [string]$entry.Text
+}
 function Refresh-LogView {
     if (-not $ui.Log) { return }
-    $ui.Log.Text = (($script:logAll | Where-Object { Test-LogVisible $_ }) -join "`r`n")
+    $lines = @()
+    foreach ($entry in $script:logAll) {
+        $text = Format-LogEntry $entry
+        $line = if ($entry.Time) { '[' + $entry.Time + '] ' + $text } else { $text }
+        if (Test-LogVisible $line) { $lines += $line }
+    }
+    $ui.Log.Text = ($lines -join "`r`n")
     if ($ui.Log.Text) { $ui.Log.AppendText("`r`n") }
     $ui.Log.ScrollToEnd()
 }
-function Add-Log([string]$m) {
-    $line = ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m)
-    $script:logAll += $line
+function Add-LogEntry([string]$key, [object[]]$fmtArgs, [string]$text) {
+    $entry = [pscustomobject]@{
+        Time = (Get-Date -Format 'HH:mm:ss')
+        Key = $key
+        Args = @($fmtArgs)
+        Text = $text
+    }
+    $script:logAll += $entry
     if ($script:logAll.Count -gt 2000) { $script:logAll = @($script:logAll | Select-Object -Last 2000) }
+    $line = '[' + $entry.Time + '] ' + (Format-LogEntry $entry)
     if (Test-LogVisible $line) {
         $ui.Log.AppendText($line + "`r`n")
         $ui.Log.ScrollToEnd()
     }
 }
+function Add-Log([string]$m) { Add-LogEntry '' @() $m }
+function Add-LogT([string]$key, [object[]]$fmtArgs = @()) { Add-LogEntry $key $fmtArgs '' }
 function Set-Bar([double]$v) { $ui.Bar.Value = [Math]::Min(100, [Math]::Max(0, $v)) }
 function Pump { try { $win.Dispatcher.Invoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{}) } catch { } }
+
+# Avvio processi senza console: la finestra viene nascosta via .NET,
+# senza flag "hidden" sulla riga di comando (meno avvisi degli antivirus).
+function Start-HiddenProcess([string]$fileName, [string]$arguments = '', [string]$workDir = '', [switch]$Wait) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $fileName
+    $psi.Arguments = $arguments
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    if ($workDir) { $psi.WorkingDirectory = $workDir }
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    if ($Wait) { $proc.WaitForExit() }
+    return $proc
+}
+function Start-HiddenPowerShell([string]$arguments, [string]$workDir = '', [switch]$Wait) {
+    $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    return (Start-HiddenProcess $ps $arguments $workDir -Wait:$Wait)
+}
+function Get-DetectedGpuVendor {
+    try {
+        $names = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Name })
+        if (@($names | Where-Object { $_ -match '(?i)nvidia|geforce|rtx|gtx' }).Count -gt 0) { return 'nvidia' }
+        if (@($names | Where-Object { $_ -match '(?i)amd|radeon|rx ' }).Count -gt 0) { return 'amd' }
+    } catch { }
+    return ''
+}
 
 function Close-Notification($border) {
     if (-not $border) { return }
@@ -882,7 +1232,7 @@ function Show-Confirm([string]$title, [string]$message, [string]$yesText = '', [
 function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$label, [string]$expectedSha = '') {
     $dir = Split-Path -Parent $outFile
     if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
-    Add-Log ((T 'download.start') -f $label)
+    Add-LogT 'download.start' @($label)
     $total = 0
     try {
         $head = Invoke-WebRequest -Uri $url -Method Head -UseBasicParsing -TimeoutSec 15
@@ -946,7 +1296,7 @@ function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$la
         }
     }
     Set-Bar 100
-    Add-Log ((T 'download.done') -f $label)
+    Add-LogT 'download.done' @($label)
     Set-Bar 0
 }
 
@@ -1052,7 +1402,7 @@ function Update-CrashMonitor {
             if (-not $script:crashWatch.ContainsKey($path)) {
                 $script:crashWatch[$path] = @{ Offset = $len }
                 if (-not $script:crashBaseline) {
-                    Add-Log ((T 'log.crashDump') -f [System.IO.Path]::GetFileName($path))
+                    Add-LogT 'log.crashDump' @([System.IO.Path]::GetFileName($path))
                 }
             } else {
                 $script:crashWatch[$path].Offset = $len
@@ -1077,7 +1427,7 @@ function Update-CrashMonitor {
             if (-not (Test-CrashLine $line)) { continue }
             $msg = Format-CrashLine $line
             if (-not $msg) { continue }
-            Add-Log ("[" + (T 'log.crash') + "] " + $msg)
+            Add-LogT 'log.crashLine' @($msg)
         }
     }
     foreach ($k in @($script:crashWatch.Keys)) {
@@ -1085,7 +1435,7 @@ function Update-CrashMonitor {
     }
     if ($script:crashBaseline) {
         $script:crashBaseline = $false
-        Add-Log ((T 'log.crashMonitor') -f $files.Count)
+        Add-LogT 'log.crashMonitor' @($files.Count)
     }
 }
 
@@ -1176,6 +1526,7 @@ function Apply-Language([string]$lang) {
     Save-Config
     Update-LangButtons
     Update-Status
+    try { Refresh-LogView } catch { }
     try { Update-DefaultBuildList } catch { }
     try { Refresh-LaunchOptions } catch { }
 }
@@ -1537,7 +1888,7 @@ function Save-LaunchOptions {
     Apply-LarpLaunchOptions $b
     Save-Config
     if ($ui.TxtLaunchOptionsStatus) { $ui.TxtLaunchOptionsStatus.Text = (T 'launchOptions.saved') -f $b.name }
-    Add-Log ((T 'launchOptions.saved') -f $b.name)
+    Add-LogT 'launchOptions.saved' @($b.name)
     Refresh-LaunchOptions
 }
 
@@ -1611,7 +1962,7 @@ function Apply-LaunchPreset([string]$name) {
     Save-Config
     Refresh-LaunchOptions
     $label = switch ($name) { 'performance' { T 'launchOptions.presetPerformance' } 'quality' { T 'launchOptions.presetQuality' } default { T 'launchOptions.presetStable' } }
-    Add-Log ((T 'launchOptions.presetApplied') -f $label)
+    Add-LogT 'launchOptions.presetApplied' @($label)
     Show-Notification (T 'app.title') ((T 'launchOptions.presetApplied') -f $label) 'success' 5
 }
 
@@ -1625,7 +1976,7 @@ function Reset-LaunchOptions {
     if ($b.PSObject.Properties['launchOptions']) { $b.PSObject.Properties.Remove('launchOptions') }
     Save-Config
     if ($ui.TxtLaunchOptionsStatus) { $ui.TxtLaunchOptionsStatus.Text = (T 'launchOptions.reset') }
-    Add-Log ((T 'launchOptions.reset') + " - $($b.name)")
+    Add-LogT 'log.launchOptionsReset' @($b.name)
     Refresh-LaunchOptions
 }
 
@@ -1658,6 +2009,7 @@ function Get-PagingStatus {
     return 'system managed'
 }
 function Test-Runtime($b) {
+    if ($b.launchMode -in @('minixs', 'vodka')) { return (Test-Path -LiteralPath (Get-ExePath $b)) }
     if ($b.launchMode -ne 'cmd') { return $true }
     $rt = Get-RuntimePath $b
     if (-not $rt) { return $false }
@@ -1676,7 +2028,7 @@ function Update-Status {
     $backup = Get-BackupText $b
     $gameState = if ($running) { T 'status.open' } else { T 'status.closed' }
     $runtimeText = ''
-    if ($b.launchMode -eq 'cmd') { $runtimeText = if (Test-Runtime $b) { T 'status.runtimeReady' } else { T 'status.runtimeMissing' } }
+    if ($b.launchMode -in @('cmd', 'minixs', 'vodka')) { $runtimeText = if (Test-Runtime $b) { T 'status.runtimeReady' } else { T 'status.runtimeMissing' } }
 
     $ui.TxtBuildName.Text = "$(T 'status.build'): $($b.name)"
     $ui.TxtBuildState.Text = "v$ver - src $commit`nexe $stamp"
@@ -1691,7 +2043,7 @@ function Update-Status {
     $ui.TxtHomeBackup.Text = "$(T 'home.backupLabel'): $backup"
 
     $details = "Repo: $((Get-RepoPath $b))`nExe: $exe`nCommit: $commit`nBuild info: $(Get-BuildInfoPath $b)"
-    if ($b.launchMode -eq 'cmd') { $details += "`nRuntime: $(Get-RuntimePath $b) ($runtimeText)" }
+    if ($b.launchMode -in @('cmd', 'minixs', 'vodka')) { $details += "`nRuntime: $(Get-RuntimePath $b) ($runtimeText)" }
     $ui.TxtBuildDetails.Text = $details
     $ui.TxtLauncherVersion.Text = "Launcher v$($script:cfg.launcherVersion)`nConfig: $configPath"
     $ui.TxtLauncherUpdateStatus.Text = if ($script:cfg.launcherUpdateUrl) { "Manifest: $($script:cfg.launcherUpdateUrl)" } else { T 'msg.launcherNoUrl' }
@@ -1725,6 +2077,9 @@ function Update-Status {
         $ui.BtnBuildInstall.IsEnabled = [bool]$b.installer
         $ui.BtnBuildInstall.ToolTip = if ($b.installer) { T 'build.installDesc' } else { '' }
     }
+    if ($ui.BtnInstallCommits) {
+        $ui.BtnInstallCommits.IsEnabled = [bool]($script:pendingCommits -and $script:pendingCommits.BuildId -eq [string]$script:buildId)
+    }
     $scriptMode = ($b.launchMode -eq 'script')
     $ui.BtnTranslate.IsEnabled = $scriptMode
     $ui.BtnWarm.IsEnabled = $scriptMode
@@ -1751,17 +2106,23 @@ function Update-Status {
         }
         if ($ui.CmbVersion) {
             if ($script:versionComboBuild -ne [string]$script:buildId) {
-                Fill-VersionCombo $ui.CmbVersion $b
+                Set-VersionComboPlaceholder $ui.CmbVersion $b
                 $script:versionComboBuild = [string]$script:buildId
+                $script:versionPending = $true
             }
             Sync-VersionSelection $ui.CmbVersion $b
         }
         if ($ui.CmbVersionCustom) {
             if ($script:versionComboCustom -ne [string]$script:buildId) {
-                Fill-VersionCombo $ui.CmbVersionCustom $b
+                Set-VersionComboPlaceholder $ui.CmbVersionCustom $b
                 $script:versionComboCustom = [string]$script:buildId
+                $script:versionPending = $true
             }
             Sync-VersionSelection $ui.CmbVersionCustom $b
+        }
+        if ($script:versionPending -and $script:versionTimer) {
+            $script:versionTimer.Stop()
+            $script:versionTimer.Start()
         }
         if ($ui.CmbConsole) {
             $supportsConsole = @('larp', 'victory') -contains [string]$b.process
@@ -1777,6 +2138,12 @@ function Update-Status {
                 $wantG = if ([string]$b.gpuVendor -eq 'nvidia') { 1 } else { 0 }
                 if ($ui.CmbGpu.SelectedIndex -ne $wantG) { $ui.CmbGpu.SelectedIndex = $wantG }
             }
+            if ($b.gpuAssets) { $ui.CmbGpu.ToolTip = T 'build.gpuSwitchDesc' }
+            elseif ($b.requiresGpu) {
+                $need = ([string]$b.requiresGpu).ToUpperInvariant()
+                $other = if ($need -eq 'NVIDIA') { 'AMD' } else { 'NVIDIA' }
+                $ui.CmbGpu.ToolTip = ((T 'msg.gpuOnly') -f $need, $other)
+            } else { $ui.CmbGpu.ToolTip = '' }
         }
     } finally {
         $script:suppressComboEvents = $false
@@ -1843,6 +2210,8 @@ function Update-DefaultBuildList {
             'larp' { 'build.larpDesc' }
             'larpcity' { 'build.larpcityDesc' }
             'bogdy' { 'build.bogdyDesc' }
+            'minixs' { 'build.minixsDesc' }
+            'vodka' { 'build.vodkaDesc' }
             default { '' }
         }
         if ($descKey) {
@@ -1894,15 +2263,22 @@ function Show-Page([string]$name) {
 function Set-Build([string]$id) {
     if (@($script:cfg.builds.PSObject.Properties.Name) -notcontains $id) { return }
     $script:buildId = $id
+    $script:pendingCommits = $null
+    if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = '' }
     $script:cfg.selectedBuild = $id
     Save-Config
     Update-BuildButtons
     Update-Status
-    Add-Log ("$(T 'msg.selected'): $($script:cfg.builds.$id.name)")
+    Add-LogT 'log.selected' @($script:cfg.builds.$id.name)
     Reset-CrashWatch
     Update-CrashMonitor
     try { Refresh-LaunchOptions } catch { }
-    try { Refresh-SaveSummary } catch { }
+    $b = Get-Build
+    try {
+        $n = Sync-FamilySaves $b
+        try { Refresh-SaveSummary } catch { }
+        if ($n -eq 0) { Add-LogT 'log.savesAligned' @($b.name) }
+    } catch { Add-LogT 'log.savesSyncFail' @($_.Exception.Message) }
     try { Start-AutoBuildUpdateCheck } catch { }
 }
 
@@ -1919,7 +2295,7 @@ function Set-SelectedChannel([int]$idx) {
     $script:versionComboCustom = ''
     Save-Config
     $ch = if ($val -eq 'pre') { 'pre-release/RC' } else { 'stable' }
-    Add-Log ((T 'log.channel') -f $b.name, $ch)
+    Add-LogT 'log.channel' @($b.name, $ch)
     $want = if ($val -eq 'pre') { 1 } else { 0 }
     foreach ($cmb in @($ui.CmbChannel, $ui.CmbChannelCustom)) {
         if ($cmb -and $cmb.SelectedIndex -ne $want) { $cmb.SelectedIndex = $want }
@@ -1934,6 +2310,7 @@ function Set-SelectedGpu([int]$idx) {
     $vendor = if ($idx -eq 1) { 'nvidia' } else { 'amd' }
     if ([string]$b.gpuVendor -eq $vendor) { return }
     $b | Add-Member -NotePropertyName gpuVendor -NotePropertyValue $vendor -Force
+    $targetFilter = ''
     if ([string]$b.installer -eq 'larpcity' -or $script:buildId -eq 'larpcity') {
         if ($vendor -eq 'nvidia') {
             $b.repo = 'run-larpcity-nvidia'; $b.runtime = 'run-larpcity-nvidia'; $b.home = 'run-larpcity-nvidia'
@@ -1942,12 +2319,34 @@ function Set-SelectedGpu([int]$idx) {
             $b.repo = 'run-larpcity'; $b.runtime = 'run-larpcity'; $b.home = 'run-larpcity'
             $b.buildInfo = 'build-info-larpcity.txt'; $b.assetFilter = 'windows-amd'
         }
+        $targetFilter = [string]$b.assetFilter
+    } elseif ($b.gpuAssets) {
+        try { $targetFilter = [string]$b.gpuAssets.$vendor } catch { }
+        if ($targetFilter) { $b.assetFilter = $targetFilter }
     }
     Save-Config
     Update-DefaultBuildList
     Update-Status
     try { Refresh-LaunchOptions } catch { }
-    Add-Log ("GPU $($b.name): $($vendor.ToUpperInvariant())")
+    try { Sync-FamilySaves $b } catch { Add-LogT 'log.savesSyncFail' @($_.Exception.Message) }
+    Add-LogT 'log.gpuSelected' @($b.name, $vendor.ToUpperInvariant())
+    if (-not $targetFilter) { return }
+    $exe = Get-ExePath $b
+    $needInstall = -not (Test-Path -LiteralPath $exe)
+    if (-not $needInstall) {
+        $tagInstalled = Get-BuildInfoTag $b
+        $rel = $null
+        try { $rel = Get-TargetRelease $b } catch { }
+        if ($rel -and [string]$rel.tag_name -and [string]$tagInstalled -ne [string]$rel.tag_name) { $needInstall = $true }
+    }
+    if ($needInstall) {
+        $ans = Show-Confirm (T 'app.title') ((T 'confirm.installGpuVariant') -f $b.name, $vendor.ToUpperInvariant())
+        if ($ans -eq 'Yes') {
+            Install-LarpRuntime $b
+            return
+        }
+        Add-LogT 'log.gpuVariantMissing' @($b.name, $vendor.ToUpperInvariant())
+    }
 }
 
 function Expand-RepoArchive([string]$repoUrl, [string]$dest, [string]$ref = 'HEAD') {
@@ -2007,18 +2406,18 @@ function Install-Toolchain([string]$why) {
         try {
             $rawEnsure = 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/ENSURE-TOOLCHAIN.ps1'
             Invoke-WebRequest -Uri $rawEnsure -OutFile $ensure -UseBasicParsing -TimeoutSec 25
-            Add-Log 'ENSURE-TOOLCHAIN.ps1 scaricato.'
-        } catch { Add-Log ('Download ENSURE fallito: ' + $_.Exception.Message) }
+            Add-LogT 'log.toolchainDownloaded'
+        } catch { Add-LogT 'log.ensureFail' @($_.Exception.Message) }
     }
     if (-not (Test-Path -LiteralPath $ensure)) {
         Show-Notification (T 'app.title') (T 'msg.toolchainMissing') 'error' 10
         return $false
     }
-    Add-Log 'Installazione prerequisiti (UAC)...'
+    Add-LogT 'log.prereqInstall'
     try {
         Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ensure`"" -Wait -WindowStyle Normal
     } catch {
-        Add-Log ('UAC: ' + $_.Exception.Message)
+        Add-LogT 'log.uacFail' @($_.Exception.Message)
         return $false
     }
     $cand = Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe'
@@ -2103,8 +2502,8 @@ function Sync-LarpRuntimeLibs($b) {
             }
         } else {
             try {
-                Add-Log "Scarico le librerie FSR/DLSS per $($b.name)..."
-                $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/latest" -Headers @{ 'User-Agent'='Spectre-Launcher-VI' } -TimeoutSec 20
+                Add-LogT 'log.downloadLibs' @($b.name)
+                $rel = Get-TargetRelease $b
                 $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch 'linux|proton' } |
                     Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} |
                     Select-Object -First 1
@@ -2126,14 +2525,14 @@ function Sync-LarpRuntimeLibs($b) {
                             if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination (Join-Path $cacheBin $n) -Recurse -Force }
                         }
                         Set-Content -LiteralPath (Join-Path $cache 'source.txt') -Value "$($rel.tag_name) $($asset.name)" -Encoding ASCII
-                        Add-Log "Librerie LARP pronte: $($rel.tag_name) ($($asset.name))"
+                        Add-LogT 'log.libsReady' @($rel.tag_name, $asset.name)
                     } else {
-                        Add-Log 'Librerie LARP: cartella bin/fsr non trovata nello zip.'
+                        Add-LogT 'log.libsNoFsr'
                     }
                     Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
                     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
                 }
-            } catch { Add-Log ('Librerie LARP: ' + $_.Exception.Message) }
+            } catch { Add-LogT 'log.larpLibsFail' @($_.Exception.Message) }
         }
     }
     if (-not (Test-Path -LiteralPath $cacheFsr)) {
@@ -2157,7 +2556,7 @@ function Sync-LarpRuntimeLibs($b) {
             $copied++
         }
     }
-    if ($copied -gt 0) { Add-Log "Copiate $copied cartelle runtime (fsr/dlss/D3D12/shader-replace) in $exeDir" }
+    if ($copied -gt 0) { Add-LogT 'log.libsCopied' @($copied, $exeDir) }
 }
 
 function Import-Dlls {
@@ -2178,7 +2577,7 @@ function Import-Dlls {
         Update-Status
         return
     }
-    Add-Log "Importo le DLL FSR/DLSS in $($b.name)..."
+    Add-LogT 'log.importDlls' @($b.name)
     Sync-LarpRuntimeLibs $b
     $ok = Test-LarpRuntimeLibs $b
     Update-Status
@@ -2201,7 +2600,7 @@ function Add-CustomBuild {
     $slug = Get-CustomSlug $repoName
     $dest = Join-Path $root "builds\custom\$slug"
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'builds\custom') | Out-Null
-    Add-Log ((T 'msg.customCloning') + " $owner/$repoName")
+    Add-LogT 'log.customCloning' @("$owner/$repoName")
     $ui.TxtCustomStatus.Text = (T 'msg.customCloning')
     $cloneOk = $false
     if ($git) {
@@ -2211,19 +2610,19 @@ function Add-CustomBuild {
         } catch { }
     }
     if (-not $cloneOk) {
-        if ($git) { Add-Log (T 'msg.customZipFallback') } else { Add-Log (T 'msg.customNoGitZip') }
+        if ($git) { Add-LogT 'msg.customZipFallback' } else { Add-LogT 'msg.customNoGitZip' }
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
         try {
             Expand-RepoArchive $url $dest
             $cloneOk = $true
         } catch {
-            Add-Log ((T 'msg.customCloneFail') + $_.Exception.Message)
+            Add-LogT 'log.customCloneFail' @($_.Exception.Message)
             if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
             Show-Notification (T 'app.title') (((T 'msg.customCloneFail') + $_.Exception.Message)) 'error' 10
             return
         }
     }
-    Add-Log ("Sorgente pronto: $dest")
+    Add-LogT 'log.sourceReady' @($dest)
     $manifestRel = ''
     foreach ($rel in @('apps\victory\Cargo.toml', 'apps\larp\Cargo.toml', 'Cargo.toml')) {
         if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $manifestRel = $rel; break }
@@ -2255,7 +2654,7 @@ function Add-CustomBuild {
         $tc = Test-CargoToolchain
         if (-not $tc.Ok) {
             if (-not (Install-Toolchain $tc.Why)) {
-                Add-Log (T 'msg.customToolchainFail')
+                Add-LogT 'msg.customToolchainFail'
                 Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
                 return
             }
@@ -2298,22 +2697,26 @@ function Add-CustomBuild {
         warm = $scriptMode
         precompiled = (-not [bool]$manifestRel)
         channel = 'stable'
+        gpuVendor = (Get-DetectedGpuVendor)
+        gpuSwitch = $true
+        saveFamily = if ($process -eq 'larp') { 'larp' } else { 'victory' }
         console = 'series-s'
     }
     $homeAbs = Join-Path $root $obj.home
     New-Item -ItemType Directory -Force -Path $homeAbs, (Join-Path $homeAbs 'cache'), (Join-Path $homeAbs 'data') | Out-Null
     $script:cfg.builds | Add-Member -NotePropertyName $slug -NotePropertyValue $obj -Force
+    if ($obj.gpuVendor) { Add-LogT 'log.gpuAuto' @(([string]$obj.gpuVendor).ToUpperInvariant()) }
     Save-Config
     Update-CustomList
     Set-Build $slug
-    Add-Log ((T 'msg.customAdded') + " $repoName")
+    Add-LogT 'log.customAdded' @($repoName)
     $ui.TxtCustomUrl.Text = ''
     $ui.TxtCustomStatus.Text = (T 'msg.customAdded')
     if ($manifestRel) {
         Compile-Selected
-        Add-Log (T 'msg.customCompile')
+        Add-LogT 'msg.customCompile'
     } else {
-        Add-Log 'Build custom pronta (exe diretto).'
+        Add-LogT 'log.buildCustomReady' @('exe')
     }
     if ($process -eq 'larp') { Sync-LarpRuntimeLibs $obj }
 }
@@ -2333,7 +2736,7 @@ function Add-CustomZip {
     $dest = Join-Path $root "builds\custom\$slug"
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'builds\custom') | Out-Null
     $stage = Join-Path $env:TEMP ('spectre-zip-' + [guid]::NewGuid().ToString('N'))
-    Add-Log "Estraggo la build ZIP: $baseName"
+    Add-LogT 'log.zipExtract' @($baseName)
     try {
         New-Item -ItemType Directory -Force -Path $stage | Out-Null
         Expand-Archive -LiteralPath $srcZip -DestinationPath $stage -Force
@@ -2354,7 +2757,7 @@ function Add-CustomZip {
         New-Item -ItemType Directory -Force -Path $dest | Out-Null
         Get-ChildItem -LiteralPath $rootSrc -Force | ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination (Join-Path $dest $_.Name) -Force }
     } catch {
-        Add-Log ('ZIP: ' + $_.Exception.Message)
+        Add-LogT 'log.zipFail' @($_.Exception.Message)
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
         Show-Notification (T 'app.title') (((T 'msg.customCloneFail') + $_.Exception.Message)) 'error' 10
         return
@@ -2391,7 +2794,7 @@ function Add-CustomZip {
         if (-not $tc.Ok) {
             if (-not (Install-Toolchain $tc.Why)) {
                 Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
-                Add-Log (T 'msg.customToolchainFail')
+                Add-LogT 'msg.customToolchainFail'
                 return
             }
         }
@@ -2422,22 +2825,26 @@ function Add-CustomZip {
         warm = $scriptMode
         precompiled = (-not [bool]$manifestRel)
         channel = 'stable'
+        gpuVendor = (Get-DetectedGpuVendor)
+        gpuSwitch = $true
+        saveFamily = if ($process -eq 'larp') { 'larp' } else { 'victory' }
         console = 'series-s'
     }
     $homeAbs = Join-Path $root $obj.home
     New-Item -ItemType Directory -Force -Path $homeAbs, (Join-Path $homeAbs 'cache'), (Join-Path $homeAbs 'data') | Out-Null
     $script:cfg.builds | Add-Member -NotePropertyName $slug -NotePropertyValue $obj -Force
+    if ($obj.gpuVendor) { Add-LogT 'log.gpuAuto' @(([string]$obj.gpuVendor).ToUpperInvariant()) }
     Save-Config
     Update-CustomList
     Set-Build $slug
-    Add-Log ((T 'msg.customAdded') + " $friendly (ZIP)")
+    Add-LogT 'log.customAdded' @("$friendly (ZIP)")
     $ui.TxtCustomStatus.Text = (T 'msg.customAdded')
     if ($process -eq 'larp') { Sync-LarpRuntimeLibs $obj }
     if ($manifestRel) {
         Compile-Selected
-        Add-Log (T 'msg.customCompile')
+        Add-LogT 'msg.customCompile'
     } else {
-        Add-Log 'Build custom pronta (da ZIP).'
+        Add-LogT 'log.buildCustomReady' @('ZIP')
     }
 }
 
@@ -2445,7 +2852,7 @@ function Select-CustomExe {
     $item = $ui.LstCustomBuilds.SelectedItem
     $id = if ($item -and $item.Tag) { [string]$item.Tag } else { [string]$script:buildId }
     $b = $script:cfg.builds.$id
-    if (-not $b -or -not $b.custom) { Add-Log (T 'msg.customNoCustom'); return }
+    if (-not $b -or -not $b.custom) { Add-LogT 'msg.customNoCustom'; return }
     Add-Type -AssemblyName System.Windows.Forms
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Title = T 'msg.customExePick'
@@ -2473,14 +2880,14 @@ function Select-CustomExe {
     Save-Config
     Update-CustomList
     Update-Status
-    Add-Log ("Build custom: exe impostato a $rel")
+    Add-LogT 'log.customExeSet' @($rel)
 }
 
 function Remove-CustomBuild {
     $item = $ui.LstCustomBuilds.SelectedItem
     $id = if ($item -and $item.Tag) { [string]$item.Tag } else { [string]$script:buildId }
     $b = $script:cfg.builds.$id
-    if (-not $b -or -not $b.custom) { Add-Log (T 'msg.customNoCustom'); return }
+    if (-not $b -or -not $b.custom) { Add-LogT 'msg.customNoCustom'; return }
     $ans = Show-Confirm (T 'app.title') ((T 'msg.customDeleteConfirm') -f $b.name)
     if ($ans -ne 'Yes') { return }
     $repo = Get-RepoPath $b
@@ -2496,7 +2903,7 @@ function Remove-CustomBuild {
             if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }
         }
     }
-    Add-Log ((T 'msg.customDeleted') + " $($b.name)")
+    Add-LogT 'log.customDeleted' @($b.name)
     if ($script:buildId -eq $id) { Set-Build 'revictory' } else { Update-CustomList; Update-Status }
 }
 
@@ -2523,7 +2930,7 @@ function Select-GameDir {
         $script:cfg.gameDir = $dlg.SelectedPath
         Save-Config
         Update-Status
-        Add-Log (T 'settings.saved')
+        Add-LogT 'settings.saved'
         return $true
     }
     return $false
@@ -2540,7 +2947,7 @@ function Select-BcpackPath {
         $script:cfg | Add-Member -NotePropertyName bcpackPath -NotePropertyValue $dlg.FileName -Force
         Save-Config
         Update-Status
-        Add-Log ((T 'settings.bcpackLabel') + ': ' + $dlg.FileName)
+        Add-LogT 'log.bcpackPath' @($dlg.FileName)
     }
 }
 
@@ -2568,15 +2975,15 @@ function Save-GameSettings {
     }
     Save-Config
     Update-Status
-    Add-Log (T 'settings.saved')
+    Add-LogT 'settings.saved'
 }
 function Ensure-GameDir {
     if (Test-GameDir ([string]$script:cfg.gameDir)) { return }
-    Add-Log (T 'msg.selectGame')
+    Add-LogT 'msg.selectGame'
     Show-Notification (T 'app.title') ((T 'msg.selectGame')) 'info' 5
     if (-not (Select-GameDir)) {
         Show-Page 'settings'
-        Add-Log (T 'msg.gameMissing')
+        Add-LogT 'msg.gameMissing'
     }
 }
 
@@ -2584,7 +2991,7 @@ function Backup-Saves($b) {
     $homePath = Get-HomePath $b
     if (-not $homePath) { return }
     $data = Join-Path $homePath $b.data
-    if (-not (Test-Path -LiteralPath $data)) { Add-Log "Salvataggi assenti: $data"; return }
+    if (-not (Test-Path -LiteralPath $data)) { Add-LogT 'log.savesMissing' @($data); return }
     $bk = Join-Path $homePath 'backups'
     New-Item -ItemType Directory -Force -Path $bk | Out-Null
     $dest = Join-Path $bk ('data-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -2696,6 +3103,102 @@ function Backup-SavesFolder($b, [string]$profileDir) {
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+function Get-BuildSaveFamily($b) {
+    if (-not $b) { return 'larp' }
+    $f = [string]$b.saveFamily
+    if ($f) { return $f }
+    if ($b.custom) {
+        $exeName = ''
+        try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
+        if ($b.process -eq 'larp' -or $exeName -eq 'larp') { return 'larp' }
+        return 'victory'
+    }
+    if (@('larpamd', 'larpcity', 'minixs', 'vodka') -contains [string]$b.installer) { return 'larp' }
+    return 'victory'
+}
+
+function Get-SaveProfileForBuild($b) {
+    $data = Get-SavesDataDir $b
+    if (-not $data -or -not (Test-Path -LiteralPath $data)) { return $null }
+    $profiles = @(Get-ProfileDirs $data)
+    if ($profiles.Count -eq 0) { return $null }
+    $withSaves = @($profiles | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'saves') })
+    if ($withSaves.Count -gt 0) { return ($withSaves | Sort-Object LastWriteTime -Descending | Select-Object -First 1) }
+    return ($profiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+}
+
+function Copy-SaveTreeIfNewer([string]$source, [string]$dest, [ref]$counter) {
+    if (-not (Test-Path -LiteralPath $source)) { return }
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    foreach ($f in @(Get-ChildItem -LiteralPath $source -Recurse -File -Force -ErrorAction SilentlyContinue)) {
+        $rel = $f.FullName.Substring($source.Length).TrimStart('\')
+        $target = Join-Path $dest $rel
+        $tdir = Split-Path -Parent $target
+        if (-not (Test-Path -LiteralPath $tdir)) { New-Item -ItemType Directory -Force -Path $tdir | Out-Null }
+        $copy = $false
+        if (-not (Test-Path -LiteralPath $target)) { $copy = $true }
+        else {
+            $ti = Get-Item -LiteralPath $target -ErrorAction SilentlyContinue
+            if ($ti -and ($f.LastWriteTimeUtc -gt $ti.LastWriteTimeUtc -or ($f.LastWriteTimeUtc -eq $ti.LastWriteTimeUtc -and $f.Length -ne $ti.Length))) { $copy = $true }
+        }
+        if ($copy) {
+            Copy-Item -LiteralPath $f.FullName -Destination $target -Force -ErrorAction SilentlyContinue
+            $counter.Value = [int]$counter.Value + 1
+        }
+    }
+}
+
+function Sync-FamilySaves($target) {
+    if (-not $target) { return }
+    $family = 'shared'
+    $vault = Join-Path $root 'saves-vault\shared'
+    $vaultProfile = Join-Path $vault 'profile'
+    $newest = $null
+    $newestTime = [DateTime]::MinValue
+    foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
+        $cand = $prop.Value
+        if (-not $cand.home) { continue }
+        $profile = Get-SaveProfileForBuild $cand
+        if (-not $profile) { continue }
+        $saveDir = Join-Path $profile.FullName 'saves'
+        if (-not (Test-Path -LiteralPath $saveDir)) { continue }
+        $files = @(Get-ChildItem -LiteralPath $saveDir -Recurse -File -Force -ErrorAction SilentlyContinue)
+        if ($files.Count -eq 0) { continue }
+        $max = ($files | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc
+        if ($max -gt $newestTime) { $newestTime = $max; $newest = $profile }
+    }
+    $copied = 0
+    foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
+        $cand = $prop.Value
+        if (-not $cand.home) { continue }
+        $profile = Get-SaveProfileForBuild $cand
+        if (-not $profile) { continue }
+        $ref = [ref]$copied
+        Copy-SaveTreeIfNewer (Join-Path $profile.FullName 'saves') (Join-Path $vaultProfile 'saves') $ref
+        Copy-SaveTreeIfNewer (Join-Path $profile.FullName 'storage') (Join-Path $vaultProfile 'storage') $ref
+    }
+    foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
+        $cand = $prop.Value
+        if (-not $cand.home) { continue }
+        $targetProfile = Get-SaveProfileForBuild $cand
+        if (-not $targetProfile) {
+            $exe = Get-ExePath $cand
+            if (-not (Test-Path -LiteralPath $exe)) { continue }
+            $data = Get-SavesDataDir $cand
+            if (-not $data -or -not $newest) { continue }
+            $targetProfile = New-Object System.IO.DirectoryInfo (Join-Path $data $newest.Name)
+            New-Item -ItemType Directory -Force -Path $targetProfile.FullName | Out-Null
+        }
+        if ($targetProfile -and (Test-Path -LiteralPath $vaultProfile)) {
+            $ref = [ref]$copied
+            Copy-SaveTreeIfNewer (Join-Path $vaultProfile 'saves') (Join-Path $targetProfile.FullName 'saves') $ref
+            Copy-SaveTreeIfNewer (Join-Path $vaultProfile 'storage') (Join-Path $targetProfile.FullName 'storage') $ref
+        }
+    }
+    if ($copied -gt 0) { Add-LogT 'log.savesSync' @($copied, (T 'saves.scopeAll')) }
+    return [int]$copied
+}
+
 function Sync-SavesFromSource($b) {
     if (-not $b -or -not $b.savesFrom) { return }
     $srcProp = $script:cfg.builds.PSObject.Properties[[string]$b.savesFrom]
@@ -2728,7 +3231,7 @@ function Sync-SavesFromSource($b) {
         if (Test-Path -LiteralPath $dstStorage) { Remove-Item -LiteralPath $dstStorage -Recurse -Force -ErrorAction SilentlyContinue }
         Copy-Item -LiteralPath $srcStorage -Destination $dstStorage -Recurse -Force
     }
-    Add-Log ((T 'msg.savesSynced') -f $b.name, $src.name)
+    Add-LogT 'msg.savesSynced' @($b.name, $src.name)
 }
 
 function Get-SaveSummary($b) {
@@ -2851,7 +3354,7 @@ function Start-QuickSetup {
     try { Refresh-SaveSummary } catch { }
     $vendorText = if ($vendor) { $vendor.ToUpperInvariant() } else { T 'msg.gpuUnknown' }
     $bcText = if ($bc) { T 'msg.quickSetupBcpackFound' } else { T 'msg.quickSetupBcpackNotSet' }
-    Add-Log (("Setup: {0} - GPU {1} - BCPack {2}") -f $b.name, $vendorText, $bcText)
+    Add-LogT 'log.setup' @($b.name, $vendorText, $bcText)
     Show-Notification (T 'app.title') ((T 'msg.quickSetupDone') -f $vendorText, $bcText) 'success' 8
     if ($b -and -not (Test-Path -LiteralPath (Get-ExePath $b))) {
         $ans = Show-Confirm (T 'app.title') ((T 'msg.quickSetupInstall') -f $b.name)
@@ -2919,7 +3422,7 @@ function Restore-SavesBackup {
             Copy-Item -LiteralPath $s -Destination $d -Recurse -Force
         }
     }
-    Add-Log ((T 'msg.restoreDone') -f $b.name)
+    Add-LogT 'msg.restoreDone' @($b.name)
     Show-Notification (T 'app.title') ((T 'msg.restoreDone') -f $b.name) 'success' 8
     Update-Status
     try { Refresh-SaveSummary } catch { }
@@ -2988,7 +3491,7 @@ function Import-Saves {
         $buildName = [string]$b.name
         $profName = Split-Path -Leaf $target
         $stText = if ($storageCopied) { 'storage OK' } else { 'storage mancante' }
-        Add-Log ("Salvataggi importati in $buildName (profilo $profName, $n file, $stText, slot: $slotText) -> $targetSaves")
+        Add-LogT 'log.savesImported' @($buildName, $profName, $n, $stText, $slotText, $targetSaves)
         $ui.TxtSavesStatus.Text = (T 'msg.savesImported')
         Update-Status
         $msg = (T 'msg.savesImported') + "`n`nBuild: $buildName`nProfilo: $profName`nFile: $n`n$stText`nSlot: $slotText`n`n$targetSaves"
@@ -2997,7 +3500,7 @@ function Import-Saves {
         else { Show-Notification (T 'app.title') ($msg) 'warning' 12 }
         if ($n -eq 0) { Show-Notification (T 'app.title') ((T 'msg.savesNotFound')) 'warning' 8 }
     } catch {
-        Add-Log ((T 'msg.savesImportFail') + $_.Exception.Message)
+        Add-LogT 'log.savesImportFail' @($_.Exception.Message)
         Show-Notification (T 'app.title') (((T 'msg.savesImportFail') + $_.Exception.Message)) 'error' 10
     } finally {
         if ($temp) { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
@@ -3034,12 +3537,12 @@ function Export-Saves {
         if (Test-Path -LiteralPath $storage) { Copy-Item -LiteralPath $storage -Destination (Join-Path $stage 'storage') -Recurse -Force }
         if (Test-Path -LiteralPath $dlg.FileName) { Remove-Item -LiteralPath $dlg.FileName -Force -ErrorAction SilentlyContinue }
         Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $dlg.FileName -Force
-        Add-Log ((T 'msg.savesExportDone') + $dlg.FileName)
+        Add-LogT 'log.savesExportDone' @($dlg.FileName)
         $ui.TxtSavesStatus.Text = (T 'msg.savesExportDone') + (Split-Path -Leaf $dlg.FileName)
         Show-Notification (T 'app.title') (((T 'msg.savesExportDone') + "`n`n$($dlg.FileName)")) 'info' 5
         try { Start-Process explorer.exe "/select,`"$($dlg.FileName)`"" } catch { }
     } catch {
-        Add-Log ((T 'msg.savesExportFail') + $_.Exception.Message)
+        Add-LogT 'log.savesExportFail' @($_.Exception.Message)
         Show-Notification (T 'app.title') (((T 'msg.savesExportFail') + $_.Exception.Message)) 'error' 10
     } finally {
         Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
@@ -3072,41 +3575,47 @@ function Test-ReleaseAssetName([string]$name, $b) {
     return ($name -match [regex]::Escape($filter))
 }
 
+function Get-ApiBase($b) {
+    $hostName = [string]$b.repoHost
+    if (-not $hostName -and [string]$b.repoUrl -match '^https?://([^/]+)/') { $hostName = $Matches[1] }
+    if ($hostName -and $hostName -notmatch '(?i)github\.com') { return "https://$hostName/api/v1" }
+    return 'https://api.github.com'
+}
+function Get-ReleasesUrl($b, [int]$limit = 50) {
+    $base = Get-ApiBase $b
+    $repo = [string]$b.updateRepo
+    if ($base -like '*github.com*') { return "$base/repos/$repo/releases?per_page=$limit" }
+    return "$base/repos/$repo/releases?limit=$limit"
+}
+function Get-ReleaseTagUrl($b, [string]$tag) {
+    return "$(Get-ApiBase $b)/repos/$([string]$b.updateRepo)/releases/tags/$tag"
+}
 function Get-LatestRelease($b) {
     $repo = [string]$b.updateRepo
     if (-not $repo) { return $null }
-    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' }
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
     $filter = [string]$b.assetFilter
-    $hasAsset = {
-        param($rel)
-        if (-not $filter) { return $true }
-        return (@($rel.assets | Where-Object { Test-ReleaseAssetName $_.name $b }).Count -gt 0)
-    }
+    $rels = Invoke-RestMethod -Uri (Get-ReleasesUrl $b 50) -Headers $headers -TimeoutSec 20
+    $cands = @($rels | Where-Object {
+        if (-not $_ -or $_.draft) { return $false }
+        $isLinux = [string]$_.tag_name -match '(?i)linux|proton'
+        if (-not $isLinux) {
+            $zips = @($_.assets | Where-Object { $_.name -match '\.zip$' })
+            if ($zips.Count -gt 0 -and @($zips | Where-Object { $_.name -notmatch '(?i)linux|proton' }).Count -eq 0) { $isLinux = $true }
+        }
+        if ($isLinux) { return $false }
+        if ($filter) { return (@($_.assets | Where-Object { Test-ReleaseAssetName $_.name $b }).Count -gt 0) }
+        return $true
+    })
+    if ($cands.Count -eq 0) { return $null }
     if ([string]$b.channel -eq 'pre') {
-        $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=30" -Headers $headers -TimeoutSec 20
-        $cands = @($rels | Where-Object {
-            if ($_.draft) { return $false }
-            $isLinux = ([string]$_.tag_name -match 'linux|proton') -or ([string]$_.name -match 'linux|proton')
-            if (-not $isLinux) {
-                $zips = @($_.assets | Where-Object { $_.name -match '\.zip$' })
-                if ($zips.Count -gt 0 -and @($zips | Where-Object { $_.name -notmatch 'linux|proton' }).Count -eq 0) { $isLinux = $true }
-            }
-            if ($isLinux) { return $false }
-            return (& $hasAsset $_)
-        })
-        if ($cands.Count -eq 0) { $cands = @($rels | Where-Object { -not $_.draft -and (& $hasAsset $_) }) }
         $preOnly = @($cands | Where-Object { $_.prerelease })
         if ($preOnly.Count -gt 0) { $cands = $preOnly }
-        return ($cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1)
+    } else {
+        $stable = @($cands | Where-Object { -not $_.prerelease })
+        if ($stable.Count -gt 0) { $cands = $stable }
     }
-    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $headers -TimeoutSec 20
-    if ($rel -and (& $hasAsset $rel)) { return $rel }
-    if ($filter) {
-        $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=30" -Headers $headers -TimeoutSec 20
-        $cands = @($rels | Where-Object { -not $_.draft -and -not $_.prerelease -and (& $hasAsset $_) })
-        return ($cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1)
-    }
-    return $rel
+    return ($cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1)
 }
 
 function Get-ReleaseList($b) {
@@ -3116,8 +3625,14 @@ function Get-ReleaseList($b) {
     $key = $repo + '|' + $chanKey + '|' + [string]$b.assetFilter
     $cached = $script:versionCache[$key]
     if ($cached -and ((Get-Date) - $cached.At).TotalMinutes -lt 10) { return @($cached.Items) }
-    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' }
-    $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=50" -Headers $headers -TimeoutSec 20
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
+    try {
+        $rels = Invoke-RestMethod -Uri (Get-ReleasesUrl $b 50) -Headers $headers -TimeoutSec 20
+    } catch {
+        # Cache negativa breve: evita di ripetere la chiamata per ogni combo.
+        $script:versionCache[$key] = @{ At = (Get-Date).AddMinutes(-8); Items = @() }
+        throw
+    }
     $items = New-Object System.Collections.Generic.List[object]
     foreach ($r in @($rels)) {
         if (-not $r -or $r.draft) { continue }
@@ -3139,8 +3654,8 @@ function Get-ReleaseList($b) {
 
 function Get-ReleaseByTag($b, [string]$tag) {
     if (-not $tag -or -not $b.updateRepo) { return $null }
-    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' }
-    return (Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/tags/$tag" -Headers $headers -TimeoutSec 20)
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
+    return (Invoke-RestMethod -Uri (Get-ReleaseTagUrl $b $tag) -Headers $headers -TimeoutSec 20)
 }
 
 function Get-TargetRelease($b) {
@@ -3167,6 +3682,30 @@ function Sync-VersionSelection($cmb, $b) {
     } finally { $script:suppressComboEvents = $old }
 }
 
+function Set-VersionComboPlaceholder($cmb, $b) {
+    if (-not $cmb -or -not $b) { return }
+    $old = $script:suppressComboEvents
+    $script:suppressComboEvents = $true
+    try {
+        $cmb.Items.Clear()
+        $auto = New-Object System.Windows.Controls.ComboBoxItem
+        $auto.Content = (T 'build.versionAuto')
+        $auto.Tag = ''
+        [void]$cmb.Items.Add($auto)
+        $want = [string]$b.version
+        $sel = 0
+        if ($want) {
+            $ci = New-Object System.Windows.Controls.ComboBoxItem
+            $ci.Content = $want
+            $ci.Tag = $want
+            [void]$cmb.Items.Add($ci)
+            $sel = 1
+        }
+        $cmb.SelectedIndex = $sel
+        $cmb.IsEnabled = [bool]$b.updateRepo
+    } finally { $script:suppressComboEvents = $old }
+}
+
 function Fill-VersionCombo($cmb, $b) {
     if (-not $cmb -or -not $b) { return }
     $old = $script:suppressComboEvents
@@ -3181,7 +3720,7 @@ function Fill-VersionCombo($cmb, $b) {
         $sel = 0
         $items = @()
         if ($b.updateRepo) {
-            try { $items = @(Get-ReleaseList $b) } catch { Add-Log ((T 'msg.versionFail') + $_.Exception.Message) }
+            try { $items = @(Get-ReleaseList $b) } catch { $err = $_.Exception.Message; if ($err -match '403|rate limit') { $err = T 'msg.rateLimit' }; Add-LogT 'log.versionFail' @($err) }
         }
         $want = [string]$b.version
         foreach ($it in $items) {
@@ -3219,24 +3758,425 @@ function Set-SelectedVersion($cmb) {
     $b | Add-Member -NotePropertyName version -NotePropertyValue $tag -Force
     Save-Config
     $label = if ($tag) { $tag } else { T 'build.versionAuto' }
-    Add-Log ((T 'log.version') -f $b.name, $label)
+    Add-LogT 'log.version' @($b.name, $label)
     Update-Status
 }
 
+function Select-VendorAsset($b, $assets) {
+    $zips = @($assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch '(?i)linux|proton' })
+    if ($zips.Count -eq 0) { $zips = @($assets | Where-Object { $_.name -match '\.zip$' }) }
+    if ($zips.Count -eq 0) { return $null }
+    $vendor = [string]$b.gpuVendor
+    if (-not $vendor) { $vendor = Get-DetectedGpuVendor }
+    if ($vendor -eq 'amd') {
+        $amd = @($zips | Where-Object { $_.name -match '(?i)amd' })
+        if ($amd.Count -gt 0) { $zips = $amd }
+        else { $nonNv = @($zips | Where-Object { $_.name -notmatch '(?i)nvidia' }); if ($nonNv.Count -gt 0) { $zips = $nonNv } }
+    } elseif ($vendor -eq 'nvidia') {
+        $nv = @($zips | Where-Object { $_.name -match '(?i)nvidia' -or $_.name -notmatch '(?i)amd|arc' })
+        if ($nv.Count -gt 0) { $zips = $nv }
+    }
+    return ($zips | Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} | Select-Object -First 1)
+}
+
+function Get-RepoInfo($b) {
+    $base = Get-ApiBase $b
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
+    return (Invoke-RestMethod -Uri "$base/repos/$($b.updateRepo)" -Headers $headers -TimeoutSec 20)
+}
+
+function Get-RepoCommits($b, [string]$sha, [int]$max = 100, [string]$since = '') {
+    $base = Get-ApiBase $b
+    $isGitHub = $base -like '*github.com*'
+    $query = if ($isGitHub) { "?sha=$sha&per_page=$max" } else { "?sha=$sha&limit=$max" }
+    if ($since) { $query += '&since=' + [uri]::EscapeDataString($since) }
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
+    return @(Invoke-RestMethod -Uri "$base/repos/$($b.updateRepo)/commits$query" -Headers $headers -TimeoutSec 20)
+}
+
+function Get-CommitInfo($c) {
+    if (-not $c) { return $null }
+    $msg = [string]$c.commit.message
+    return [pscustomobject]@{
+        Sha = [string]$c.sha
+        Date = [datetime]$c.commit.author.date
+        Message = (($msg -split "`r?`n")[0])
+    }
+}
+
+function Get-SourceBuildPlan($b) {
+    if (-not $b) { return $null }
+    foreach ($k in @('sourceRepo', 'sourceDir', 'sourceManifest', 'sourceBin', 'sourceOutput')) {
+        if (-not $b.PSObject.Properties[$k] -or -not [string]$b.$k) { return $null }
+    }
+    $dir = Join-Path $root ([string]$b.sourceDir)
+    return [pscustomobject]@{
+        Repo = [string]$b.sourceRepo
+        Branch = if ([string]$b.sourceBranch) { [string]$b.sourceBranch } else { 'main' }
+        Dir = $dir
+        Manifest = Join-Path $dir ([string]$b.sourceManifest)
+        WorkDir = Split-Path -Parent (Join-Path $dir ([string]$b.sourceManifest))
+        Bin = [string]$b.sourceBin
+        Output = Join-Path $dir ([string]$b.sourceOutput)
+        Locked = [bool]$b.sourceLocked
+    }
+}
+
+function Get-CommitRepoPath($b) {
+    $plan = Get-SourceBuildPlan $b
+    if ($plan -and (Test-Path -LiteralPath (Join-Path $plan.Dir '.git'))) { return $plan.Dir }
+    return (Get-RepoPath $b)
+}
+
+function Get-InstalledCommit($b) {
+    $bi = Get-BuildInfoPath $b
+    $commit = ''
+    $baseCommit = ''
+    $tag = ''
+    if ($bi -and (Test-Path -LiteralPath $bi)) {
+        foreach ($line in Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue) {
+            if ($line -match '^commit=([0-9a-fA-F]+)') { $commit = $Matches[1] }
+            elseif ($line -match '^base_commit=([0-9a-fA-F]+)') { $baseCommit = $Matches[1] }
+            elseif ($line -match '^tag=(.+)$') { $tag = $Matches[1].Trim() }
+        }
+    }
+    if ($baseCommit) { return [pscustomobject]@{ Sha = $baseCommit; Ref = $baseCommit; Kind = 'base' } }
+    if ($commit) { return [pscustomobject]@{ Sha = $commit; Ref = $commit; Kind = 'commit' } }
+    if ($tag) {
+        try {
+            $c = @(Get-RepoCommits $b $tag 1)
+            if ($c.Count -gt 0) { return [pscustomobject]@{ Sha = [string]$c[0].sha; Ref = $tag; Kind = 'tag' } }
+        } catch { }
+    }
+    return $null
+}
+
+function Get-NewCommits($b) {
+    $installed = Get-InstalledCommit $b
+    $repo = Get-CommitRepoPath $b
+    if ($git -and $installed -and (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
+        try {
+            & $git -C $repo fetch --quiet origin 2>$null
+            $branch = ''
+            $def = "$(& $git -C $repo symbolic-ref --short refs/remotes/origin/HEAD 2>$null)".Trim()
+            if ($def -like 'origin/*') { $branch = $def.Substring(7) } else { $branch = 'main' }
+            $headSha = "$(& $git -C $repo rev-parse "origin/$branch" 2>$null)".Trim()
+            if ($headSha) {
+                $count = 0
+                if ($installed.Sha) {
+                    $cnt = "$(& $git -C $repo rev-list --count "$($installed.Sha)..origin/$branch" 2>$null)".Trim()
+                    if ($cnt -match '^\d+$') { $count = [int]$cnt }
+                }
+                $head = [pscustomobject]@{ Sha = $headSha; Date = (Get-Date); Message = '' }
+                return [pscustomobject]@{ Count = $count; Head = $head; Branch = $branch; Installed = $installed; Exact = $true }
+            }
+        } catch { }
+    }
+    $info = Get-RepoInfo $b
+    $branch = if ($info.default_branch) { [string]$info.default_branch } else { 'main' }
+    $headList = @(Get-RepoCommits $b $branch 1)
+    if ($headList.Count -eq 0) { throw "nessun commit sul ramo $branch" }
+    $head = Get-CommitInfo $headList[0]
+    $installed = Get-InstalledCommit $b
+    if (-not $installed) { throw 'commit installato non determinabile' }
+    if ($head.Sha -eq $installed.Sha) {
+        return [pscustomobject]@{ Count = 0; Head = $head; Branch = $branch; Installed = $installed; Exact = $true }
+    }
+    $since = ''
+    try {
+        $instList = @(Get-RepoCommits $b $installed.Ref 1)
+        if ($instList.Count -gt 0) { $since = [string]$instList[0].commit.author.date }
+    } catch { }
+    if (-not $since -and $git) {
+        $repo = Get-CommitRepoPath $b
+        if (Test-Path -LiteralPath (Join-Path $repo '.git')) {
+            $localDate = "$(& $git -C $repo show -s --format=%cI $installed.Ref 2>$null)".Trim()
+            if ($localDate) { $since = $localDate }
+        }
+    }
+    $list = if ($since) { @(Get-RepoCommits $b $branch 100 $since) } else { @(Get-RepoCommits $b $branch 100) }
+    $idx = -1
+    for ($i = 0; $i -lt $list.Count; $i++) {
+        if ([string]$list[$i].sha -eq $installed.Sha) { $idx = $i; break }
+    }
+    $count = if ($idx -ge 0) { $idx } else { $list.Count }
+    if ($count -le 0 -and $head.Sha -ne $installed.Sha) { $count = 1 }
+    return [pscustomobject]@{ Count = $count; Head = $head; Branch = $branch; Installed = $installed; Exact = ($idx -ge 0) }
+}
+
+function Ensure-SourceCheckout($plan, [string]$sha) {
+    if (-not $git) { throw (T 'msg.gitMissing') }
+    if (-not (Test-Path -LiteralPath $plan.Dir)) {
+        $parent = Split-Path -Parent $plan.Dir
+        if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $plan.Dir '.git'))) {
+        if (Test-Path -LiteralPath $plan.Dir) {
+            $probe = @(Get-ChildItem -LiteralPath $plan.Dir -Force -ErrorAction SilentlyContinue)
+            if ($probe.Count -gt 0) { throw ((T 'log.sourceDirBusy') -f $plan.Dir) }
+            Remove-Item -LiteralPath $plan.Dir -Force -Recurse -ErrorAction SilentlyContinue
+        }
+        Add-LogT 'log.sourceCloning' @($plan.Repo)
+        & $git clone --filter=blob:none --no-checkout $plan.Repo $plan.Dir 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $plan.Dir '.git'))) {
+            Remove-Item -LiteralPath $plan.Dir -Recurse -Force -ErrorAction SilentlyContinue
+            throw ((T 'log.sourceCloneFail') -f $plan.Repo)
+        }
+    }
+    $hasSha = $false
+    & $git -C $plan.Dir cat-file -e "$sha^{commit}" 2>$null
+    if ($LASTEXITCODE -eq 0) { $hasSha = $true }
+    if (-not $hasSha) {
+        & $git -C $plan.Dir fetch --tags --prune origin 2>&1 | Out-Null
+        & $git -C $plan.Dir cat-file -e "$sha^{commit}" 2>$null
+        if ($LASTEXITCODE -eq 0) { $hasSha = $true }
+    }
+    if (-not $hasSha) {
+        & $git -C $plan.Dir fetch --depth=1 origin $sha 2>&1 | Out-Null
+        & $git -C $plan.Dir cat-file -e "$sha^{commit}" 2>$null
+        if ($LASTEXITCODE -eq 0) { $hasSha = $true }
+    }
+    if (-not $hasSha) { throw ((T 'log.sourceCommitMissing') -f $sha) }
+    & $git -C $plan.Dir checkout --force $sha 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw ((T 'log.sourceCheckoutFail') -f $sha) }
+    Add-LogT 'log.sourceCheckout' @($plan.Dir, ($sha.Substring(0, [Math]::Min(8, $sha.Length))))
+}
+
+function Start-SourceCompile($b, $plan, [string]$sha) {
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        Show-Notification (T 'app.title') (T 'msg.closeGameFirst') 'warning' 8
+        return $false
+    }
+    if ($script:buildProc -and -not $script:buildProc.HasExited) { Add-LogT 'log.compileRunning'; return $false }
+    $tc = Test-CargoToolchain
+    if (-not $tc.Ok) {
+        if (-not (Install-Toolchain $tc.Why)) {
+            Show-Notification (T 'app.title') ((T 'msg.customToolchainFail') + "`n`n" + $tc.Why) 'warning' 10
+            return $false
+        }
+    }
+    $homePath = Get-HomePath $b
+    if (-not $homePath) { $homePath = $root }
+    New-Item -ItemType Directory -Force -Path $homePath | Out-Null
+    $logFile = Join-Path $homePath ('build-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
+    $script:buildLog = $logFile
+    $script:buildLogLines = 0
+    $script:buildIdRunning = [string]$script:buildId
+    $script:sourceBuildCtx = [pscustomobject]@{
+        BuildId = [string]$script:buildId
+        SourceDir = $plan.Dir
+        Output = $plan.Output
+        Sha = $sha
+    }
+    Add-LogT 'log.sourceBuildStart' @($b.name)
+    Set-Bar 5; Pump
+    $locked = if ($plan.Locked) { ' --locked' } else { '' }
+    $cmd = "& '$cargo' build --release$locked --bin '$($plan.Bin)' --manifest-path '$($plan.Manifest)' *> '$logFile'; exit `$LASTEXITCODE"
+    $script:buildProc = Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -Command `"$cmd`"" $plan.WorkDir
+    $script:buildTimer.Start()
+    return $true
+}
+
+function Complete-SourceBuild($b, $ctx) {
+    if (-not (Test-Path -LiteralPath $ctx.Output)) {
+        Add-LogT 'log.sourceBuildNoExe' @($ctx.Output)
+        Show-Notification (T 'app.title') ((T 'log.sourceBuildNoExe') -f $ctx.Output) 'error' 10
+        return $false
+    }
+    $dest = Get-ExePath $b
+    $destDir = Split-Path -Parent $dest
+    if ($destDir) { New-Item -ItemType Directory -Force -Path $destDir | Out-Null }
+    $installed = Get-ExePath $b
+    if (Test-Path -LiteralPath $installed) {
+        $bkDir = Join-Path $root 'backup'
+        New-Item -ItemType Directory -Force -Path $bkDir | Out-Null
+        $bkName = (($b.name -replace '[^\w.-]', '_') + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.exe')
+        Copy-Item -LiteralPath $installed -Destination (Join-Path $bkDir $bkName) -Force -ErrorAction SilentlyContinue
+    }
+    $tmpDest = $dest + '.new'
+    Copy-Item -LiteralPath $ctx.Output -Destination $tmpDest -Force
+    Move-Item -LiteralPath $tmpDest -Destination $dest -Force
+    if ($b.launchMode -eq 'cmd') {
+        $rt = Get-RuntimePath $b
+        if ($rt) {
+            $bin = Join-Path $rt 'bin'
+            if (Test-Path -LiteralPath $bin) {
+                $rtExe = Join-Path $bin 'larp.exe'
+                if ([IO.Path]::GetFullPath($rtExe) -ne [IO.Path]::GetFullPath($dest)) {
+                    $tmpRt = $rtExe + '.new'
+                    Copy-Item -LiteralPath $ctx.Output -Destination $tmpRt -Force
+                    Move-Item -LiteralPath $tmpRt -Destination $rtExe -Force
+                }
+            }
+        }
+    }
+    $head = $ctx.Sha
+    if (-not $head -and $git) { $head = "$(& $git -C $ctx.SourceDir rev-parse HEAD 2>$null)".Trim() }
+    $bi = Get-BuildInfoPath $b
+    if ($bi) {
+        $keep = @()
+        if (Test-Path -LiteralPath $bi) { $keep = @(Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^(version|commit|built|source_dir|exe_sha256)=' }) }
+        @($keep + "version=dev" + "commit=$head" + "built=$((Get-Date).ToString('o'))" + "source_dir=$($ctx.SourceDir)") | Set-Content -LiteralPath $bi -Encoding ASCII
+    }
+    $sha = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash
+    Add-LogT 'log.sourceBuildDone' @($b.name, ($head.Substring(0, [Math]::Min(9, $head.Length))), $sha.Substring(0, 12))
+    Show-Notification (T 'app.title') ((T 'msg.sourceBuildDone') -f $b.name) 'info' 10
+    return $true
+}
+
+function Test-BuildSourceInstallable($b) {
+    if (-not $b) { return $false }
+    $plan = Get-SourceBuildPlan $b
+    if ($plan) { return [bool]$git }
+    if ([bool]$b.precompiled -and [string]$b.installer -ne 'source') { return $false }
+    $repo = Get-RepoPath $b
+    if (-not (Test-Path -LiteralPath (Join-Path $repo '.git'))) { return $false }
+    if ([bool]$b.manifest -or [bool]$b.cargoPackage -or [string]$b.launchMode -eq 'script') { return $true }
+    return $false
+}
+
+function Check-NewCommits {
+    $b = Get-Build
+    if (-not $b -or -not $b.updateRepo) {
+        Show-Notification (T 'app.title') (T 'msg.noCommitRepo') 'warning' 8
+        return
+    }
+    $script:pendingCommits = $null
+    if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = (T 'msg.checkingCommits') }
+    Add-LogT 'msg.checkingCommits'
+    Set-Bar 20; Pump
+    try {
+        $info = Get-NewCommits $b
+        $short = if ($info.Head.Sha.Length -ge 8) { $info.Head.Sha.Substring(0, 8) } else { $info.Head.Sha }
+        if ($info.Count -le 0) {
+            if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = (T 'status.commitsNone') }
+            Add-LogT 'log.commitsNone' @($b.name)
+        } else {
+            $countText = if ($info.Exact) { [string]$info.Count } else { "$($info.Count)+" }
+            $installable = Test-BuildSourceInstallable $b
+            if ($installable) {
+                $script:pendingCommits = @{ BuildId = [string]$script:buildId; Count = $countText; Head = $info.Head.Sha; Branch = $info.Branch; Installable = $true }
+            } else {
+                $script:pendingCommits = $null
+            }
+            $status = ((T 'status.commitsFound') -f $countText, $info.Branch, $short)
+            if (-not $installable) { $status += "`n" + (T 'status.commitsNotInstallable') }
+            if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = $status }
+            Add-LogT 'log.commitsChecked' @($b.name, $countText, $info.Branch)
+            Show-Notification (T 'app.title') ((T 'msg.newCommits') -f $b.name, $countText, $info.Branch, $short) 'info' 12
+            if (-not $installable) { Show-Notification (T 'app.title') (T 'msg.commitsSourceOnly') 'warning' 12 }
+        }
+    } catch {
+        $script:pendingCommits = $null
+        $err = $_.Exception.Message
+        if ($err -match '403|rate limit') { $err = T 'msg.rateLimit' }
+        if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = ((T 'status.commitsError') -f $err) }
+        Add-LogT 'status.commitsError' @($err)
+    } finally {
+        Set-Bar 0
+        Update-Status
+    }
+}
+
+function Install-NewCommits {
+    $b = Get-Build
+    $p = $script:pendingCommits
+    if (-not $b -or -not $p -or $p.BuildId -ne [string]$script:buildId) {
+        Show-Notification (T 'app.title') (T 'msg.checkCommitsFirst') 'info' 8
+        return
+    }
+    $ans = Show-Confirm (T 'app.title') (T 'confirm.installCommits')
+    if ($ans -ne 'Yes') { return }
+    if (-not (Test-BuildSourceInstallable $b)) {
+        Show-Notification (T 'app.title') (T 'msg.commitsSourceOnly') 'warning' 12
+        Add-LogT 'msg.commitsSourceOnly'
+        return
+    }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        Show-Notification (T 'app.title') ((T 'msg.closeForUpdate') -f $b.name) 'warning' 8
+        return
+    }
+    if (-not $git) {
+        Show-Notification (T 'app.title') (T 'msg.gitMissing') 'warning' 8
+        return
+    }
+    if ($script:buildProc -and -not $script:buildProc.HasExited) {
+        Add-LogT 'log.compileRunning'
+        Show-Notification (T 'app.title') (T 'log.compileRunning') 'warning' 8
+        return
+    }
+    $plan = Get-SourceBuildPlan $b
+    if ($plan) {
+        try {
+            $short = $p.Head.Substring(0, [Math]::Min(8, $p.Head.Length))
+            Add-LogT 'log.installingCommits' @($short, $b.name)
+            Ensure-SourceCheckout $plan $p.Head
+            $script:pendingCommits = $null
+            if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = (T 'status.commitsNone') }
+            Add-LogT 'log.commitsInstalled' @($short, $b.name)
+            $script:postCompileBuild = [string]$script:buildId
+            $script:postCompilePrepare = ([string]$b.launchMode -eq 'script')
+            if (-not (Start-SourceCompile $b $plan $p.Head)) {
+                $script:postCompilePrepare = $false
+                $script:postCompileBuild = ''
+                $script:pendingCommits = $p
+                if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = ((T 'status.commitsFound') -f $p.Count, $p.Branch, $short) }
+            }
+        } catch {
+            Add-LogT 'log.commitsInstallFail' @($_.Exception.Message)
+            Show-Notification (T 'app.title') ((T 'log.commitsInstallFail') -f $_.Exception.Message) 'error' 10
+        }
+        return
+    }
+    $manifest = Get-ManifestPath $b
+    if (-not $manifest -or -not (Test-Path -LiteralPath $manifest)) {
+        Add-LogT 'log.manifestMissing'
+        Show-Notification (T 'app.title') (T 'log.manifestMissing') 'warning' 8
+        return
+    }
+    $repo = Get-RepoPath $b
+    try {
+        Add-LogT 'log.installingCommits' @(($p.Head.Substring(0, [Math]::Min(8, $p.Head.Length))), $b.name)
+        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+        $bkDir = Join-Path $root 'backup'
+        New-Item -ItemType Directory -Force -Path $bkDir | Out-Null
+        $patch = Join-Path $bkDir ("commits-$stamp.patch")
+        & $git -C $repo diff HEAD --output="$patch" 2>$null
+        $branchName = "backup-commit-$stamp"
+        & $git -C $repo branch $branchName HEAD 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) { Add-LogT 'log.commitBackup' @($branchName, $patch) }
+        else { Add-LogT 'log.commitBackupFail' @($branchName) }
+        $untracked = @(& $git -C $repo ls-files --others --exclude-standard 2>$null)
+        if ($untracked.Count -gt 0) { Add-LogT 'log.commitBackupUntracked' @($untracked.Count) }
+        & $git -C $repo fetch --tags --prune origin 2>&1 | Out-Null
+        & $git -C $repo checkout --force $p.Head 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "checkout $($p.Head) non riuscito" }
+        $script:pendingCommits = $null
+        if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = (T 'status.commitsNone') }
+        Add-LogT 'log.commitsInstalled' @(($p.Head.Substring(0, [Math]::Min(8, $p.Head.Length))), $b.name)
+        $script:postCompileBuild = [string]$script:buildId
+        $script:postCompilePrepare = $true
+        Compile-Selected
+    } catch {
+        Add-LogT 'log.commitsInstallFail' @($_.Exception.Message)
+        Show-Notification (T 'app.title') ((T 'log.commitsInstallFail') -f $_.Exception.Message) 'error' 10
+    }
+}
+
 function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
-    Add-Log (T 'msg.checking'); Set-Bar 25; Pump
+    Add-LogT 'msg.checking'; Set-Bar 25; Pump
     try {        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $rel = Get-LatestRelease $b
-        if (-not $rel) { Add-Log 'Nessuna release trovata.'; Set-Bar 0; return }
+        if (-not $rel) { Add-LogT 'log.noRelease'; Set-Bar 0; return }
         $tag = [string]$rel.tag_name
         $url = [string]$rel.html_url
         $pre = if ($rel.prerelease) { ' (pre-release)' } else { '' }
-        Add-Log "Ultima release$pre`: $tag"
+        Add-LogT 'log.latestRelease' @($pre, $tag)
         if ($Prompt -and $tag -and $url -and -not ($b.precompiled -and $script:buildId -eq 'larp')) {
             $ans = Show-Confirm (T 'app.title') ((T 'confirm.openRelease') -f $tag, $b.name)
             if ($ans -eq 'Yes') { Start-Process $url }
         }
-    } catch { Add-Log ("Release check: " + $_.Exception.Message) }
+    } catch { $err = $_.Exception.Message; if ($err -match '403|rate limit') { $err = T 'msg.rateLimit' }; Add-Log ("Release check: " + $err) }
     if ($Fetch -and -not $b.precompiled) {
         if ($git) {
             try {
@@ -3244,16 +4184,16 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
                     & $git -C (Get-RepoPath $b) fetch --tags --quiet origin 2>$null
                     $headSha = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim()
                     $tagSha = "$(& $git -C (Get-RepoPath $b) rev-parse "$tag^{commit}" 2>$null)".Trim()
-                    if ($headSha -and $tagSha -and $headSha -ne $tagSha) { Add-Log "Upstream: release $tag disponibile." }
-                    elseif ($tagSha) { Add-Log "Upstream: gia' al tag $tag." }
-                    else { Add-Log "Upstream: tag $tag non trovato in locale." }
+                    if ($headSha -and $tagSha -and $headSha -ne $tagSha) { Add-LogT 'log.upstreamRelease' @($tag) }
+                    elseif ($tagSha) { Add-LogT 'log.upstreamAtTag' @($tag) }
+                    else { Add-LogT 'log.upstreamTagMissing' @($tag) }
                 } else {
                     & $git -C (Get-RepoPath $b) fetch --quiet origin 2>$null
                     $behind = "$(& $git -C (Get-RepoPath $b) rev-list --count 'HEAD..origin/main' 2>$null)".Trim()
-                    if ($behind -and [int]$behind -gt 0) { Add-Log "Upstream: $behind commit nuovi su origin/main." } else { Add-Log 'Upstream: nessun commit nuovo.' }
+                    if ($behind -and [int]$behind -gt 0) { Add-LogT 'log.upstreamCommits' @($behind) } else { Add-LogT 'log.upstreamNoCommits' }
                 }
-            } catch { Add-Log 'Upstream: fetch non riuscito.' }
-        } else { Add-Log 'Upstream: git non disponibile.' }
+            } catch { Add-LogT 'log.upstreamFetchFail' }
+        } else { Add-LogT 'log.upstreamNoGit' }
     }
     $st = Get-BuildState $b
     if ($b.precompiled) {
@@ -3271,17 +4211,17 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
                     if ($iv -and $rv -and ($iv -eq $rv -or $iv.StartsWith($rv) -or $rv.StartsWith($iv))) { $updated = $true }
                 }
             }
-            if ($updated) { Add-Log ((T 'msg.precompiledUpdated') -f $installed, $tag) }
+            if ($updated) { Add-LogT 'msg.precompiledUpdated' @($installed, $tag) }
             else {
-                Add-Log ((T 'msg.precompiledNew') -f $installed, $tag)
+                Add-LogT 'msg.precompiledNew' @($installed, $tag)
                 if ($Prompt -and $b.precompiled -and $script:buildId -eq 'larp') {
                     $ans = Show-Confirm (T 'app.title') ((T 'confirm.larpUpdate') -f $tag, $installed)
                     if ($ans -eq 'Yes') { Install-LarpRuntime }
                 }
             }
-        } else { Add-Log (T 'msg.precompiled') }
+        } else { Add-LogT 'msg.precompiled' }
     } else {
-        if ($st.Need) { Add-Log ((T 'msg.buildNeed') + ': ' + $st.Why) } else { Add-Log (T 'msg.buildOK') }
+        if ($st.Need) { Add-LogT 'log.buildNeed' @($st.Why) } else { Add-LogT 'msg.buildOK' }
     }
     Set-Bar 0; Pump
 }
@@ -3292,8 +4232,8 @@ function Start-SelectedGame {
         Ensure-GameDir
         if (-not (Test-GameDir ([string]$script:cfg.gameDir))) { return }
     }
-    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.gameOpen'); return }
-    Sync-SavesFromSource $b
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-LogT 'msg.gameOpen'; return }
+    try { Sync-FamilySaves $b } catch { Add-LogT 'log.savesSyncFail' @($_.Exception.Message) }
     Backup-Saves $b
     $bcpack = [string]$script:cfg.bcpackPath
     if ($bcpack -and (Test-Path -LiteralPath $bcpack)) {
@@ -3324,11 +4264,11 @@ function Start-SelectedGame {
             )) {
                 if ($cand -and (Test-Path -LiteralPath $cand)) { $logPath = $cand; break }
             }
-            $argLine = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$tel`" -ProcessName $telProc"
+            $argLine = "-NoProfile -ExecutionPolicy Bypass -File `"$tel`" -ProcessName $telProc"
             if ($settingsPath) { $argLine += " -SettingsPath `"$settingsPath`"" }
             if ($logPath) { $argLine += " -LogPath `"$logPath`"" }
             $argLine += " -Position `"$($script:cfg.telemetryPosition)`" -Scale $([double]$script:cfg.telemetryScale)"
-            Start-Process powershell -ArgumentList $argLine -WindowStyle Hidden
+            Start-HiddenPowerShell $argLine | Out-Null
         }
     }
     if ($b.custom -or $b.envData) {
@@ -3343,7 +4283,7 @@ function Start-SelectedGame {
             if ((Test-Path -LiteralPath $repoData) -and -not (Get-ChildItem -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue)) {
                 try {
                     Copy-Item -Path (Join-Path $repoData '*') -Destination $dataDir -Recurse -Force -ErrorAction SilentlyContinue
-                    Add-Log "Migrati salvataggi esistenti da $repoData a $dataDir"
+                    Add-LogT 'log.savesMigrated' @($repoData, $dataDir)
                 } catch { }
             }
             $env:VICTORY_GAME_DIR = [string]$script:cfg.gameDir
@@ -3383,12 +4323,12 @@ function Start-SelectedGame {
     $console = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }
     if ($b.launchMode -eq 'script') {
         $script = Join-Path $root $b.launchScript
-        if (-not (Test-Path -LiteralPath $script)) { Add-Log "Script assente: $script"; return }
+        if (-not (Test-Path -LiteralPath $script)) { Add-LogT 'log.scriptMissing' @($script); return }
         $env:VICTORY_GAME_DIR = [string]$script:cfg.gameDir
         $env:VICTORY_REPO_DIR = (Get-RepoPath $b)
         $env:VICTORY_HOME_DIR = (Get-HomePath $b)
-        Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -NoBackup -NoUpdateCheck -BuildId $script:buildId -Console $console" -WindowStyle Hidden
-        Add-Log "Avvio $($b.name) ($console)..."
+        Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -NoBackup -NoUpdateCheck -BuildId $script:buildId -Console $console" | Out-Null
+        Add-LogT 'log.launching' @($b.name, $console)
     } elseif ($b.launchMode -eq 'exe') {
         $exe = Get-ExePath $b
         if (-not (Test-Path -LiteralPath $exe)) { Add-Log ("Exe assente: " + $exe); return }
@@ -3413,14 +4353,32 @@ function Start-SelectedGame {
         } else {
             Start-Process -FilePath $exe -WorkingDirectory (Get-RepoPath $b)
         }
-        Add-Log "Avvio $($b.name) ($console)..."
+        Add-LogT 'log.launching' @($b.name, $console)
+    } elseif ($b.launchMode -eq 'minixs') {
+        $exe = Get-ExePath $b
+        if (-not (Test-Path -LiteralPath $exe)) { Add-Log ("Exe assente: " + $exe); return }
+        $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
+        $args = @('play', ('"' + $gameExe + '"'), $(if ($console -eq 'series-x') { '--series-x' } else { '--series-s' }), '--fps', '60')
+        $extra = Get-ExtraLaunchArgs $b
+        if ($extra) { $args += @($extra -split '\s+' | Where-Object { $_ }) }
+        Start-HiddenProcess $exe ($args -join ' ') (Get-RepoPath $b) | Out-Null
+        Add-LogT 'log.launching' @($b.name, $console)
+    } elseif ($b.launchMode -eq 'vodka') {
+        $exe = Get-ExePath $b
+        if (-not (Test-Path -LiteralPath $exe)) { Add-Log ("Exe assente: " + $exe); return }
+        $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
+        $args = @('run', ('"' + $gameExe + '"'), '--execute', '--console', $console)
+        $extra = Get-ExtraLaunchArgs $b
+        if ($extra) { $args += @($extra -split '\s+' | Where-Object { $_ }) }
+        Start-HiddenProcess $exe ($args -join ' ') (Get-RepoPath $b) | Out-Null
+        Add-LogT 'log.launching' @($b.name, $console)
     } else {
         $rt = Get-RuntimePath $b
         $launchFile = [string]$b.launchScript
         if ($console -eq 'series-x' -and (Test-Path -LiteralPath (Join-Path $rt 'series-x.cmd'))) {
             $launchFile = 'series-x.cmd'
         } elseif ($console -eq 'series-x') {
-            Add-Log "series-x.cmd assente: uso la modalita' Series S."
+            Add-LogT 'log.seriesXMissing'
         }
         $gd = Join-Path $rt 'game-dir.txt'
         $gdNow = if (Test-Path -LiteralPath $gd) { (Get-Content -LiteralPath $gd -TotalCount 1) } else { '' }
@@ -3428,21 +4386,21 @@ function Start-SelectedGame {
             New-Item -ItemType Directory -Force -Path $rt | Out-Null
             Set-Content -LiteralPath $gd -Value ([string]$script:cfg.gameDir) -Encoding ASCII
         }
-        if ($b.forceFsr31) { Add-Log 'LARP: FSR 3.1 forzato (LARP_FSR_VERSION=3).' }
+        if ($b.forceFsr31) { Add-LogT 'log.fsrForced' }
         $launchPs = Join-Path $rt 'bin\launch.ps1'
         if (Test-Path -LiteralPath $launchPs) {
             # Avvio diretto: niente finestra cmd e niente "pause" del pacchetto.
-            $psArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$launchPs`""
+            $psArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$launchPs`""
             if ($console -eq 'series-s') { $psArgs += ' -SeriesS' }
             $introDef = Get-LaunchOptionDefs $b | Where-Object { [string]$_.id -eq 'intro' } | Select-Object -First 1
             if ($introDef -and (Get-LaunchOptionState $b $introDef).Enabled) { $psArgs += ' -Intro' }
-            Start-Process powershell -ArgumentList $psArgs -WorkingDirectory $rt -WindowStyle Hidden
+            Start-HiddenPowerShell $psArgs $rt | Out-Null
         } else {
             $cmd = Join-Path $rt $launchFile
-            if (-not (Test-Path -LiteralPath $cmd)) { Add-Log (T 'msg.larpMissing'); Show-Notification (T 'app.title') ((T 'msg.larpMissing')) 'warning' 8; return }
-            Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "`"$cmd`"" -WorkingDirectory $rt -WindowStyle Hidden
+            if (-not (Test-Path -LiteralPath $cmd)) { Add-LogT 'msg.larpMissing'; Show-Notification (T 'app.title') ((T 'msg.larpMissing')) 'warning' 8; return }
+            Start-HiddenProcess 'cmd.exe' ('/c "' + $cmd + '"') $rt | Out-Null
         }
-        Add-Log "Avvio $($b.name) ($console)..."
+        Add-LogT 'log.launching' @($b.name, $console)
     }
     Set-Bar 100; Pump
     Start-Sleep -Milliseconds 600
@@ -3468,39 +4426,53 @@ function Clear-Caches {
             $freed += $sz
         }
     }
-    Add-Log ((T 'msg.cacheCleared') + " $([Math]::Round($freed/1MB,0)) MB")
+    Add-LogT 'log.cacheCleared' @([Math]::Round($freed/1MB,0))
     $script:cacheSizeCache.Clear()
     Update-Status
 }
 
 function Rebuild-Selected {
     $b = Get-Build
-    if ($b.launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }
+    if ($b.launchMode -ne 'script') { Add-LogT 'msg.notForBuild'; return }
     $run = Join-Path $root 'RUN-REVICTORY.ps1'
     $bid = $script:buildId
     $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }
     $cmd = "& '$run' -Mode translate -BuildId '$bid' -Console '$con'; & '$run' -Mode warm -WarmAll -BuildId '$bid' -Console '$con'"
     Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"$cmd`""
-    Add-Log "Rigenerazione avviata (translate + warm, $con)."
+    Add-LogT 'log.rebuildStarted' @($con)
+}
+
+function Start-PostCompilePrepare($b) {
+    if (-not $b) { return }
+    if ([string]$b.launchMode -ne 'script' -or -not $b.translate) { Add-LogT 'msg.prepareSkipped'; return }
+    $run = Join-Path $root 'RUN-REVICTORY.ps1'
+    $play = Join-Path (Get-RepoPath $b) 'scripts\play.ps1'
+    if (-not (Test-Path -LiteralPath $run) -or -not (Test-Path -LiteralPath $play)) { Add-LogT 'msg.prepareSkipped'; return }
+    $bid = [string]$script:buildIdRunning
+    if (-not $bid) { $bid = [string]$script:buildId }
+    $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }
+    $cmd = "& '$run' -Mode translate -BuildId '$bid' -Console '$con'; & '$run' -Mode warm -WarmAll -BuildId '$bid' -Console '$con'"
+    Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -Command `"$cmd`"" | Out-Null
+    Add-LogT 'msg.prepareAfterCommit' @($b.name)
 }
 
 function Compile-Selected {
     $b = Get-Build
-    if ($b.precompiled) { Add-Log (T 'msg.precompiled'); return }
+    if ($b.precompiled) { Add-LogT 'msg.precompiled'; return }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Show-Notification (T 'app.title') (T 'msg.closeGameFirst') 'warning' 8; return }
-    if ($script:buildProc -and -not $script:buildProc.HasExited) { Add-Log 'Compilazione gia in corso.'; return }
+    if ($script:buildProc -and -not $script:buildProc.HasExited) { Add-LogT 'log.compileRunning'; return }
     $manifest = Get-ManifestPath $b
-    if (-not (Test-Path -LiteralPath $manifest)) { Add-Log 'Cargo.toml assente: build non compilabile automaticamente.'; return }
+    if (-not (Test-Path -LiteralPath $manifest)) { Add-LogT 'log.manifestMissing'; return }
     $homePath = Get-HomePath $b
     if (-not $homePath) { $homePath = $root }
     $logFile = Join-Path $homePath ('build-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
     $script:buildLog = $logFile
     $script:buildLogLines = 0
     $script:buildIdRunning = $script:buildId
-    Add-Log (T 'msg.compiling')
+    Add-LogT 'msg.compiling'
     Set-Bar 5; Pump
     $cmd = "& '$cargo' build --release --manifest-path '$manifest' *> '$logFile'; exit `$LASTEXITCODE"
-    $script:buildProc = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `"$cmd`"" -PassThru -WindowStyle Hidden
+    $script:buildProc = Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -Command `"$cmd`""
     $script:buildTimer.Start()
 }
 
@@ -3512,7 +4484,7 @@ function Set-CustomSourceTag($b, [string]$tag) {
         & $git -C $repo fetch --tags --prune origin 2>&1 | Out-Null
         & $git -C $repo checkout --force $tag 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "checkout del tag $tag non riuscito" }
-        Add-Log "Build custom: checkout tag $tag."
+        Add-LogT 'log.customCheckout' @($tag)
     } elseif ($b.repoUrl) {
         $rt = Join-Path $repo '.runtime'
         $rtBak = "$rt.bak"
@@ -3526,7 +4498,7 @@ function Set-CustomSourceTag($b, [string]$tag) {
             if (Test-Path -LiteralPath $rt) { Remove-Item -LiteralPath $rt -Recurse -Force -ErrorAction SilentlyContinue }
             Move-Item -LiteralPath $rtBak -Destination $rt -Force
         }
-        Add-Log "Build custom: sorgente del tag $tag scaricato (ZIP)."
+        Add-LogT 'log.customZipTag' @($tag)
     } else {
         throw 'repo non aggiornabile'
     }
@@ -3539,22 +4511,25 @@ function Set-CustomSourceTag($b, [string]$tag) {
 }
 
 function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
-    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.closeGameFirst'); return }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-LogT 'msg.closeGameFirst'; return }
     $chan = if ([string]$b.channel -eq 'pre') { 'pre-release/RC' } else { 'stabile' }
-    Add-Log "Aggiorno $($b.name) dal canale $chan..."
+    Add-LogT 'log.updatingFromChannel' @($b.name, $chan)
     $zip = ''
     $stage = ''
     try {
         $rel = $null
         if ($tagOverride) {
-            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($b.updateRepo)/releases/tags/$tagOverride" -Headers @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 20
+            $rel = Get-ReleaseByTag $b $tagOverride
         } else {
             $rel = Get-TargetRelease $b
         }
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = if ($tagOverride) { $tagOverride } else { [string]$rel.tag_name }
-        $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch 'linux|proton' } |
-            Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} | Select-Object -First 1
+        if (-not [string]$b.gpuVendor) {
+            $detected = Get-DetectedGpuVendor
+            if ($detected) { $b | Add-Member -NotePropertyName gpuVendor -NotePropertyValue $detected -Force; Save-Config }
+        }
+        $asset = Select-VendorAsset $b $rel.assets
         if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' } | Sort-Object @{Expression={ -$_.size }} | Select-Object -First 1 }
         if (-not $asset) { throw 'nessun asset zip nella release' }
         $zip = Join-Path $env:TEMP ('custom-pre-' + [guid]::NewGuid().ToString('N') + '.zip')
@@ -3580,7 +4555,7 @@ function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
         }
         $bi = Get-BuildInfoPath $b
         if ($bi) { @("tag=$tag", "updated=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII }
-        Add-Log "Build custom aggiornata a $tag ($($cand.Name))."
+        Add-LogT 'log.customUpdatedTag' @($tag, $cand.Name)
         Update-Status
     } catch {
         Add-Log ('Update custom: ' + $_.Exception.Message)
@@ -3619,19 +4594,19 @@ function Install-ReleaseFromLink {
         if ($ans -ne 'Yes') { return }
     }
     try {
-        Add-Log "Installo la release/tag $tag per $($b.name)..."
+        Add-LogT 'log.installingRelease' @($tag, $b.name)
         if ($b.precompiled) {
             Update-PrecompiledCustom $b $tag
-            Add-Log "Release $tag installata (build precompilata)."
+            Add-LogT 'log.releaseInstalled' @($tag)
         } else {
             Set-CustomSourceTag $b $tag
             Compile-Selected
-            Add-Log "Release $tag impostata; compilazione avviata."
+            Add-LogT 'log.releaseSetCompile' @($tag)
         }
         $ui.TxtReleaseUrl.Text = ''
         Update-Status
     } catch {
-        Add-Log ((T 'msg.releaseInstallFail') + $_.Exception.Message)
+        Add-LogT 'log.releaseInstallFail' @($_.Exception.Message)
         Show-Notification (T 'app.title') (((T 'msg.releaseInstallFail') + $_.Exception.Message)) 'error' 10
     }
 }
@@ -3639,11 +4614,11 @@ function Install-ReleaseFromLink {
 function Install-BogdyBuild($b) {
     if (-not $b) { return }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
-        Add-Log ((T 'msg.closeForUpdate') -f $b.name)
+        Add-LogT 'msg.closeForUpdate' @($b.name)
         Show-Notification (T 'app.title') ((T 'msg.closeForUpdate') -f $b.name) 'warning' 8
         return
     }
-    Add-Log "Download $($b.name)..."
+    Add-LogT 'log.downloading' @($b.name)
     Set-Bar 10; Pump
     $zip = ''
     $stage = ''
@@ -3706,7 +4681,7 @@ function Install-BogdyBuild($b) {
         Set-Bar 100; Pump
         $script:buildUpdateTags.Remove($script:buildId)
         try { Update-DefaultBuildList } catch { }
-        Add-Log "$($b.name) aggiornato: $tag ($relExe)"
+        Add-LogT 'log.updated' @($b.name, "$tag ($relExe)")
         Update-Status
         Show-Notification (T 'app.title') ((T 'msg.bogdyUpdated') -f $b.name, $tag) 'info' 8
     } catch {
@@ -3720,6 +4695,130 @@ function Install-BogdyBuild($b) {
 }
 
 
+function Install-MiniXS($b, [string]$tagOverride = '') {
+    if (-not $b) { return }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        Add-LogT 'msg.closeForUpdate' @($b.name)
+        Show-Notification (T 'app.title') ((T 'msg.closeForUpdate') -f $b.name) 'warning' 8
+        return
+    }
+    Add-LogT 'log.downloading' @($b.name)
+    Set-Bar 10; Pump
+    $tmp = ''
+    try {
+        $rel = if ($tagOverride) { Get-ReleaseByTag $b $tagOverride } else { Get-TargetRelease $b }
+        if (-not $rel) { throw 'nessuna release trovata' }
+        $tag = [string]$rel.tag_name
+        $asset = $rel.assets | Where-Object { $_.name -ieq 'MiniXS.exe' } | Select-Object -First 1
+        if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match '(?i)\.exe$' } | Select-Object -First 1 }
+        if (-not $asset) { throw 'MiniXS.exe non trovato nella release' }
+        $dest = Get-RepoPath $b
+        New-Item -ItemType Directory -Force -Path $dest, (Join-Path $dest 'cache'), (Join-Path $dest 'data') | Out-Null
+        $exePath = Join-Path $dest 'MiniXS.exe'
+        $tmp = Join-Path $env:TEMP ('minixs-' + [guid]::NewGuid().ToString('N') + '.exe')
+        Invoke-DownloadWithProgress $asset.browser_download_url $tmp $asset.name (Get-AssetSha $asset)
+        Set-Bar 60; Pump
+        if (Test-Path -LiteralPath $exePath) { Copy-Item -LiteralPath $exePath -Destination ($exePath + '.bak') -Force -ErrorAction SilentlyContinue }
+        Move-Item -LiteralPath $tmp -Destination $exePath -Force
+        $d3d = Join-Path $dest 'D3D12\D3D12Core.dll'
+        if (-not (Test-Path -LiteralPath $d3d)) {
+            Add-LogT 'log.minixsD3D12'
+            Start-HiddenProcess $exePath 'get-d3d12' $dest -Wait | Out-Null
+        }
+        $vendor = Get-DetectedGpuVendor
+        if ($vendor -eq 'nvidia' -and -not (Test-Path -LiteralPath (Join-Path $dest 'dlss'))) {
+            Add-LogT 'log.minixsDlss'
+            Start-HiddenProcess $exePath 'get-dlss' $dest -Wait | Out-Null
+        }
+        if ($vendor -ne 'nvidia' -and -not (Test-Path -LiteralPath (Join-Path $dest 'fsr'))) {
+            Add-LogT 'log.minixsFsr'
+            Start-HiddenProcess $exePath 'get-fsr' $dest -Wait | Out-Null
+        }
+        $ver = ($tag -replace '^v', '')
+        $bi = Get-BuildInfoPath $b
+        if ($bi) { @("version=$ver", "tag=$tag", "installed=$((Get-Date).ToString('o'))", 'exe=MiniXS.exe') | Set-Content -LiteralPath $bi -Encoding ASCII }
+        Save-Config
+        Set-Bar 100; Pump
+        $script:buildUpdateTags.Remove($script:buildId)
+        try { Update-DefaultBuildList } catch { }
+        Add-LogT 'log.updated' @($b.name, $tag)
+        Update-Status
+        Show-Notification (T 'app.title') ((T 'msg.runtimeUpdated') -f $b.name, $tag) 'info' 8
+    } catch {
+        Add-Log ("$($b.name): " + $_.Exception.Message)
+        Show-Notification (T 'app.title') (((T 'msg.updateFail') -f $b.name) + $_.Exception.Message) 'error' 10
+        Set-Bar 0
+    } finally {
+        if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Install-VodkaRuntime($b, [string]$tagOverride = '') {
+    if (-not $b) { return }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        Add-LogT 'msg.closeForUpdate' @($b.name)
+        Show-Notification (T 'app.title') ((T 'msg.closeForUpdate') -f $b.name) 'warning' 8
+        return
+    }
+    Add-LogT 'log.downloading' @($b.name)
+    Set-Bar 10; Pump
+    $zip = ''; $stage = ''
+    try {
+        $rel = if ($tagOverride) { Get-ReleaseByTag $b $tagOverride } else { Get-TargetRelease $b }
+        if (-not $rel) { throw 'nessuna release trovata' }
+        $tag = [string]$rel.tag_name
+        $asset = $rel.assets | Where-Object { Test-ReleaseAssetName $_.name $b -and $_.name -match '(?i)\.zip$' } | Select-Object -First 1
+        if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match '(?i)vodka.*\.zip$' } | Select-Object -First 1 }
+        if (-not $asset) { throw 'vodka-win64.zip non trovato nella release' }
+        $zip = Join-Path $env:TEMP ('vodka-' + [guid]::NewGuid().ToString('N') + '.zip')
+        $stage = Join-Path $env:TEMP ('vodka-' + [guid]::NewGuid().ToString('N'))
+        Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name (Get-AssetSha $asset)
+        Set-Bar 55; Pump
+        Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+        $srcRoot = $stage
+        if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'vodka.exe'))) {
+            $sub = Get-ChildItem -LiteralPath $stage -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'vodka.exe') } | Select-Object -First 1
+            if ($sub) { $srcRoot = $sub.FullName }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'vodka.exe'))) { throw 'vodka.exe non trovato nello zip' }
+        $dest = Get-RepoPath $b
+        New-Item -ItemType Directory -Force -Path $dest, (Join-Path $dest 'cache'), (Join-Path $dest 'data') | Out-Null
+        $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'user.ps1', 'user.env', 'mods', 'D3D12', 'dlss', 'fsr', 'streamline', 'mfg')
+        Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
+            if ($preserve -contains $_.Name) { return }
+            $target = Join-Path $dest $_.Name
+            if ($_.PSIsContainer) {
+                if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
+                Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force
+            } else {
+                Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+            }
+        }
+        $runScript = Join-Path $dest 'scripts\get-runtimes.ps1'
+        if ((Test-Path -LiteralPath $runScript) -and -not (Test-Path -LiteralPath (Join-Path $dest 'D3D12\D3D12Core.dll'))) {
+            Add-LogT 'log.vodkaRuntimes'
+            Start-HiddenPowerShell ("-NoProfile -ExecutionPolicy Bypass -File `"$runScript`" -Components D3D12,DLSS,Streamline,MFG,FSR,SDL3") $dest -Wait | Out-Null
+        }
+        $ver = ($tag -replace '^v', '')
+        $bi = Get-BuildInfoPath $b
+        if ($bi) { @("version=$ver", "tag=$tag", "installed=$((Get-Date).ToString('o'))", 'exe=vodka.exe') | Set-Content -LiteralPath $bi -Encoding ASCII }
+        Save-Config
+        Set-Bar 100; Pump
+        $script:buildUpdateTags.Remove($script:buildId)
+        try { Update-DefaultBuildList } catch { }
+        Add-LogT 'log.updated' @($b.name, $tag)
+        Update-Status
+        Show-Notification (T 'app.title') ((T 'msg.runtimeUpdated') -f $b.name, $tag) 'info' 8
+    } catch {
+        Add-Log ("$($b.name): " + $_.Exception.Message)
+        Show-Notification (T 'app.title') (((T 'msg.updateFail') -f $b.name) + $_.Exception.Message) 'error' 10
+        Set-Bar 0
+    } finally {
+        if ($zip) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
+        if ($stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Prepare-Selected {
     $b = Get-Build
     if (-not $b) { return }
@@ -3727,12 +4826,14 @@ function Prepare-Selected {
         if ([string]$b.installer -eq 'larpamd' -or $script:buildId -eq 'larp') { Install-LarpRuntime $b }
         elseif ([string]$b.installer -eq 'larpcity') { Install-LarpRuntime $b }
         elseif ([string]$b.installer -eq 'bogdy') { Install-BogdyBuild $b }
+        elseif ([string]$b.installer -eq 'minixs') { Install-MiniXS $b }
+        elseif ([string]$b.installer -eq 'vodka') { Install-VodkaRuntime $b }
         elseif ($b.custom) { Update-PrecompiledCustom $b }
-        else { Add-Log (T 'msg.precompiled') }
+        else { Add-LogT 'msg.precompiled' }
         return
     }
     if ($b.custom) {
-        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.closeGameFirst'); return }
+        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-LogT 'msg.closeGameFirst'; return }
         $repo = Get-RepoPath $b
         $pinned = [string]$b.version
         $rel = $null
@@ -3744,19 +4845,19 @@ function Prepare-Selected {
                 & $git -C $repo fetch --tags --prune origin 2>&1 | Out-Null
                 if ($tag) {
                     & $git -C $repo checkout --force $tag 2>&1 | Out-Null
-                    if ($LASTEXITCODE -eq 0) { Add-Log "Build custom aggiornata al tag $tag." }
-                    else { Add-Log "Checkout tag $tag non riuscito: uso il branch."; & $git -C $repo pull --ff-only 2>&1 | Out-Null }
+                    if ($LASTEXITCODE -eq 0) { Add-LogT 'log.customTagUpdated' @($tag) }
+                    else { Add-LogT 'log.checkoutFailedBranch' @($tag); & $git -C $repo pull --ff-only 2>&1 | Out-Null }
                 } else {
                     & $git -C $repo remote set-head origin -a 2>&1 | Out-Null
                     $def = "$(& $git -C $repo symbolic-ref --short refs/remotes/origin/HEAD 2>$null)".Trim()
                     if ($def -like 'origin/*') { & $git -C $repo checkout --force ($def.Substring(7)) 2>&1 | Out-Null }
                     else { & $git -C $repo checkout --force main 2>&1 | Out-Null }
                     & $git -C $repo pull --ff-only 2>&1 | Out-Null
-                    Add-Log 'Build custom: sorgente aggiornato (branch).'
+                    Add-LogT 'log.customBranchUpdated'
                 }
             } catch { Add-Log ('git update: ' + $_.Exception.Message) }
         } elseif ($b.repoUrl) {
-            Add-Log (T 'msg.customZipUpdate')
+            Add-LogT 'msg.customZipUpdate'
             try {
                 $rt = Join-Path $repo '.runtime'
                 $rtBak = "$rt.bak"
@@ -3771,8 +4872,8 @@ function Prepare-Selected {
                     Move-Item -LiteralPath $rtBak -Destination $rt -Force
                 }
                 $tagText = if ($tag) { " $tag" } else { '' }
-                Add-Log "Build custom: sorgente aggiornato (ZIP$tagText)."
-            } catch { Add-Log ((T 'msg.customCloneFail') + $_.Exception.Message) }
+                Add-LogT 'log.customZipUpdated' @($tagText)
+            } catch { Add-LogT 'log.customCloneFail' @($_.Exception.Message) }
         }
         if ($tag) {
             $bi = Get-BuildInfoPath $b
@@ -3786,7 +4887,7 @@ function Prepare-Selected {
         return
     }
     if ($b.launchMode -eq 'script') {
-        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.closeGameFirst'); return }
+        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-LogT 'msg.closeGameFirst'; return }
         $ans = Show-Confirm (T 'app.title') ((T 'confirm.prepare') -f $b.name)
         if ($ans -ne 'Yes') { return }
         $script:updateStatusPath = Join-Path (Get-HomePath $b) 'update-status.txt'
@@ -3795,25 +4896,25 @@ function Prepare-Selected {
         $script:updateRunning = $true
         $tagArg = ''
         if ([string]$b.version) { $tagArg = ' -Tag "' + ([string]$b.version).Replace('"', '') + '"' }
-        $script:updateProc = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$root\UPDATE-SOURCE.ps1`" -ProgressFile `"$script:updateStatusPath`" -NoPause$tagArg" -PassThru -WindowStyle Hidden
+        $script:updateProc = Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -File `"$root\UPDATE-SOURCE.ps1`" -ProgressFile `"$script:updateStatusPath`" -NoPause$tagArg"
         $script:updateTimer.Start()
-        Add-Log 'Aggiorna & Prepara: avviato.'
+        Add-LogT 'log.prepareStarted'
     } else {
-        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-Log (T 'msg.closeGameFirst'); return }
-        Add-Log 'LARP: aggiorno il sorgente e ricompilo.'
+        if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-LogT 'msg.closeGameFirst'; return }
+        Add-LogT 'log.larpSourceUpdate'
         $repo = Get-RepoPath $b
         if ($git) {
             try {
                 & $git -C $repo fetch origin 2>&1 | Out-Null
                 & $git -C $repo checkout -B larp-latest origin/main 2>&1 | Out-Null
             } catch { Add-Log ('git: ' + $_.Exception.Message) }
-        } else { Add-Log 'LARP: git non disponibile, uso il sorgente presente.' }
+        } else { Add-LogT 'log.larpNoGit' }
         Compile-Selected
     }
 }
 
 function Apply-Defender {
-    Add-Log 'Richiesta esclusioni Defender (UAC)...'
+    Add-LogT 'log.defenderRequest'
     $tmp = Join-Path $env:TEMP 'spectre-defender.ps1'
     $result = Join-Path $env:TEMP 'spectre-defender-result.txt'
     if (Test-Path -LiteralPath $result) { Remove-Item -LiteralPath $result -Force -ErrorAction SilentlyContinue }
@@ -3843,17 +4944,17 @@ $log | Out-File -FilePath '__RESULT__' -Encoding utf8
 function Close-SelectedGame {
     $b = Get-Build
     $p = Get-Process -Name $b.process -ErrorAction SilentlyContinue
-    if (-not $p) { Add-Log (T 'msg.gameClosed'); return }
+    if (-not $p) { Add-LogT 'msg.gameClosed'; return }
     if ($b.launchMode -eq 'script' -and $b.closeScript) {
         $s = Join-Path $root $b.closeScript
-        if (Test-Path -LiteralPath $s) { Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$s`"" -WindowStyle Hidden; return }
+        if (Test-Path -LiteralPath $s) { Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -File `"$s`"" | Out-Null; return }
     }
     # LARP writes its pipeline cache while closing: never force-kill it.
     foreach ($x in $p) { try { $x.CloseMainWindow() | Out-Null } catch { } }
     Start-Sleep -Seconds 3
     $still = Get-Process -Name $b.process -ErrorAction SilentlyContinue
     if ($still) {
-        Add-Log (T 'msg.larpClose')
+        Add-LogT 'msg.larpClose'
         Show-Notification (T 'app.title') ((T 'msg.larpClose')) 'info' 5
     }
 }
@@ -3921,7 +5022,7 @@ function Export-Diagnostics {
         $zip = Join-Path $outDir ('diagnostics-' + $stamp + '.zip')
         if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
         Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
-        Add-Log ((T 'launcher.diagnosticsDone') -f $zip)
+        Add-LogT 'launcher.diagnosticsDone' @($zip)
         Show-Notification (T 'app.title') ((T 'launcher.diagnosticsDone') -f $zip) 'success' 10
     } catch {
         Show-Notification (T 'app.title') ((T 'launcher.diagnosticsDesc') + ' ' + $_.Exception.Message) 'error' 10
@@ -3930,25 +5031,29 @@ function Export-Diagnostics {
     }
 }
 
-function Install-LarpRuntime($b = $null) {
+function Install-LarpRuntime($b = $null, [string]$tagOverride = '', [string]$assetFilterOverride = '', [string]$gpuVendorOverride = '') {
     if (-not $b) { $b = $script:cfg.builds.larp }
-    if (-not $b) { Add-Log 'Build LARP non configurata.'; return }
+    if (-not $b) { Add-LogT 'log.noBuildLarp'; return }
+    $probe = $b
+    if ($assetFilterOverride) {
+        try { $probe = $b.PSObject.Copy(); $probe.assetFilter = $assetFilterOverride } catch { $probe = $b }
+    }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
-        Add-Log ((T 'msg.closeForRuntime') -f $b.name)
+        Add-LogT 'msg.closeForRuntime' @($b.name)
         Show-Notification (T 'app.title') ((T 'msg.closeForRuntime') -f $b.name) 'warning' 8
         return
     }
-    Add-Log "Download runtime $($b.name)..."
+    Add-LogT 'log.downloadRuntime' @($b.name)
     Set-Bar 10; Pump
     $tmp = ''
     $stage = ''
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rel = Get-TargetRelease $b
+        $rel = if ($tagOverride) { Get-ReleaseByTag $b $tagOverride } else { Get-TargetRelease $probe }
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = [string]$rel.tag_name
         $assets = @($rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch 'linux|proton' })
-        if ($b.assetFilter) { $assets = @($assets | Where-Object { Test-ReleaseAssetName $_.name $b }) }
+        if ($probe.assetFilter) { $assets = @($assets | Where-Object { Test-ReleaseAssetName $_.name $probe }) }
         $asset = $assets | Sort-Object @{Expression={ if ($_.name -match 'FULL') { 0 } else { 1 } }}, @{Expression={ -$_.size }} | Select-Object -First 1
         if (-not $asset) { throw 'nessun asset zip adatto nella release' }
         $tmp = Join-Path $env:TEMP ('larp-runtime-' + [guid]::NewGuid().ToString('N') + '.zip')
@@ -4017,6 +5122,8 @@ function Install-LarpRuntime($b = $null) {
             if ($sub) { $rt = $sub.FullName }
         }
         $b.runtime = $rt.Replace($root + '\', '')
+        if ($assetFilterOverride) { $b.assetFilter = $assetFilterOverride }
+        if ($gpuVendorOverride) { $b.gpuVendor = $gpuVendorOverride }
         if ([string]$b.installer -eq 'larpcity') { try { Set-LarpCityDisplayPatch $b } catch { } }
         $gd = Join-Path $rt 'game-dir.txt'
         if (-not (Test-Path -LiteralPath $gd)) { Set-Content -LiteralPath $gd -Value $script:cfg.gameDir -Encoding ASCII }
@@ -4033,8 +5140,8 @@ function Install-LarpRuntime($b = $null) {
         Set-Bar 100; Pump
         $script:buildUpdateTags.Remove($script:buildId)
         try { Update-DefaultBuildList } catch { }
-        Add-Log "Runtime $($b.name) aggiornato: $tag ($rt)"
-        Add-Log "Backup configurazioni precedenti: $bk"
+        Add-LogT 'log.runtimeUpdatedFull' @($b.name, $tag, $rt)
+        Add-LogT 'log.backupConfig' @($bk)
         Update-Status
         Show-Notification (T 'app.title') ((T 'msg.runtimeUpdated') -f $b.name, $tag) 'info' 8
     } catch {
@@ -4049,11 +5156,11 @@ function Install-LarpRuntime($b = $null) {
 
 function Patch-Paging {
     $script = Join-Path $root 'PATCH-PAGEFILE.ps1'
-    if (-not (Test-Path -LiteralPath $script)) { Add-Log 'PATCH-PAGEFILE.ps1 assente.'; return }
-    Add-Log 'Patch paging: richiesta admin...'
+    if (-not (Test-Path -LiteralPath $script)) { Add-LogT 'log.pagefileScriptMissing'; return }
+    Add-LogT 'log.pagingAdmin'
     try {
         Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
-        Add-Log (T 'msg.pagingApplied')
+        Add-LogT 'msg.pagingApplied'
         Show-Notification (T 'app.title') ((T 'msg.pagingApplied')) 'info' 5
         Update-Status
     } catch { Add-Log ('Paging: ' + $_.Exception.Message) }
@@ -4090,7 +5197,7 @@ function Start-LauncherUpdate($info) {
         Show-Notification (T 'launcher.title') (T 'launcher.updateFail') 'error' 10
         return
     }
-    Add-Log ((T 'launcher.downloading') -f $info.Version)
+    Add-LogT 'launcher.downloading' @($info.Version)
     Show-Notification (T 'launcher.title') ((T 'launcher.downloading') -f $info.Version) 'info' 30
     try {
         $zip = Join-Path $env:TEMP 'spectre-launcher-update.zip'
@@ -4110,13 +5217,13 @@ function Start-LauncherUpdate($info) {
             try { Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/APPLY-UPDATE.ps1' -OutFile $updater -UseBasicParsing -TimeoutSec 30 } catch { }
         }
         if (-not (Test-Path -LiteralPath $updater)) { throw 'APPLY-UPDATE.ps1 non disponibile' }
-        Add-Log (T 'launcher.ready')
+        Add-LogT 'launcher.ready'
         Show-Notification (T 'launcher.title') (T 'launcher.ready') 'success' 4
-        Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$updater`" -Root `"$root`" -Stage `"$stage`" -Version `"$($info.Version)`" -WaitPid $PID" -WindowStyle Hidden
+        Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -File `"$updater`" -Root `"$root`" -Stage `"$stage`" -Version `"$($info.Version)`" -WaitPid $PID" | Out-Null
         Start-Sleep -Milliseconds 600
         $win.Close()
     } catch {
-        Add-Log ((T 'launcher.updateFail') + $_.Exception.Message)
+        Add-LogT 'log.launcherUpdateFail' @($_.Exception.Message)
         Show-Notification (T 'launcher.title') ((T 'launcher.updateFail') + $_.Exception.Message) 'error' 12
     }
 }
@@ -4142,17 +5249,17 @@ function Save-LauncherZip {
 function Check-LauncherUpdate {
     $info = Get-LauncherUpdateInfo
     if ($info.Error) {
-        Add-Log ((T 'launcher.updateFail') + $info.Error)
+        Add-LogT 'log.launcherUpdateFail' @($info.Error)
         Show-Notification (T 'launcher.title') ((T 'launcher.updateFail') + $info.Error) 'error' 10
         return
     }
     $new = [string]$info.Version
     if ($new -and (Test-NewerVersion $new ([string]$script:cfg.launcherVersion))) {
-        Add-Log ((T 'msg.launcherAvailable') + " $new")
+        Add-LogT 'log.launcherAvailable' @($new)
         $script:pendingLauncherUpdate = $info
         Show-Notification (T 'launcher.title') ("Launcher $new disponibile (attuale $($script:cfg.launcherVersion)).") 'info' 20 (T 'launcher.updateNow') { Start-LauncherUpdate $script:pendingLauncherUpdate }
     } else {
-        Add-Log (T 'msg.launcherUpToDate')
+        Add-LogT 'msg.launcherUpToDate'
         Show-Notification (T 'launcher.title') (T 'msg.launcherUpToDate') 'success' 4
     }
 }
@@ -4203,7 +5310,7 @@ function Start-AutoUpdateCheck {
             if ($res -and $res.Error) { Add-Log ('Auto update: ' + $res.Error) }
             return
         }
-        if ($res.Version -and (Test-NewerVersion $res.Version ([string]$script:cfg.launcherVersion))) {            Add-Log ((T 'msg.launcherAvailable') + " $($res.Version)")
+        if ($res.Version -and (Test-NewerVersion $res.Version ([string]$script:cfg.launcherVersion))) {            Add-LogT 'log.launcherAvailable' @($res.Version)
             $script:pendingLauncherUpdate = $res
             Show-Notification (T 'launcher.title') ("Launcher $($res.Version) disponibile (attuale $($script:cfg.launcherVersion)).") 'info' 20 (T 'launcher.updateNow') { Start-LauncherUpdate $script:pendingLauncherUpdate }
         }
@@ -4222,12 +5329,14 @@ function Start-AutoBuildUpdateCheck {
     $repo = [string]$b.updateRepo
     $chan = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
     $filter = [string]$b.assetFilter
+    $releasesUrl = Get-ReleasesUrl $b 50
     try {
         $script:autoBuildJob = Start-Job -ScriptBlock {
-            param($repo, $chan, $filter)
+            param($url, $chan, $filter)
             try {
                 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-                $h = @{ 'User-Agent'='Spectre-Launcher-VI'; 'Accept'='application/vnd.github+json' }
+                $h = @{ 'User-Agent'='Spectre-Launcher-VI'; 'Accept'='application/json' }
+                $rels = Invoke-RestMethod -Uri $url -Headers $h -TimeoutSec 20
                 $hasAsset = {
                     param($rel)
                     if (-not $filter) { return $true }
@@ -4236,25 +5345,26 @@ function Start-AutoBuildUpdateCheck {
                     }
                     return (@($rel.assets | Where-Object { $_.name -match [regex]::Escape($filter) }).Count -gt 0)
                 }
+                $cands = @($rels | Where-Object {
+                    if ($_.draft) { return $false }
+                    $isLinux = [string]$_.tag_name -match '(?i)linux|proton'
+                    if ($isLinux) { return $false }
+                    return (& $hasAsset $_)
+                })
                 if ($chan -eq 'pre') {
-                    $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=30" -Headers $h -TimeoutSec 20
-                    $cands = @($rels | Where-Object { -not $_.draft -and (& $hasAsset $_) })
                     $pre = @($cands | Where-Object { $_.prerelease })
                     if ($pre.Count -gt 0) { $cands = $pre }
-                    $rel = $cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
                 } else {
-                    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $h -TimeoutSec 20
-                    if (-not (& $hasAsset $rel)) {
-                        $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=30" -Headers $h -TimeoutSec 20
-                        $cands = @($rels | Where-Object { -not $_.draft -and -not $_.prerelease -and (& $hasAsset $_) })
-                        $rel = $cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
-                    }
+                    $stable = @($cands | Where-Object { -not $_.prerelease })
+                    if ($stable.Count -gt 0) { $cands = $stable }
                 }
+                $rel = $cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
+                if (-not $rel) { throw 'nessuna release trovata' }
                 [pscustomobject]@{ Tag = [string]$rel.tag_name; Error = '' }
             } catch {
                 [pscustomobject]@{ Tag = ''; Error = $_.Exception.Message }
             }
-        } -ArgumentList $repo, $chan, $filter
+        } -ArgumentList $releasesUrl, $chan, $filter
     } catch {
         Add-Log ('Auto build update: ' + $_.Exception.Message)
         return
@@ -4313,23 +5423,39 @@ $script:buildTimer.Add_Tick({
         Set-Bar 100; Pump
         $b = $script:cfg.builds.($script:buildIdRunning)
         if ($code -eq 0) {
-            Add-Log (T 'msg.compileDone')
-            try {
-                if ($git) { $head = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() }
-                $bi = Get-BuildInfoPath $b
-                if ($bi) {
-                    $keep = @()
-                    if (Test-Path -LiteralPath $bi) { $keep = @(Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^(commit|built)=' }) }
-                    @($keep + "commit=$head" + "built=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII
+            Add-LogT 'msg.compileDone'
+            $srcCtx = $script:sourceBuildCtx
+            if ($srcCtx -and [string]$srcCtx.BuildId -eq [string]$script:buildIdRunning) {
+                $script:sourceBuildCtx = $null
+                try {
+                    if (-not (Complete-SourceBuild $b $srcCtx)) { $script:postCompilePrepare = $false; $script:postCompileBuild = '' }
+                } catch {
+                    Add-LogT 'log.sourceInstallFail' @($_.Exception.Message)
+                    Show-Notification (T 'app.title') ((T 'log.sourceInstallFail') -f $_.Exception.Message) 'error' 10
                 }
-                if ($b.launchMode -eq 'cmd') {
-                    $rt = Get-RuntimePath $b
-                    $bin = Join-Path $rt 'bin'
-                    if (Test-Path -LiteralPath $bin) { Copy-Item -LiteralPath (Get-ExePath $b) -Destination (Join-Path $bin 'larp.exe') -Force }
-                }
-            } catch { }
+            } else {
+                try {
+                    if ($git) { $head = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() }
+                    $bi = Get-BuildInfoPath $b
+                    if ($bi) {
+                        $keep = @()
+                        if (Test-Path -LiteralPath $bi) { $keep = @(Get-Content -LiteralPath $bi -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^(commit|built)=' }) }
+                        @($keep + "commit=$head" + "built=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII
+                    }
+                    if ($b.launchMode -eq 'cmd') {
+                        $rt = Get-RuntimePath $b
+                        $bin = Join-Path $rt 'bin'
+                        if (Test-Path -LiteralPath $bin) { Copy-Item -LiteralPath (Get-ExePath $b) -Destination (Join-Path $bin 'larp.exe') -Force }
+                    }
+                } catch { }
+            }
             if ($b -and $b.custom -and $b.process -eq 'larp') { Sync-LarpRuntimeLibs $b }
-        } else { Add-Log ((T 'msg.compileFail') + " ($code)") }
+            if ($script:postCompilePrepare -and [string]$script:postCompileBuild -eq [string]$script:buildIdRunning) {
+                $script:postCompilePrepare = $false
+                $script:postCompileBuild = ''
+                try { Start-PostCompilePrepare $b } catch { Add-Log ('Preparazione pipeline: ' + $_.Exception.Message) }
+            }
+        } else { Add-LogT 'log.compileFail' @($code); $script:postCompilePrepare = $false; $script:postCompileBuild = ''; $script:sourceBuildCtx = $null }
         $script:buildProc = $null
         Start-Sleep -Milliseconds 500
         Set-Bar 0
@@ -4459,11 +5585,13 @@ $ui.BtnSaveExport.Add_Click({ Export-Saves })
 $ui.BtnRestoreBackup.Add_Click({ Restore-SavesBackup })
 $ui.BtnSaveFolder.Add_Click({ Open-SavesFolder })
 $ui.LstCustomBuilds.Add_SelectionChanged({ $it = $ui.LstCustomBuilds.SelectedItem; if ($it -and $it.Tag -and ([string]$it.Tag -ne [string]$script:buildId)) { Set-Build ([string]$it.Tag) } })
-$ui.BtnCheckUpdates.Add_Click({ Check-BuildUpdate (Get-Build) -Fetch -Prompt })
+$ui.BtnCheckUpdates.Add_Click({ Check-BuildUpdate (Get-Build) })
+$ui.BtnCheckCommits.Add_Click({ Check-NewCommits })
+$ui.BtnInstallCommits.Add_Click({ Install-NewCommits })
 $ui.BtnUpdateAll.Add_Click({ Prepare-Selected })
-$ui.BtnBackup.Add_Click({ Add-Log 'Backup salvataggi...'; Set-Bar 30; Pump; Backup-Saves (Get-Build); Set-Bar 100; Add-Log (T 'msg.backupDone'); Update-Status; Start-Sleep -Milliseconds 400; Set-Bar 0 })
-$ui.BtnTranslate.Add_Click({ $b = Get-Build; if ($b.launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode translate -BuildId '$($script:buildId)' -Console '$con'`"" })
-$ui.BtnWarm.Add_Click({ $b = Get-Build; if ($b.launchMode -ne 'script') { Add-Log (T 'msg.notForBuild'); return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode warm -WarmAll -BuildId '$($script:buildId)' -Console '$con'`"" })
+$ui.BtnBackup.Add_Click({ Add-Log 'Backup salvataggi...'; Set-Bar 30; Pump; Backup-Saves (Get-Build); Set-Bar 100; Add-LogT 'msg.backupDone'; Update-Status; Start-Sleep -Milliseconds 400; Set-Bar 0 })
+$ui.BtnTranslate.Add_Click({ $b = Get-Build; if ($b.launchMode -ne 'script') { Add-LogT 'msg.notForBuild'; return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode translate -BuildId '$($script:buildId)' -Console '$con'`"" })
+$ui.BtnWarm.Add_Click({ $b = Get-Build; if ($b.launchMode -ne 'script') { Add-LogT 'msg.notForBuild'; return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode warm -WarmAll -BuildId '$($script:buildId)' -Console '$con'`"" })
 $ui.BtnRebuild.Add_Click({ Rebuild-Selected })
 $ui.BtnClear.Add_Click({ Clear-Caches })
 $ui.BtnPaging.Add_Click({ Patch-Paging })
@@ -4487,15 +5615,15 @@ Update-BuildButtons
 Update-DefaultBuildList
 Update-CustomList
 try { Set-SaveAvatars } catch { }
-Update-Splash 60 'Carico build...'
+Update-Splash 60 $script:bootText.builds
 Apply-Language $script:lang
-Update-Splash 75 'Carico impostazioni...'
+Update-Splash 75 $script:bootText.settings
 Show-Page 'home'
 Update-Status
-Update-Splash 90 'Quasi pronto...'
+Update-Splash 90 $script:bootText.almost
 try { Refresh-LaunchOptions } catch { }
-Add-Log 'Spectre Launcher VI v2 pronto.'
-Add-Log ("Build: " + (Get-Build).name)
+Add-LogT 'log.ready'
+Add-LogT 'log.build' @((Get-Build).name)
 Reset-CrashWatch
 Update-CrashMonitor
 
@@ -4510,6 +5638,20 @@ $statusTimer.Add_Tick({
     }
 })
 $statusTimer.Start()
+
+$script:versionTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:versionTimer.Interval = [TimeSpan]::FromMilliseconds(600)
+$script:versionTimer.Add_Tick({
+    $script:versionTimer.Stop()
+    $script:versionPending = $false
+    try {
+        $b = Get-Build
+        if ($b) {
+            Fill-VersionCombo $ui.CmbVersion $b
+            Fill-VersionCombo $ui.CmbVersionCustom $b
+        }
+    } catch { }
+})
 
 $win.Add_KeyDown({
     param($sender, $e)
@@ -4549,8 +5691,14 @@ $win.Dispatcher.Add_UnhandledException({
 $win.Add_Loaded({
     try { $win.Activate() | Out-Null; $win.Topmost = $true; $win.Topmost = $false; $win.Focus() | Out-Null } catch { }
     Ensure-GameDir
+    try {
+        $n = Sync-FamilySaves (Get-Build)
+        if ($n -eq 0) { Add-LogT 'log.savesAligned' @((Get-Build).name) }
+        try { Refresh-SaveSummary } catch { }
+    } catch { Add-LogT 'log.savesSyncFail' @($_.Exception.Message) }
     try { Start-AutoUpdateCheck } catch { }
     try { Start-AutoBuildUpdateCheck } catch { }
+    try { if ($script:versionPending -and $script:versionTimer) { $script:versionTimer.Start() } } catch { }
 })
 
 if ($Test) {
@@ -4559,10 +5707,11 @@ if ($Test) {
     $script:testTimer.Add_Tick({ $script:testTimer.Stop(); $win.Close() })
     $script:testTimer.Start()
 }
-Update-Splash 100 'Pronto'
+Update-Splash 100 $script:bootText.ready
 Start-Sleep -Milliseconds 350
 Close-Splash
 [void]$win.ShowDialog()
+
 
 
 

@@ -541,11 +541,18 @@
 
             <StackPanel x:Name="PageUpdates" Visibility="Collapsed">
               <TextBlock Style="{StaticResource Section}" Tag="updates.title" Text="Aggiornamenti"/>
-              <Button x:Name="BtnCheckUpdates" Style="{StaticResource Btn}" Tag="updates.check" Content="Controlla aggiornamenti" HorizontalAlignment="Stretch"/>
-              <TextBlock Style="{StaticResource Desc}" Tag="updates.checkDesc" Text=""/>
-              <Button x:Name="BtnUpdateAll" Style="{StaticResource Btn}" Tag="updates.prepare" Content="Aggiorna &amp; Prepara" HorizontalAlignment="Stretch"/>
+              <Button x:Name="BtnCheckUpdates" Style="{StaticResource Btn}" Tag="updates.checkStable" Content="Controlla aggiornamenti stabili" HorizontalAlignment="Stretch"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="updates.checkStableDesc" Text=""/>
+              <Button x:Name="BtnCheckCommits" Style="{StaticResource Btn}" Tag="updates.checkCommits" Content="Controlla nuovi commit" HorizontalAlignment="Stretch"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="updates.checkCommitsDesc" Text=""/>
+              <Border Style="{StaticResource Card}" Margin="0,4,0,10">
+                <TextBlock x:Name="TxtCommitStatus" Foreground="#CFCBE6" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"/>
+              </Border>
+              <Button x:Name="BtnInstallCommits" Style="{StaticResource Btn}" Tag="updates.installCommits" Content="Installa nuovi commit" HorizontalAlignment="Stretch" IsEnabled="False"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="updates.installCommitsDesc" Text=""/>
+              <Button x:Name="BtnUpdateAll" Style="{StaticResource Btn}" Tag="updates.prepare" Content="Aggiorna &amp; Prepara" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
               <TextBlock Style="{StaticResource Desc}" Tag="updates.prepareDesc" Text=""/>
-              <Button x:Name="BtnBackup" Style="{StaticResource Btn}" Tag="updates.backup" Content="Backup salvataggi" HorizontalAlignment="Stretch"/>
+              <Button x:Name="BtnBackup" Style="{StaticResource Btn}" Tag="updates.backup" Content="Backup salvataggi" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
               <TextBlock Style="{StaticResource Desc}" Tag="updates.backupDesc" Text=""/>
             </StackPanel>
 

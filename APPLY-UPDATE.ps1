@@ -72,7 +72,18 @@ $hostExe = Join-Path $Root 'SpectreLauncherVI.exe'
 if (Test-Path -LiteralPath $hostExe) {
     Start-Process -FilePath $hostExe
 } else {
-    Start-Process powershell -ArgumentList "-Sta -NoProfile -ExecutionPolicy Bypass -File `"$Root\Spectre-Launcher-VI-v2.ps1`"" -WindowStyle Hidden
+    $exe = Join-Path $Root 'SpectreLauncherVI.exe'
+if (Test-Path -LiteralPath $exe) {
+    Start-Process -FilePath $exe -WorkingDirectory $Root
+} else {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'powershell.exe'
+    $psi.Arguments = "-Sta -NoProfile -ExecutionPolicy Bypass -File `"$Root\Spectre-Launcher-VI-v2.ps1`""
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    [System.Diagnostics.Process]::Start($psi) | Out-Null
+}
 }
 Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue
 Log 'done'

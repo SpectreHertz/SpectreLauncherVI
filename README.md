@@ -1,25 +1,39 @@
-# Spectre Launcher VI
+﻿# Spectre Launcher VI
 
-A Windows launcher for two Xbox Series S compatibility layers:
+A Windows launcher for Xbox Series compatibility layers and runtimes.
 
-- **ReVIctory** - the main, stable ReVIctory build.
-- **LARP (AMD)** - the community AMD fork of LARP, tuned for Radeon cards.
+It manages the game folder, per-build settings, channels and versions, shader/pipeline preparation, save sync and backups, page-file checks and launcher updates. It does **not** contain game files: you must own and supply your own copy of the game.
 
-The launcher handles the game folder, per-build settings, shader/pipeline preparation, save backups, page-file checks and launcher updates. It does **not** contain game files: you must own and supply your own copy of the game.
+---
+
+## Supported builds
+
+| Build | Upstream | GPU | Notes |
+|---|---|---|---|
+| **ReVIctory** | `ReTerryDavis/ReVIctory` | AMD / NVIDIA | Main fork with the Save Pipelines & Quit fix. Source or precompiled. |
+| **LARP (AMD)** | `iceboerg00/larp-amd` | AMD | Community AMD fork, FSR 3.1 forced. |
+| **LarpCity** | `git.larpcity.xyz/larpcity/larp` | AMD / NVIDIA / Arc | Stable or pre-release/RC. Separate AMD and NVIDIA assets, convertible from the launcher. |
+| **Victory Bogdy** | `ByBogdy/victory-bogdy` | AMD | Precompiled runtime. |
+| **MiniXS** | `Androtim/MiniXS` | AMD / NVIDIA | Single executable runtime, tuned for low VRAM/RAM. |
+| **VODKA** | `skuza-oss/vodka` | NVIDIA only | Performance-oriented runtime. AMD is not supported upstream. |
 
 ---
 
 ## Features
 
-- **Two builds in one launcher** - pick ReVIctory or LARP (AMD) and the update check follows the selected build.
+- **One launcher, many builds** - the update check follows the selected build.
+- **Channel + Version** - choose `Stable` or `Pre-release / RC`, then `Auto (latest)` or pin an exact tag (for example `v1.3.0` or `v1.3.1-amd-rc.4`). The choice is saved per build.
+- **GPU variant switch** - for builds that publish both AMD and NVIDIA variants (LarpCity), choose the GPU in the Build page: the launcher switches the runtime and, if the variant is missing, offers to download it while keeping saves, cache and settings.
+- **Build updates** - check stable/pre-release updates (releases) or new upstream commits. Commit installation is available for every build with an upstream source (native and custom) and shows a warning first.
+- **Synced saves** - one shared vault keeps the newest files of every installed build (LARP, LarpCity, MiniXS, VODKA, ReVIctory, Victory Bogdy and custom builds). Switching build always gives you the same saves.
+- **Full Italian / English UI** - switch with the `IT` / `EN` buttons in the top-right corner. Every label, button, notification and message has both languages.
 - **First-run setup** - asks for the folder that contains `game_scarlett_master.exe`; the path is stored locally and can be changed later from the gear menu.
-- **Italian / English UI** - switch with the `IT` / `EN` buttons in the top-right corner.
-- **Sections instead of a wall of buttons** - Home, Build, Updates, Pipelines & Shaders, Patch, Launcher and Settings. Every action has a short description.
-- **Launch game** - starts the selected build after backing up saves and checking for updates.
+- **Sections instead of a wall of buttons** - Home, Build, Build custom, Launch options, Saves, Updates, Pipelines & Shaders, Patch, Launcher and Settings.
+- **Launch game** - syncs saves, backs them up, checks for updates and starts the selected build in Series S or Series X mode.
 - **Pipelines & shaders** - translate shaders, warm pipelines, rebuild, or clear the cache.
 - **Patch page** - automatic page-file check/raise and Microsoft Defender exclusions.
-- **Launcher self-update** - checks `launcher-version.json` from this repository, verifies the version and SHA-256, then updates the launcher files without touching the game folder or `launcher-config.json`.
-- **Portable paths** - no developer paths are baked in. Everything is relative to the launcher folder, and the game folder is chosen by the user.
+- **Launcher self-update** - checks `launcher-version.json`, verifies the version and SHA-256, then updates the launcher files without touching the game folder or `launcher-config.json`.
+- **Portable paths** - everything is relative to the launcher folder; the game folder is chosen by the user.
 
 ---
 
@@ -28,7 +42,7 @@ The launcher handles the game folder, per-build settings, shader/pipeline prepar
 - Windows 10 or Windows 11 (64-bit).
 - Windows PowerShell 5.1 (included in Windows).
 - Your own unpacked game folder containing `game_scarlett_master.exe` and the `.rpf` archives.
-- The two builds, either installed by the installer or placed manually under `builds\`.
+- The builds, either installed by the installer, downloaded from the launcher, or placed manually.
 
 The launcher does not download or distribute game files.
 
@@ -38,22 +52,22 @@ The launcher does not download or distribute game files.
 
 ### Installer (recommended)
 
-Download the latest **SpectreLauncherVI** installer from the releases page, extract it and run `INSTALLA.cmd` (or `INSTALL.ps1`). The installer asks where to install (default: `%LOCALAPPDATA%\SpectreLauncherVI`), copies the files, creates a desktop and Start Menu shortcut, and starts the launcher. Administrator rights are not required for the install itself; the page-file patch asks for them only when you use it. It installs:
+Download the latest **SpectreLauncherVI** installer from the releases page, extract it and run `INSTALLA.cmd` (or `INSTALL.ps1`). The installer asks where to install (default: `%LOCALAPPDATA%\SpectreLauncherVI`), copies the files, creates a desktop and Start Menu shortcut that points directly to `SpectreLauncherVI.exe`, and starts the launcher.
+
+The public installer ships the stable preset:
 
 - the launcher;
-- **ReVIctory** (precompiled, with the Save Pipelines & Quit fix);
-- **LARP (AMD)** (precompiled runtime and `larp.exe`, with the launcher's FSR 3.1 / stability defaults).
+- **ReVIctory CP6** (precompiled, with the Save Pipelines & Quit fix and FidelityFX);
+- **LARP 4.5.1** (stable precompiled runtime).
 
-On the first start the launcher asks for the game folder. The builds are already compiled: only shader translation and pipeline compilation are needed on first launch.
+On the first start the launcher asks for the game folder. Other builds can be installed or updated from the **Build** page.
 
 ### Manual installation
 
-1. Extract the release into a folder of your choice.
-2. Copy the precompiled builds into:
-   - `builds\revictory\` - ReVIctory files (`target\release\victory.exe`, `scripts\play.ps1`, `build-info.txt`).
-   - `builds\larp\` - the LARP runtime (`series-s.cmd`, `bin\larp.exe`, `bin\fsr\`, `bin\dlss\`, `bin\shader-replace\`, `options.ini`).
-3. Run `SpectreLauncherVI.cmd`.
-4. Select the game folder when asked.
+1. Extract the launcher release into a folder of your choice.
+2. Run `SpectreLauncherVI.exe`.
+3. Select the game folder when asked.
+4. Open **Build**, select a build and press **Update build** / **Install runtime** to download it.
 
 ---
 
@@ -65,34 +79,54 @@ On the first start the launcher asks for the game folder. The builds are already
 4. Choose the build in **Build**.
 5. Press **LAUNCH GAME**.
 
-The game folder is validated by looking for `game_scarlett_master.exe`. The same folder is used by both builds.
+---
+
+## Channel, version and GPU
+
+On the **Build** page:
+
+- **Channel** - `Stable` lists stable releases only; `Pre-release / RC` also lists release candidates.
+- **Version** - `Auto (latest)` follows the channel; picking a tag pins that exact release. Pinned builds skip automatic update notifications.
+- **GPU** - for LARP-family builds, choose `AMD` or `NVIDIA`. The launcher switches to that variant's runtime folder and asset filter. If the variant is not installed, it asks to download it; `data\`, `cache\`, logs, backups and settings are kept. Custom builds auto-detect the installed GPU and pick the matching asset.
+
+The same controls are available for custom builds on the **Build custom** page.
+
+Not every project can be converted: VODKA is NVIDIA-only by design (AMD is not supported upstream) and MiniXS already ships AMD and NVIDIA support in the same executable.
 
 ---
 
-## Builds
+## Saves
 
-### ReVIctory
+The launcher keeps one shared vault for every installed build:
 
-- Main ReVIctory fork.
-- Includes the **Save Pipelines & Quit** fix.
-- Update check: `ReTerryDavis/ReVIctory` releases and commits.
-- Caches: `data\revictory\cache` (shaders, pipelines, images).
-- Saves and settings: `data\revictory\data`.
+```text
+saves-vault\shared\profile\saves
+saves-vault\shared\profile\storage
+```
 
-### LARP (AMD)
+Before launching a build - and also when the launcher starts or you switch build - the launcher:
 
-- Community AMD fork: `iceboerg00/larp-amd`.
-- Runtime layout: `builds\larp\` (`series-s.cmd`, `bin\larp.exe`, FSR/DLSS DLLs, shader replacements).
-- The launcher forces **FSR 3.1** (`LARP_FSR_VERSION=3`) and applies the tested defaults:
-  - `xess_fg = off`
-  - `pipeline_wait = 8`
-  - `heap_nonuniform = default,3e7c51f5a390d0f0`
-  - `pipeline_hold = drawn`
-- Update check: `iceboerg00/larp-amd` releases and commits.
-- Caches: `builds\larp\cache`.
-- Saves and settings: `builds\larp\data`.
+1. scans every installed build and merges the newest `saves` and `storage` files into the vault;
+2. merges the vault into **every installed build**, so all builds have the same saves;
+3. makes the usual timestamped backup under the launched build's `backups\`.
 
-Both builds are **precompiled** in the installer. The launcher hides/disable source-only actions (Compile, Update & Prepare) for precompiled builds; use the installer or the release to update the builds.
+The newest file wins, so a save made in LarpCity is immediately available in LARP, MiniXS, VODKA, ReVIctory, Victory Bogdy and custom builds, and vice versa. Settings files are not synced.
+
+---
+
+## Build updates
+
+The **Updates** page has separate checks:
+
+- **Check stable updates** - looks for new releases of the selected build, following the selected channel (stable or pre-release/RC).
+- **Check new commits** - looks for commits newer than the installed release/build on the repository's default branch. It works with GitHub and Gitea.
+- **Install new commits** - enabled only when commits are found and the build is source-installable. It asks for confirmation with a warning: *"This kind of update may break the build because it has not been released officially yet. Do you want to proceed?"*
+  - For **source builds** (ReVIctory and custom builds with `Cargo.toml`) it creates a backup branch and patch, checks out the commit, starts a compilation and then translate + warm pipelines.
+  - For **native builds** (LarpCity, LARP, Victory Bogdy, MiniXS, VODKA) it fetches the upstream source into a local source checkout (`sources\<build>` or `forks-esterni\larp-amd`), checks out the selected commit, compiles the matching binary and copies it over the installed build. Game data, saves, cache, runtime libraries and launch options are preserved. If the toolchain is missing, the launcher offers to install it first.
+  - Commit installs always keep the previous executable in `backup\` so the build can be restored manually.
+- **Update & Prepare** - the existing full source update + compile + shader/pipeline preparation.
+
+Commit checks do not change the release channel and do not install anything until you confirm.
 
 ---
 
@@ -101,34 +135,19 @@ Both builds are **precompiled** in the installer. The launcher hides/disable sou
 The first launch of a build may compile shaders and pipelines. This is expected and is cached:
 
 - **ReVIctory** uses the pipeline library plus its delta and the known-pipelines book; subsequent launches load the cached pipelines.
-- **LARP** stores created shaders/pipelines in `cache\pipelines\created-shaders.bin` and `created-pipelines.bin`; subsequent launches load those blobs.
+- **LARP-family builds** store created shaders/pipelines in `cache\pipelines\created-shaders.bin` and `created-pipelines.bin`.
+- **MiniXS and VODKA** use their own `cache\` folder and compile missing pipelines on demand.
 
-The **Pipelines & Shaders** page provides:
+Switching console profile (Series S / Series X) does **not** invalidate the cache: existing pipelines are reused and only missing ones are created.
 
-- **Translate shaders** - translate the game shaders into the cache.
-- **Warm pipelines** - pre-warm known pipelines.
-- **Rebuild (translate + warm)** - full preparation.
-- **Clear shaders / cache** - delete rebuildable caches; saves and settings stay.
-
-Do not force-kill the game while it is writing its cache. Close it normally (`Alt+F4` / window close), which runs the suspend/save path.
+The **Pipelines & Shaders** page provides translate, warm, rebuild and cache-clear actions. Do not force-kill the game while it is writing its cache.
 
 ---
 
 ## Patch
 
-- **Paging patch** - reads the current page file and raises it only when it is below the recommended size (24 GB on 24 GB+ systems, 16 GB on 16 GB systems, 12 GB on 8 GB systems). Requires administrator rights and a restart. A `.reg` backup is written before the change.
+- **Paging patch** - reads the current page file and raises it only when it is below the recommended size. Requires administrator rights and a restart. A `.reg` backup is written before the change.
 - **Defender exclusions** - adds the game folder, launcher data folders and the build executables to Microsoft Defender exclusions.
-
----
-
-## Launcher settings (gear)
-
-The gear in the top-right corner opens **Settings**:
-
-- **Game folder** - the folder containing `game_scarlett_master.exe`. Use **Browse** or paste the path and press **Save**.
-- **Check launcher updates** - checks `launcher-version.json` from this repository and, when a newer version exists, downloads the release ZIP, verifies its SHA-256 and updates the launcher files.
-
-The language buttons (`IT` / `EN`) are next to the gear and apply immediately. The choice is saved in `launcher-config.json`.
 
 ---
 
@@ -144,8 +163,8 @@ Example:
 
 ```json
 {
-  "version": "2.0.0",
-  "url": "https://github.com/SpectreHertz/SpectreLauncherVI/releases/download/v2.0.0/SpectreLauncherVI-launcher.zip",
+  "version": "2.9.1",
+  "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."
 }
@@ -156,10 +175,10 @@ To publish an update:
 1. Bump the launcher version in the scripts/config.
 2. Build the launcher ZIP (see `tools\build-launcher-release.ps1`).
 3. Compute the ZIP SHA-256.
-4. Create a GitHub release and upload the ZIP.
+4. Commit `SpectreLauncherVI-launcher.zip` to the repository root (or upload it to a GitHub release).
 5. Update `launcher-version.json` with the new version, URL and SHA-256.
 
-The updater only replaces launcher files. It does not overwrite `launcher-config.json`, `builds\`, `data\` or the user's game folder.
+The updater only replaces launcher files. It does not overwrite `launcher-config.json`, the build folders, `data\` or the user's game folder.
 
 ---
 
@@ -170,30 +189,27 @@ SpectreLauncherVI\
   Spectre-Launcher-VI-v2.ps1
   Spectre-Launcher-VI-v2.xaml
   Spectre-Launcher-VI.ico
+  SpectreLauncherVI.exe
   SpectreLauncherVI.cmd
   launcher-config.json
   launcher-version.json
-  PATCH-PAGEFILE.ps1
+  APPLY-UPDATE.ps1
+  UPDATE-SOURCE.ps1
+  TELEMETRY.ps1
   README.md
-  scripts\
-    AVVIA-REVICTORY.ps1
-    CHIUDI-REVICTORY.ps1
-    RUN-REVICTORY.ps1
-  builds\
-    revictory\
-      target\release\victory.exe
-      scripts\play.ps1
-      build-info.txt
-    larp\
-      series-s.cmd
-      series-x.cmd
-      options.ini
-      bin\larp.exe
-      bin\fsr\...
-      bin\dlss\...
-      bin\shader-replace\...
-  data\
-    revictory\        (created at first run: cache, data, backups)
+  assets\
+    avatar-jason.png
+    avatar-lucia.png
+  run-revictory\        (ReVIctory data/cache; source under forks-esterni)
+  run-larp\             (LARP)
+  run-larpcity\         (LarpCity)
+  run-bogdy\            (Victory Bogdy)
+  run-minixs\           (MiniXS)
+  run-vodka\            (VODKA)
+  saves-vault\          (shared save vault: shared)
+  backup\               (update backups)
+  builds\custom\        (custom builds)
+  data\custom\          (custom build data)
 ```
 
 ---
@@ -201,21 +217,26 @@ SpectreLauncherVI\
 ## Troubleshooting
 
 - **The launcher asks for the game folder every time** - make sure the selected folder contains `game_scarlett_master.exe` and press **Save** in the gear menu.
-- **The game does not start** - check the selected build in **Build**, the game folder in **Settings**, and that the build executable exists under `builds\`.
-- **Long first launch** - shader/pipeline compilation is expected after the first install or after clearing the cache. Keep the game open until the on-screen counter reaches 100%.
-- **Device removed / GPU reset** - close the game, check GPU temperatures and driver, and avoid forcing the build if it repeats. ReVIctory and LARP have different AMD-specific fixes; report the log to the respective upstream project.
+- **The game does not start** - check the selected build in **Build**, the game folder in **Settings**, and that the build runtime is installed (the Build page shows `Runtime: pronto` or `mancante`).
+- **Long first launch** - shader/pipeline compilation is expected after the first install or after clearing the cache.
+- **Device removed / GPU reset** - close the game, check GPU temperatures and driver, and avoid forcing the build if it repeats. Different builds have different vendor fixes; report the log to the respective upstream project.
 - **Launcher update fails** - verify the manifest URL, the release asset and the SHA-256.
 
 ---
 
 ## Legal
 
-This project contains **no game files and no game assets**. You must own the game and provide your own copy. ReVIctory and LARP are separate upstream projects with their own licenses (GPL-3.0-or-later unless stated otherwise); their builds remain under those licenses. The LARP runtime includes AMD FidelityFX and NVIDIA DLSS libraries under their own licenses, and the ReVIctory build includes the AMD FidelityFX DLLs under the license file shipped next to them. Intel XeSS is not shipped; LARP downloads it only if you enable XeSS frame generation. The launcher scripts are provided as-is, without warranty. If you redistribute this package, keep the third-party license files with the binaries.
+This project contains **no game files and no game assets**. You must own the game and provide your own copy. ReVIctory, LARP, LarpCity, Victory Bogdy, MiniXS and VODKA are separate upstream projects with their own licenses (GPL-3.0-or-later unless stated otherwise); their builds remain under those licenses. The runtimes include AMD FidelityFX, NVIDIA DLSS and other third-party libraries under their own licenses, shipped next to the binaries. The launcher scripts are provided as-is, without warranty. If you redistribute this package, keep the third-party license files with the binaries.
 
 ---
 
 ## Credits
 
 - ReVIctory upstream: `ReTerryDavis/ReVIctory`
-- LARP (AMD) upstream: `iceboerg00/larp-amd`
+- LARP upstream: `iceboerg00/larp-amd`
+- LarpCity upstream: `larpcity/larp` (`git.larpcity.xyz`)
+- Victory Bogdy upstream: `ByBogdy/victory-bogdy`
+- MiniXS upstream: `Androtim/MiniXS`
+- VODKA upstream: `skuza-oss/vodka`
 - Launcher: SpectreHertz
+
