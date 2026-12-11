@@ -153,7 +153,7 @@ The **Pipelines & Shaders** page provides translate, warm, rebuild and cache-cle
 
 ## Launcher updates
 
-The launcher checks this manifest on the `main` branch:
+The launcher checks this manifest on the `main` branch at startup, every 30 minutes, and when the window is activated (throttled to avoid duplicate checks):
 
 ```text
 https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/launcher-version.json
@@ -163,7 +163,7 @@ Example:
 
 ```json
 {
-  "version": "2.9.1",
+  "version": "2.9.2",
   "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."

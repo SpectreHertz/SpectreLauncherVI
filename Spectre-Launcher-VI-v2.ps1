@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.9.1'
+$script:appVersion = '2.9.2'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -43,6 +43,9 @@ $script:buildLog = $null
 $script:buildLogLines = 0
 $script:buildIdRunning = ''
 $script:sourceBuildCtx = $null
+$script:launcherAutoTimer = $null
+$script:lastAutoUpdateCheck = [DateTime]::MinValue
+$script:launcherNotifiedVersion = ''
 $script:updateProc = $null
 $script:updateStatusPath = ''
 $script:updateRunning = $false
@@ -442,6 +445,10 @@ $script:i18n = @{
         'msg.savesNoProfile'='Profilo di salvataggio non trovato. Avvia il gioco almeno una volta, poi reimporta; oppure zippa la cartella del profilo che contiene "saves".'
         'msg.savesStorageMissing'='Manca la cartella "storage": il gioco puo'' vedere il profilo come vuoto e sovrascriverlo. Zippa la cartella profilo completa (che contiene "saves" e "storage") e reimporta.'
         'msg.savesSynced'='Salvataggi copiati da {1} in {0}.'
+        'saves.summaryBuild'='Build'; 'saves.summaryProfile'='Profilo'; 'saves.summaryFiles'='File'; 'saves.summarySlot'='Slot'
+        'saves.storageOk'='storage OK'; 'saves.storageMissing'='storage mancante'
+        'dialog.allFiles'='Tutti i file'
+        'dialog.executable'='Eseguibile'; 'dialog.zip'='ZIP'
         'msg.customToolchain'='Per compilare servono Rust e Visual Studio Build Tools (C++).'
         'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Puo'' richiedere admin, diversi GB e un riavvio.'
         'msg.customToolchainFail'='Installazione prerequisiti non completata.'
@@ -497,6 +504,7 @@ $script:i18n = @{
         'patch.defender'='Esclusioni Defender'; 'patch.defenderDesc'='Aggiunge gioco, cache ed exe alle esclusioni.'
         'launcher.title'='Launcher'; 'launcher.update'='Controlla aggiornamenti launcher'; 'launcher.updateDesc'='Verifica il manifest di aggiornamento del launcher.'
         'launcher.updateNow'='Aggiorna ora'; 'launcher.downloading'='Scarico l''aggiornamento {0}...'
+        'launcher.available'='Launcher {0} disponibile (attuale {1}).'
         'launcher.updateFail'='Aggiornamento non riuscito: '; 'launcher.ready'='Aggiornamento pronto: chiudo e applico...'
         'launchOptions.title'='Opzioni di avvio'; 'launchOptions.desc'='Queste impostazioni vengono applicate quando avvii la build selezionata. Le opzioni disponibili cambiano con la build.'
         'launchOptions.save'='Salva opzioni'; 'launchOptions.reset'='Ripristina'; 'launchOptions.extra'='Argomenti extra'
@@ -514,6 +522,9 @@ $script:i18n = @{
         'launcher.logFilter'='Filtro log:'; 'log.all'='Tutto'; 'log.errors'='Solo errori'; 'log.warnings'='Errori e warning'
         'status.build'='Build'; 'status.game'='Gioco'; 'status.cache'='Cache'; 'status.backup'='Backup'
         'status.open'='APERTO'; 'status.closed'='chiuso'; 'status.runtimeMissing'='runtime LARP non installato'; 'status.runtimeReady'='runtime LARP pronto'
+        'status.pagingSystem'='gestito dal sistema'
+        'details.repo'='Repo'; 'details.exe'='Exe'; 'details.commit'='Commit'; 'details.buildInfo'='Info build'; 'details.runtime'='Runtime'
+        'details.manifest'='Manifest'; 'details.config'='Config'; 'details.game'='Gioco'; 'details.bcpack'='BCPack'; 'details.build'='Build'
         'msg.selected'='Build selezionata'; 'msg.checking'='Controllo aggiornamenti...'; 'msg.noUpdates'='Nessun aggiornamento disponibile.'
         'msg.updateAvailable'='Aggiornamento disponibile'; 'msg.buildOK'='Build allineata al sorgente.'; 'msg.buildNeed'='Ricompilazione necessaria'
         'msg.compiling'='Compilazione avviata...'; 'msg.compileDone'='Compilazione completata.'; 'msg.compileFail'='Compilazione fallita'
@@ -651,6 +662,18 @@ $script:i18n = @{
         'log.noBuildLarp'='Build LARP non configurata.'
         'log.buildCustomReady'='Build custom pronta ({0}).'
         'msg.versionFail'='Versioni non disponibili: '
+        'log.releaseCheck'='Controllo release: {0}'
+        'log.exeMissing'='Exe assente: {0}'
+        'log.customUpdate'='Aggiornamento custom: {0}'
+        'log.defenderOff'='Esclusioni annullate/errore: {0}'
+        'log.preparePipeline'='Preparazione pipeline: {0}'
+        'log.prepareEnded'='Aggiorna & Prepara: processo terminato ({0}).'
+        'log.windowDrag'='Trascinamento finestra: {0}'
+        'log.launchGame'='Avvio {0}: {1}'
+        'log.backupStart'='Backup salvataggi...'
+        'log.statusTimer'='Timer stato: {0}'
+        'log.internalError'='Errore interno gestito: {0}'
+        'log.autoBuildTimer'='Timer autoBuild: {0}'
         'download.start'='Scarico {0}...'; 'download.done'='Download completato: {0}'
         'download.cancel'='Annulla'; 'download.cancelled'='Download annullato.'
         'download.shaFail'='Il file scaricato non corrisponde allo SHA256 della release.'
@@ -681,7 +704,7 @@ $script:i18n = @{
         'build.customUrl'='GitHub URL or local ZIP'
         'build.check'='Check build updates'; 'build.compile'='Compile'; 'build.folder'='Open folder'
         'build.install'='Install LARP runtime'; 'build.installDesc'='Downloads and installs the selected release (stable or pre-release), keeping saves, cache and settings.'
-        'build.customTitle'='Build custom'; 'build.customDesc'='Aggiungi un fork da GitHub: il launcher clona, rileva, compila e prepara cache/data. La build resta nella lista finche'' non la elimini.'
+        'build.customTitle'='Build custom'; 'build.customDesc'='Add a GitHub fork: the launcher clones it, detects it, compiles it and prepares cache/data. The build stays in the list until you delete it.'
         'build.customAdd'='Add build'; 'build.customExe'='Set exe'; 'build.customDelete'='Delete'; 'build.customEmpty'='No custom builds.'
         'build.customCount'='{0} custom build(s).'
         'build.customAddZip'='Add from ZIP'
@@ -700,11 +723,11 @@ $script:i18n = @{
         'msg.releaseUrlInvalid'='Invalid release/tag link. Example: https://github.com/larpcity/larp/releases/tag/v1.2.6-rc.1 or just the tag.'
         'msg.releaseRepoMismatch'='The link is for {0}, but the build uses {1}. Continue anyway?'
         'msg.releaseInstallFail'='Release install failed: '
-        'msg.dllNotLarp'='Questa build non e'' LARP: le DLL FSR/DLSS si applicano alle build LARP/LarpCity.'
-        'msg.dllManaged'='La build LARP gestita ha gia'' le DLL. Usa "Importa DLL" su una build custom.'
-        'msg.dllImported'='Librerie FSR/DLSS (piu'' D3D12 e shader-replace) copiate accanto a larp.exe. Avvia la build: il frame gen sara'' disponibile.'
+        'msg.dllNotLarp'='This build is not LARP: FSR/DLSS DLLs apply to LARP/LarpCity builds.'
+        'msg.dllManaged'='The managed LARP build already has the DLLs. Use "Import DLLs" on a custom build.'
+        'msg.dllImported'='FSR/DLSS libraries (plus D3D12 and shader-replace) copied next to larp.exe. Launch the build: frame generation will be available.'
         'msg.dllImportFail'='DLL import failed. A LARP/LarpCity build or a release with the FULL zip is required.'
-        'msg.dllAlready'='Le DLL FSR/DLSS sono gia'' presenti e corrette per questa build.'
+        'msg.dllAlready'='FSR/DLSS DLLs are already present and correct for this build.'
         'msg.customUrlInvalid'='Invalid GitHub link. Use https://github.com/user/repo.'
         'msg.customCloning'='Cloning the build from GitHub...'; 'msg.customCloneFail'='Clone failed: '
         'msg.customNoBuild'='No Cargo.toml or executable found in the repository.'
@@ -715,7 +738,7 @@ $script:i18n = @{
         'msg.customZipUpdate'='Updating custom build via GitHub ZIP...'
         'saves.title'='Saves'; 'saves.desc'='Import from a folder or ZIP (even a backup) or export the selected build saves. A full profile needs both "saves" and "storage".'
         'saves.import'='Import saves'; 'saves.export'='Export saves'; 'saves.folder'='Open folder'
-        'msg.savesChoose'='Importare da un file ZIP (Si'') o da una cartella (No)?'
+        'msg.savesChoose'='Import from a ZIP file (Yes) or from a folder (No)?'
         'msg.savesPickZip'='Choose the saves ZIP file'
         'msg.savesPickFolder'='Choose the saves folder'
         'msg.savesExportTitle'='Save the saves ZIP'
@@ -732,8 +755,12 @@ $script:i18n = @{
         'msg.savesNoProfile'='Save profile not found. Start the game once, then import again; or zip the profile folder that contains "saves".'
         'msg.savesStorageMissing'='The "storage" folder is missing: the game may see the profile as empty and overwrite it. Zip the full profile folder (containing both "saves" and "storage") and import again.'
         'msg.savesSynced'='Saves copied from {1} to {0}.'
+        'saves.summaryBuild'='Build'; 'saves.summaryProfile'='Profile'; 'saves.summaryFiles'='Files'; 'saves.summarySlot'='Slot'
+        'saves.storageOk'='storage OK'; 'saves.storageMissing'='storage missing'
+        'dialog.allFiles'='All files'
+        'dialog.executable'='Executable'; 'dialog.zip'='ZIP'
         'msg.customToolchain'='Rust and Visual Studio Build Tools (C++) are required to compile.'
-        'msg.customToolchainInstall'='Prerequisiti mancanti. Installarli ora con winget? Puo'' richiedere admin, diversi GB e un riavvio.'
+        'msg.customToolchainInstall'='Missing prerequisites. Install them now with winget? This may require admin, several GB and a restart.'
         'msg.customToolchainFail'='Prerequisite installation did not complete.'
         'msg.customCompile'='Compilation started in the background.'
         'msg.customExePick'='Choose the build executable.'
@@ -787,6 +814,7 @@ $script:i18n = @{
         'patch.defender'='Defender exclusions'; 'patch.defenderDesc'='Adds game, cache and exe to the exclusions.'
         'launcher.title'='Launcher'; 'launcher.update'='Check launcher updates'; 'launcher.updateDesc'='Checks the launcher update manifest.'
         'launcher.updateNow'='Update now'; 'launcher.downloading'='Downloading update {0}...'
+        'launcher.available'='Launcher {0} available (current {1}).'
         'launcher.updateFail'='Update failed: '; 'launcher.ready'='Update ready: closing and applying...'
         'launchOptions.title'='Launch options'; 'launchOptions.desc'='These settings are applied when you start the selected build. The available options change with the build.'
         'launchOptions.save'='Save options'; 'launchOptions.reset'='Reset'; 'launchOptions.extra'='Extra arguments'
@@ -804,6 +832,9 @@ $script:i18n = @{
         'launcher.logFilter'='Log filter:'; 'log.all'='All'; 'log.errors'='Errors only'; 'log.warnings'='Errors and warnings'
         'status.build'='Build'; 'status.game'='Game'; 'status.cache'='Cache'; 'status.backup'='Backup'
         'status.open'='OPEN'; 'status.closed'='closed'; 'status.runtimeMissing'='LARP runtime not installed'; 'status.runtimeReady'='LARP runtime ready'
+        'status.pagingSystem'='system managed'
+        'details.repo'='Repo'; 'details.exe'='Exe'; 'details.commit'='Commit'; 'details.buildInfo'='Build info'; 'details.runtime'='Runtime'
+        'details.manifest'='Manifest'; 'details.config'='Config'; 'details.game'='Game'; 'details.bcpack'='BCPack'; 'details.build'='Build'
         'msg.selected'='Selected build'; 'msg.checking'='Checking updates...'; 'msg.noUpdates'='No updates available.'
         'msg.updateAvailable'='Update available'; 'msg.buildOK'='Build matches source.'; 'msg.buildNeed'='Rebuild needed'
         'msg.compiling'='Compilation started...'; 'msg.compileDone'='Compilation finished.'; 'msg.compileFail'='Compilation failed'
@@ -941,6 +972,18 @@ $script:i18n = @{
         'log.noBuildLarp'='LARP build not configured.'
         'log.buildCustomReady'='Custom build ready ({0}).'
         'msg.versionFail'='Versions unavailable: '
+        'log.releaseCheck'='Release check: {0}'
+        'log.exeMissing'='Exe missing: {0}'
+        'log.customUpdate'='Custom update: {0}'
+        'log.defenderOff'='Exclusions canceled/error: {0}'
+        'log.preparePipeline'='Pipeline preparation: {0}'
+        'log.prepareEnded'='Update & Prepare: process ended ({0}).'
+        'log.windowDrag'='Window drag: {0}'
+        'log.launchGame'='Launching {0}: {1}'
+        'log.backupStart'='Backup saves...'
+        'log.statusTimer'='Status timer: {0}'
+        'log.internalError'='Handled internal error: {0}'
+        'log.autoBuildTimer'='Auto-build timer: {0}'
         'download.start'='Downloading {0}...'; 'download.done'='Download complete: {0}'
         'download.cancel'='Cancel'; 'download.cancelled'='Download cancelled.'
         'download.shaFail'='The downloaded file does not match the release SHA256.'
@@ -1527,6 +1570,7 @@ function Apply-Language([string]$lang) {
     Update-LangButtons
     Update-Status
     try { Refresh-LogView } catch { }
+    try { Refresh-SaveSummary } catch { }
     try { Update-DefaultBuildList } catch { }
     try { Refresh-LaunchOptions } catch { }
 }
@@ -2006,7 +2050,7 @@ function Get-PagingStatus {
         $pf = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name PagingFiles -ErrorAction Stop).PagingFiles
         if ($pf) { return ($pf -join ' | ') }
     } catch { }
-    return 'system managed'
+    return (T 'status.pagingSystem')
 }
 function Test-Runtime($b) {
     if ($b.launchMode -in @('minixs', 'vodka')) { return (Test-Path -LiteralPath (Get-ExePath $b)) }
@@ -2031,7 +2075,7 @@ function Update-Status {
     if ($b.launchMode -in @('cmd', 'minixs', 'vodka')) { $runtimeText = if (Test-Runtime $b) { T 'status.runtimeReady' } else { T 'status.runtimeMissing' } }
 
     $ui.TxtBuildName.Text = "$(T 'status.build'): $($b.name)"
-    $ui.TxtBuildState.Text = "v$ver - src $commit`nexe $stamp"
+    $ui.TxtBuildState.Text = "v$ver - src $commit`n$(T 'details.exe') $stamp"
     if ($runtimeText) { $ui.TxtBuildState.Text += "`n$runtimeText" }
     $ui.TxtGame.Text = "$(T 'status.game'): $gameState"
     $ui.TxtGame.Foreground = if ($running) { [System.Windows.Media.Brushes]::LightGreen } else { [System.Windows.Media.Brushes]::Gainsboro }
@@ -2042,11 +2086,11 @@ function Update-Status {
     $ui.TxtHomeCache.Text = "$(T 'home.cacheLabel'): $cache MB"
     $ui.TxtHomeBackup.Text = "$(T 'home.backupLabel'): $backup"
 
-    $details = "Repo: $((Get-RepoPath $b))`nExe: $exe`nCommit: $commit`nBuild info: $(Get-BuildInfoPath $b)"
-    if ($b.launchMode -in @('cmd', 'minixs', 'vodka')) { $details += "`nRuntime: $(Get-RuntimePath $b) ($runtimeText)" }
+    $details = "$(T 'details.repo'): $((Get-RepoPath $b))`n$(T 'details.exe'): $exe`n$(T 'details.commit'): $commit`n$(T 'details.buildInfo'): $(Get-BuildInfoPath $b)"
+    if ($b.launchMode -in @('cmd', 'minixs', 'vodka')) { $details += "`n$(T 'details.runtime'): $(Get-RuntimePath $b) ($runtimeText)" }
     $ui.TxtBuildDetails.Text = $details
-    $ui.TxtLauncherVersion.Text = "Launcher v$($script:cfg.launcherVersion)`nConfig: $configPath"
-    $ui.TxtLauncherUpdateStatus.Text = if ($script:cfg.launcherUpdateUrl) { "Manifest: $($script:cfg.launcherUpdateUrl)" } else { T 'msg.launcherNoUrl' }
+    $ui.TxtLauncherVersion.Text = "Launcher v$($script:cfg.launcherVersion)`n$(T 'details.config'): $configPath"
+    $ui.TxtLauncherUpdateStatus.Text = if ($script:cfg.launcherUpdateUrl) { "$(T 'details.manifest'): $($script:cfg.launcherUpdateUrl)" } else { T 'msg.launcherNoUrl' }
     $ui.TxtPagingStatus.Text = Get-PagingStatus
     $ui.TxtGamePath.Text = [string]$script:cfg.gameDir
     if ($ui.TxtBcpackPath) { $ui.TxtBcpackPath.Text = [string]$script:cfg.bcpackPath }
@@ -2063,7 +2107,7 @@ function Update-Status {
         for ($i = 0; $i -lt $scaleList.Count; $i++) { if ([double]$script:cfg.telemetryScale -eq $scaleList[$i]) { $si = $i } }
         if ($ui.CmbTelemetryScale.SelectedIndex -ne $si) { $ui.CmbTelemetryScale.SelectedIndex = $si }
     }
-    $ui.TxtSettingsInfo.Text = "Launcher v$($script:cfg.launcherVersion)`nConfig: $configPath`nGame: $($script:cfg.gameDir)`nBCPack: $($script:cfg.bcpackPath)`nBuild: $($b.name)"
+    $ui.TxtSettingsInfo.Text = "Launcher v$($script:cfg.launcherVersion)`n$(T 'details.config'): $configPath`n$(T 'details.game'): $($script:cfg.gameDir)`n$(T 'details.bcpack'): $($script:cfg.bcpackPath)`n$(T 'details.build'): $($b.name)"
     $pre = [bool]$b.precompiled
     $manifestPath = Get-ManifestPath $b
     $manifestExists = if ($manifestPath) { Test-Path -LiteralPath $manifestPath } else { $false }
@@ -2664,7 +2708,7 @@ function Add-CustomBuild {
         Add-Type -AssemblyName System.Windows.Forms
         $dlg = New-Object System.Windows.Forms.OpenFileDialog
         $dlg.Title = T 'msg.customExePick'
-        $dlg.Filter = 'Executable|*.exe'
+        $dlg.Filter = (T 'dialog.executable') + '|*.exe'
         $dlg.InitialDirectory = $dest
         if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
             Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
@@ -2725,7 +2769,7 @@ function Add-CustomZip {
     Add-Type -AssemblyName System.Windows.Forms
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Title = T 'msg.customZipPick'
-    $dlg.Filter = 'ZIP|*.zip|Tutti i file|*.*'
+    $dlg.Filter = (T 'dialog.zip') + '|*.zip|' + (T 'dialog.allFiles') + '|*.*'
     if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
     $srcZip = $dlg.FileName
     $baseName = [IO.Path]::GetFileNameWithoutExtension($srcZip)
@@ -2856,7 +2900,7 @@ function Select-CustomExe {
     Add-Type -AssemblyName System.Windows.Forms
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Title = T 'msg.customExePick'
-    $dlg.Filter = 'Executable|*.exe'
+    $dlg.Filter = (T 'dialog.executable') + '|*.exe'
     $dlg.InitialDirectory = (Get-RepoPath $b)
     if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
     $repo = Get-RepoPath $b
@@ -2939,7 +2983,7 @@ function Select-BcpackPath {
     Add-Type -AssemblyName System.Windows.Forms
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Title = T 'settings.bcpackPick'
-    $dlg.Filter = 'BCPack|*.bct;*.bcpack;*.bin|Tutti i file|*.*'
+    $dlg.Filter = 'BCPack|*.bct;*.bcpack;*.bin|' + (T 'dialog.allFiles') + '|*.*'
     if ($script:cfg.bcpackPath -and (Test-Path -LiteralPath ([string]$script:cfg.bcpackPath))) {
         $dlg.InitialDirectory = Split-Path -Parent ([string]$script:cfg.bcpackPath)
     }
@@ -3443,7 +3487,7 @@ function Import-Saves {
     if ($useZip) {
         $dlg = New-Object System.Windows.Forms.OpenFileDialog
         $dlg.Title = T 'msg.savesPickZip'
-        $dlg.Filter = 'ZIP|*.zip|Tutti i file|*.*'
+        $dlg.Filter = (T 'dialog.zip') + '|*.zip|' + (T 'dialog.allFiles') + '|*.*'
         if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
         $source = $dlg.FileName
     } else {
@@ -3490,11 +3534,11 @@ function Import-Saves {
         $slotText = if ($slots.Count -gt 0) { (($slots | Select-Object -First 8) -join ', ') } else { '-' }
         $buildName = [string]$b.name
         $profName = Split-Path -Leaf $target
-        $stText = if ($storageCopied) { 'storage OK' } else { 'storage mancante' }
+        $stText = if ($storageCopied) { T 'saves.storageOk' } else { T 'saves.storageMissing' }
         Add-LogT 'log.savesImported' @($buildName, $profName, $n, $stText, $slotText, $targetSaves)
         $ui.TxtSavesStatus.Text = (T 'msg.savesImported')
         Update-Status
-        $msg = (T 'msg.savesImported') + "`n`nBuild: $buildName`nProfilo: $profName`nFile: $n`n$stText`nSlot: $slotText`n`n$targetSaves"
+        $msg = (T 'msg.savesImported') + "`n`n" + (T 'saves.summaryBuild') + ": $buildName`n" + (T 'saves.summaryProfile') + ": $profName`n" + (T 'saves.summaryFiles') + ": $n`n$stText`n" + (T 'saves.summarySlot') + ": $slotText`n`n$targetSaves"
         if (-not $storageCopied) { $msg += "`n`n" + (T 'msg.savesStorageMissing') }
         if ($storageCopied) { Show-Notification (T 'app.title') ($msg) 'info' 8 }
         else { Show-Notification (T 'app.title') ($msg) 'warning' 12 }
@@ -3525,7 +3569,7 @@ function Export-Saves {
     Add-Type -AssemblyName System.Windows.Forms
     $dlg = New-Object System.Windows.Forms.SaveFileDialog
     $dlg.Title = T 'msg.savesExportTitle'
-    $dlg.Filter = 'ZIP|*.zip'
+    $dlg.Filter = (T 'dialog.zip') + '|*.zip'
     $safe = ($b.name -replace '[^A-Za-z0-9._-]', '-')
     $dlg.FileName = "$safe-saves-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip'
     if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
@@ -4176,7 +4220,7 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
             $ans = Show-Confirm (T 'app.title') ((T 'confirm.openRelease') -f $tag, $b.name)
             if ($ans -eq 'Yes') { Start-Process $url }
         }
-    } catch { $err = $_.Exception.Message; if ($err -match '403|rate limit') { $err = T 'msg.rateLimit' }; Add-Log ("Release check: " + $err) }
+    } catch { $err = $_.Exception.Message; if ($err -match '403|rate limit') { $err = T 'msg.rateLimit' }; Add-LogT 'log.releaseCheck' @($err) }
     if ($Fetch -and -not $b.precompiled) {
         if ($git) {
             try {
@@ -4331,7 +4375,7 @@ function Start-SelectedGame {
         Add-LogT 'log.launching' @($b.name, $console)
     } elseif ($b.launchMode -eq 'exe') {
         $exe = Get-ExePath $b
-        if (-not (Test-Path -LiteralPath $exe)) { Add-Log ("Exe assente: " + $exe); return }
+        if (-not (Test-Path -LiteralPath $exe)) { Add-LogT 'log.exeMissing' @($exe); return }
         $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
         $argLine = [string]$b.launchArgs
         $extra = Get-ExtraLaunchArgs $b
@@ -4356,7 +4400,7 @@ function Start-SelectedGame {
         Add-LogT 'log.launching' @($b.name, $console)
     } elseif ($b.launchMode -eq 'minixs') {
         $exe = Get-ExePath $b
-        if (-not (Test-Path -LiteralPath $exe)) { Add-Log ("Exe assente: " + $exe); return }
+        if (-not (Test-Path -LiteralPath $exe)) { Add-LogT 'log.exeMissing' @($exe); return }
         $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
         $args = @('play', ('"' + $gameExe + '"'), $(if ($console -eq 'series-x') { '--series-x' } else { '--series-s' }), '--fps', '60')
         $extra = Get-ExtraLaunchArgs $b
@@ -4365,7 +4409,7 @@ function Start-SelectedGame {
         Add-LogT 'log.launching' @($b.name, $console)
     } elseif ($b.launchMode -eq 'vodka') {
         $exe = Get-ExePath $b
-        if (-not (Test-Path -LiteralPath $exe)) { Add-Log ("Exe assente: " + $exe); return }
+        if (-not (Test-Path -LiteralPath $exe)) { Add-LogT 'log.exeMissing' @($exe); return }
         $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
         $args = @('run', ('"' + $gameExe + '"'), '--execute', '--console', $console)
         $extra = Get-ExtraLaunchArgs $b
@@ -4558,7 +4602,7 @@ function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
         Add-LogT 'log.customUpdatedTag' @($tag, $cand.Name)
         Update-Status
     } catch {
-        Add-Log ('Update custom: ' + $_.Exception.Message)
+        Add-LogT 'log.customUpdate' @($_.Exception.Message)
     } finally {
         Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
@@ -4938,7 +4982,7 @@ $log | Out-File -FilePath '__RESULT__' -Encoding utf8
     try {
         Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$tmp`""
         if (Test-Path -LiteralPath $result) { foreach ($l in Get-Content -LiteralPath $result) { Add-Log $l } }
-    } catch { Add-Log ('Esclusioni annullate/errore: ' + $_.Exception.Message) }
+    } catch { Add-LogT 'log.defenderOff' @($_.Exception.Message) }
 }
 
 function Close-SelectedGame {
@@ -5257,7 +5301,8 @@ function Check-LauncherUpdate {
     if ($new -and (Test-NewerVersion $new ([string]$script:cfg.launcherVersion))) {
         Add-LogT 'log.launcherAvailable' @($new)
         $script:pendingLauncherUpdate = $info
-        Show-Notification (T 'launcher.title') ("Launcher $new disponibile (attuale $($script:cfg.launcherVersion)).") 'info' 20 (T 'launcher.updateNow') { Start-LauncherUpdate $script:pendingLauncherUpdate }
+        $script:launcherNotifiedVersion = $new
+        Show-Notification (T 'launcher.title') ((T 'launcher.available') -f $new, $script:cfg.launcherVersion) 'info' 20 (T 'launcher.updateNow') { Start-LauncherUpdate $script:pendingLauncherUpdate }
     } else {
         Add-LogT 'msg.launcherUpToDate'
         Show-Notification (T 'launcher.title') (T 'msg.launcherUpToDate') 'success' 4
@@ -5295,6 +5340,7 @@ function Start-AutoUpdateCheck {
         Add-Log ('Auto update: ' + $_.Exception.Message)
         return
     }
+    $script:lastAutoUpdateCheck = Get-Date
     $script:autoUpdateTimer = New-Object System.Windows.Threading.DispatcherTimer
     $script:autoUpdateTimer.Interval = [TimeSpan]::FromSeconds(1)
     $script:autoUpdateTimer.Add_Tick({
@@ -5310,9 +5356,13 @@ function Start-AutoUpdateCheck {
             if ($res -and $res.Error) { Add-Log ('Auto update: ' + $res.Error) }
             return
         }
-        if ($res.Version -and (Test-NewerVersion $res.Version ([string]$script:cfg.launcherVersion))) {            Add-LogT 'log.launcherAvailable' @($res.Version)
+        if ($res.Version -and (Test-NewerVersion $res.Version ([string]$script:cfg.launcherVersion))) {
+            Add-LogT 'log.launcherAvailable' @($res.Version)
             $script:pendingLauncherUpdate = $res
-            Show-Notification (T 'launcher.title') ("Launcher $($res.Version) disponibile (attuale $($script:cfg.launcherVersion)).") 'info' 20 (T 'launcher.updateNow') { Start-LauncherUpdate $script:pendingLauncherUpdate }
+            if ($script:launcherNotifiedVersion -ne $res.Version) {
+                $script:launcherNotifiedVersion = $res.Version
+                Show-Notification (T 'launcher.title') ((T 'launcher.available') -f $res.Version, $script:cfg.launcherVersion) 'info' 20 (T 'launcher.updateNow') { Start-LauncherUpdate $script:pendingLauncherUpdate }
+            }
         }
     })
     $script:autoUpdateTimer.Start()
@@ -5397,7 +5447,7 @@ function Start-AutoBuildUpdateCheck {
                 }
             }
         } catch {
-            try { Add-Log ('Timer autoBuild: ' + $_.Exception.Message) } catch { }
+            try { Add-LogT 'log.autoBuildTimer' @($_.Exception.Message) } catch { }
         }
     })
     $script:autoBuildTimer.Start()
@@ -5453,7 +5503,7 @@ $script:buildTimer.Add_Tick({
             if ($script:postCompilePrepare -and [string]$script:postCompileBuild -eq [string]$script:buildIdRunning) {
                 $script:postCompilePrepare = $false
                 $script:postCompileBuild = ''
-                try { Start-PostCompilePrepare $b } catch { Add-Log ('Preparazione pipeline: ' + $_.Exception.Message) }
+                try { Start-PostCompilePrepare $b } catch { Add-LogT 'log.preparePipeline' @($_.Exception.Message) }
             }
         } else { Add-LogT 'log.compileFail' @($code); $script:postCompilePrepare = $false; $script:postCompileBuild = ''; $script:sourceBuildCtx = $null }
         $script:buildProc = $null
@@ -5487,7 +5537,7 @@ $script:updateTimer.Add_Tick({
     }
     if ($script:updateProc -and $script:updateProc.HasExited -and $script:updateRunning) {
         $script:updateTimer.Stop()
-        Add-Log ('Aggiorna & Prepara: processo terminato (' + $script:updateProc.ExitCode + ').')
+        Add-LogT 'log.prepareEnded' @($script:updateProc.ExitCode)
         $script:updateRunning = $false; $script:updateProc = $null
         Set-Bar 0
         Update-Status
@@ -5508,7 +5558,7 @@ $ui.Header.Add_MouseLeftButtonDown({
         if ($statusTimer) { $statusTimer.Stop() }
         $win.DragMove()
     } catch {
-        Add-Log ('Trascinamento finestra: ' + $_.Exception.Message)
+        Add-LogT 'log.windowDrag' @($_.Exception.Message)
     } finally {
         $script:dragging = $false
         try { if ($statusTimer) { $statusTimer.Start() } } catch { }
@@ -5521,7 +5571,7 @@ $ui.DragHandle.Add_MouseLeftButtonDown({
         if ($statusTimer) { $statusTimer.Stop() }
         $win.DragMove()
     } catch {
-        Add-Log ('Trascinamento finestra: ' + $_.Exception.Message)
+        Add-LogT 'log.windowDrag' @($_.Exception.Message)
     } finally {
         $script:dragging = $false
         try { if ($statusTimer) { $statusTimer.Start() } } catch { }
@@ -5576,7 +5626,7 @@ $ui.CmbConsole.Add_SelectionChanged({
         $b | Add-Member -NotePropertyName console -NotePropertyValue $val -Force
         Save-Config
         $cn = if ($val -eq 'series-x') { 'Series X' } else { 'Series S' }
-        Add-Log ("Avvio $($b.name): $cn")
+        Add-LogT 'log.launchGame' @($b.name, $cn)
     }
 })
 $ui.BtnInstallRelease.Add_Click({ Install-ReleaseFromLink })
@@ -5589,7 +5639,7 @@ $ui.BtnCheckUpdates.Add_Click({ Check-BuildUpdate (Get-Build) })
 $ui.BtnCheckCommits.Add_Click({ Check-NewCommits })
 $ui.BtnInstallCommits.Add_Click({ Install-NewCommits })
 $ui.BtnUpdateAll.Add_Click({ Prepare-Selected })
-$ui.BtnBackup.Add_Click({ Add-Log 'Backup salvataggi...'; Set-Bar 30; Pump; Backup-Saves (Get-Build); Set-Bar 100; Add-LogT 'msg.backupDone'; Update-Status; Start-Sleep -Milliseconds 400; Set-Bar 0 })
+$ui.BtnBackup.Add_Click({ Add-LogT 'log.backupStart'; Set-Bar 30; Pump; Backup-Saves (Get-Build); Set-Bar 100; Add-LogT 'msg.backupDone'; Update-Status; Start-Sleep -Milliseconds 400; Set-Bar 0 })
 $ui.BtnTranslate.Add_Click({ $b = Get-Build; if ($b.launchMode -ne 'script') { Add-LogT 'msg.notForBuild'; return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode translate -BuildId '$($script:buildId)' -Console '$con'`"" })
 $ui.BtnWarm.Add_Click({ $b = Get-Build; if ($b.launchMode -ne 'script') { Add-LogT 'msg.notForBuild'; return }; $run = Join-Path $root 'RUN-REVICTORY.ps1'; $con = if ([string]$b.console -eq 'series-x') { 'series-x' } else { 'series-s' }; Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"& '$run' -Mode warm -WarmAll -BuildId '$($script:buildId)' -Console '$con'`"" })
 $ui.BtnRebuild.Add_Click({ Rebuild-Selected })
@@ -5634,7 +5684,7 @@ $statusTimer.Add_Tick({
     try {
         if (-not $script:dragging) { Update-Status; Update-CrashMonitor }
     } catch {
-        try { Add-Log ('Timer stato: ' + $_.Exception.Message) } catch { }
+        try { Add-LogT 'log.statusTimer' @($_.Exception.Message) } catch { }
     }
 })
 $statusTimer.Start()
@@ -5682,7 +5732,7 @@ $win.Dispatcher.Add_UnhandledException({
     try {
         if (((Get-Date) - $script:lastUnhandledLog).TotalSeconds -gt 5) {
             $script:lastUnhandledLog = Get-Date
-            Add-Log ('Errore interno gestito: ' + $e.Exception.Message)
+            Add-LogT 'log.internalError' @($e.Exception.Message)
         }
     } catch { }
     $e.Handled = $true
@@ -5697,8 +5747,22 @@ $win.Add_Loaded({
         try { Refresh-SaveSummary } catch { }
     } catch { Add-LogT 'log.savesSyncFail' @($_.Exception.Message) }
     try { Start-AutoUpdateCheck } catch { }
+    try {
+        if (-not $script:launcherAutoTimer) {
+            $script:launcherAutoTimer = New-Object System.Windows.Threading.DispatcherTimer
+            $script:launcherAutoTimer.Interval = [TimeSpan]::FromMinutes(30)
+            $script:launcherAutoTimer.Add_Tick({ try { Start-AutoUpdateCheck } catch { } })
+            $script:launcherAutoTimer.Start()
+        }
+    } catch { }
     try { Start-AutoBuildUpdateCheck } catch { }
     try { if ($script:versionPending -and $script:versionTimer) { $script:versionTimer.Start() } } catch { }
+})
+
+$win.Add_Activated({
+    try {
+        if (((Get-Date) - $script:lastAutoUpdateCheck).TotalMinutes -ge 10) { Start-AutoUpdateCheck }
+    } catch { }
 })
 
 if ($Test) {

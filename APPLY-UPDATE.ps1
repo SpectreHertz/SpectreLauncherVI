@@ -11,6 +11,11 @@ function Log([string]$m) {
 }
 
 Log "start root=$Root stage=$Stage version=$Version waitpid=$WaitPid"
+$uiLang = 'it'
+try {
+    $cfgLang = Get-Content -LiteralPath (Join-Path $Root 'launcher-config.json') -Raw | ConvertFrom-Json
+    if ([string]$cfgLang.language -eq 'en') { $uiLang = 'en' }
+} catch { }
 
 # Attende che il launcher vecchio termini (max 60 s).
 if ($WaitPid -gt 0) {
@@ -46,9 +51,13 @@ if (-not $ok) {
         Log ('elevate failed: ' + $_.Exception.Message)
         try {
             Add-Type -AssemblyName PresentationFramework
-            [System.Windows.MessageBox]::Show(
-                "Aggiornamento non riuscito: la cartella del launcher non e' scrivibile.`n`nAvvia il launcher come amministratore o spostalo in una cartella utente, poi riprova.",
-                'Spectre Launcher VI - Aggiornamento', 'OK', 'Error') | Out-Null
+            $dlgTitle = if ($uiLang -eq 'en') { 'Spectre Launcher VI - Update' } else { 'Spectre Launcher VI - Aggiornamento' }
+            $dlgText = if ($uiLang -eq 'en') {
+                "Update failed: the launcher folder is not writable.`n`nRun the launcher as administrator or move it to a user folder, then try again."
+            } else {
+                "Aggiornamento non riuscito: la cartella del launcher non e' scrivibile.`n`nAvvia il launcher come amministratore o spostalo in una cartella utente, poi riprova."
+            }
+            [System.Windows.MessageBox]::Show($dlgText, $dlgTitle, 'OK', 'Error') | Out-Null
         } catch { }
     }
     # Se il figlio elevato ha fatto il lavoro, non riavviare due volte.

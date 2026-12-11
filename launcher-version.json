@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.9.1",
+    "version":  "2.9.2",
     "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
-    "sha256":  "1EC1007D370640974AB45C6B9F3F1198BE34FB33FE3066DBA6CB5A8B21FD7A30",
-    "notes":  "Commit installs for every native build (LARP, LarpCity, Victory Bogdy, MiniXS, VODKA), shared save vault, live log translation on language switch, GPU auto-detect for custom builds, LarpCity on Gitea with v1.3.0 support."
+    "sha256":  "33C3F13C2BA908E2E20F0C8B6F6BCB58CD0A8B96D7009306D622AAC5213B9B1B",
+    "notes":  "Periodic launcher update checks, full IT/EN translation of notifications, confirm dialogs and dynamic labels, and smaller UI fixes."
 }
