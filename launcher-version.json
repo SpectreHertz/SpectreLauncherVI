@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.9.8",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/19fef9b0f7af1a4ec1437f53b0075fcdac7c4304/SpectreLauncherVI-launcher.zip",
-    "sha256":  "82864D96D1275EC7A20336328AFE247D20344D4AD8FCE43633EA55CCD7080C13",
-    "notes":  "Fixed launcher update notifications closing on the first tick; the update toast now stays visible and the Update now button is clickable."
+    "version":  "2.9.9",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
+    "sha256":  "53E0855F3C84E83A5D097BA292C66799D62BDF859420F2BC8B80C03272C682AF",
+    "notes":  "Telemetry position and scale now save immediately and update the overlay live; launcher update notifications remain visible."
 }

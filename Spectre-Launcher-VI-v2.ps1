@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.9.8'
+$script:appVersion = '2.9.9'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -3059,6 +3059,17 @@ function Select-BcpackPath {
     }
 }
 
+function Write-TelemetryLayout {
+    try {
+        $pos = [string]$script:cfg.telemetryPosition
+        if (-not $pos) { $pos = 'top-center' }
+        $sc = [double]$script:cfg.telemetryScale
+        if ($sc -le 0) { $sc = 1.0 }
+        $path = Join-Path $env:TEMP 'spectre-telemetry-overlay.txt'
+        @("position=$pos", "scale=$sc") | Set-Content -LiteralPath $path -Encoding ASCII
+    } catch { }
+}
+
 function Save-GameSettings {
     $p = ([string]$ui.TxtGamePath.Text).Trim().Trim('"')
     if (-not (Test-GameDir $p)) {
@@ -3082,6 +3093,7 @@ function Save-GameSettings {
         $script:cfg | Add-Member -NotePropertyName telemetryScale -NotePropertyValue $scaleList[$ui.CmbTelemetryScale.SelectedIndex] -Force
     }
     Save-Config
+    Write-TelemetryLayout
     Update-Status
     Add-LogT 'settings.saved'
 }
@@ -4431,6 +4443,7 @@ function Start-SelectedGame {
             if ($settingsPath) { $argLine += " -SettingsPath `"$settingsPath`"" }
             if ($logPath) { $argLine += " -LogPath `"$logPath`"" }
             $argLine += " -Position `"$($script:cfg.telemetryPosition)`" -Scale $([double]$script:cfg.telemetryScale)"
+            Write-TelemetryLayout
             Start-HiddenPowerShell $argLine | Out-Null
         }
     }
@@ -6045,6 +6058,28 @@ $ui.BtnSaveSettings.Add_Click({ Save-GameSettings })
 $ui.BtnSettingsUpdate.Add_Click({ Check-LauncherUpdate })
 $ui.BtnLangIt.Add_Click({ Apply-Language 'it' })
 $ui.BtnLangEn.Add_Click({ Apply-Language 'en' })
+if ($ui.CmbTelemetryPos) {
+    $ui.CmbTelemetryPos.Add_SelectionChanged({
+        if ($script:suppressComboEvents) { return }
+        $posList = @('top-center', 'top-left', 'top-right', 'bottom-center', 'bottom-left', 'bottom-right')
+        if ($ui.CmbTelemetryPos.SelectedIndex -ge 0 -and $ui.CmbTelemetryPos.SelectedIndex -lt $posList.Count) {
+            $script:cfg | Add-Member -NotePropertyName telemetryPosition -NotePropertyValue $posList[$ui.CmbTelemetryPos.SelectedIndex] -Force
+            Save-Config
+            Write-TelemetryLayout
+        }
+    })
+}
+if ($ui.CmbTelemetryScale) {
+    $ui.CmbTelemetryScale.Add_SelectionChanged({
+        if ($script:suppressComboEvents) { return }
+        $scaleList = @(0.8, 1.0, 1.25, 1.5)
+        if ($ui.CmbTelemetryScale.SelectedIndex -ge 0 -and $ui.CmbTelemetryScale.SelectedIndex -lt $scaleList.Count) {
+            $script:cfg | Add-Member -NotePropertyName telemetryScale -NotePropertyValue $scaleList[$ui.CmbTelemetryScale.SelectedIndex] -Force
+            Save-Config
+            Write-TelemetryLayout
+        }
+    })
+}
 
 # Init
 Update-BuildButtons

@@ -60,10 +60,12 @@ public class SpectreTelemetry
         readonly string procName;
         readonly string settingsPath;
         readonly string logPath;
-        readonly string position;
-        readonly double scale;
+        double scale;
         readonly System.Windows.Forms.Timer timer;
-        readonly Font font;
+        Font font;
+        readonly string layoutPath;
+        string lastPos;
+        double lastScale;
         string text = "FPS --  |  GPU --  |  CPU --  |  VRAM --  |  RAM --";
         int miss;
         int seen;
@@ -74,8 +76,9 @@ public class SpectreTelemetry
             this.procName = procName;
             this.settingsPath = settingsPath;
             this.logPath = logPath;
-            this.position = position;
-            this.scale = scale <= 0 ? 1.0 : scale;
+            this.layoutPath = Path.Combine(Path.GetTempPath(), "spectre-telemetry-overlay.txt");
+            this.lastPos = (position ?? "top-center").ToLowerInvariant();
+            this.lastScale = scale <= 0 ? 1.0 : scale;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
@@ -83,21 +86,58 @@ public class SpectreTelemetry
             BackColor = Color.Black;
             TransparencyKey = Color.Black;
             DoubleBuffered = true;
-            Width = (int)(1200 * this.scale);
-            Height = (int)(42 * this.scale);
-            font = new Font("Segoe UI", (float)(12f * this.scale), FontStyle.Bold, GraphicsUnit.Point);
-            var screen = Screen.PrimaryScreen;
-            string pos = (position ?? "top-center").ToLowerInvariant();
-            int margin = 26;
-            if (pos.Contains("left")) { Left = screen.Bounds.Left + margin; }
-            else if (pos.Contains("right")) { Left = screen.Bounds.Right - Width - margin; }
-            else { Left = screen.Bounds.Left + (screen.Bounds.Width - Width) / 2; }
-            if (pos.Contains("bottom")) { Top = screen.Bounds.Bottom - Height - margin; }
-            else { Top = screen.Bounds.Top + margin; }
+            ApplyLayout(this.lastPos, this.lastScale);
             timer = new System.Windows.Forms.Timer();
             timer.Interval = 1000;
-            timer.Tick += (s, e) => { UpdateText(); Invalidate(); };
+            timer.Tick += (s, e) => { ReloadLayout(); UpdateText(); Invalidate(); };
             timer.Start();
+        }
+
+        void ApplyLayout(string pos, double sc)
+        {
+            if (sc <= 0) sc = 1.0;
+            scale = sc;
+            Width = (int)(1200 * scale);
+            Height = (int)(42 * scale);
+            if (font != null) { try { font.Dispose(); } catch { } }
+            font = new Font("Segoe UI", (float)(12f * scale), FontStyle.Bold, GraphicsUnit.Point);
+            var screen = Screen.PrimaryScreen;
+            string p = (pos ?? "top-center").ToLowerInvariant();
+            int margin = 26;
+            if (p.Contains("left")) { Left = screen.Bounds.Left + margin; }
+            else if (p.Contains("right")) { Left = screen.Bounds.Right - Width - margin; }
+            else { Left = screen.Bounds.Left + (screen.Bounds.Width - Width) / 2; }
+            if (p.Contains("bottom")) { Top = screen.Bounds.Bottom - Height - margin; }
+            else { Top = screen.Bounds.Top + margin; }
+            Invalidate();
+        }
+
+        void ReloadLayout()
+        {
+            try
+            {
+                if (!File.Exists(layoutPath)) return;
+                string pos = lastPos;
+                double sc = lastScale;
+                foreach (var line in File.ReadAllLines(layoutPath))
+                {
+                    var t = line.Trim();
+                    if (t.StartsWith("position=", StringComparison.OrdinalIgnoreCase)) pos = t.Substring(9).Trim();
+                    else if (t.StartsWith("scale=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        double v;
+                        if (double.TryParse(t.Substring(6).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v)) sc = v;
+                    }
+                }
+                if (string.IsNullOrEmpty(pos)) pos = lastPos;
+                if (!string.Equals(pos, lastPos, StringComparison.OrdinalIgnoreCase) || Math.Abs(sc - lastScale) > 0.001)
+                {
+                    lastPos = pos;
+                    lastScale = sc;
+                    ApplyLayout(pos, sc);
+                }
+            }
+            catch { }
         }
 
         protected override CreateParams CreateParams
