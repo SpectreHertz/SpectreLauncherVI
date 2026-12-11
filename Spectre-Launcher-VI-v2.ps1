@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.9.6'
+$script:appVersion = '2.9.7'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -4334,6 +4334,28 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
     Set-Bar 0; Pump
 }
 
+function Resolve-CustomExe($b) {
+    if (-not $b -or -not $b.custom) { return $false }
+    if ([string]$b.exe -and (Test-Path -LiteralPath (Get-ExePath $b))) { return $false }
+    $relDir = Join-Path (Get-RepoPath $b) 'target\release'
+    if (-not (Test-Path -LiteralPath $relDir)) { return $false }
+    $cand = @(Get-ChildItem -LiteralPath $relDir -File -Filter '*.exe' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notmatch '(?i)xtask|build|setup|unins|update|install' } |
+        Sort-Object @{Expression={ -$_.Length }})
+    if ($cand.Count -eq 0) { return $false }
+    $pick = $cand[0]
+    $b.exe = $pick.FullName.Substring((Get-RepoPath $b).Length).TrimStart('\')
+    $b.process = [IO.Path]::GetFileNameWithoutExtension($pick.Name)
+    if ([string]$b.launchMode -ne 'script') { $b.launchMode = 'exe' }
+    if (-not [string]$b.launchArgs) {
+        if ($b.process -eq 'larp') { $b.launchArgs = 'run "{game}" --execute --console series-s' }
+        elseif ($b.process -like 'victory*' -or $b.process -eq 'darner') { $b.launchArgs = 'run "{game}" --execute' }
+    }
+    Save-Config
+    Add-LogT 'log.customExeSet' @($b.exe)
+    return $true
+}
+
 function Start-SelectedGame {
     $b = Get-Build
     if (-not (Test-GameDir ([string]$script:cfg.gameDir))) {
@@ -4342,6 +4364,10 @@ function Start-SelectedGame {
     }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-LogT 'msg.gameOpen'; return }
     $exeCheck = Get-ExePath $b
+    if (-not (Test-Path -LiteralPath $exeCheck) -and $b.custom) {
+        $null = Resolve-CustomExe $b
+        $exeCheck = Get-ExePath $b
+    }
     if (-not (Test-Path -LiteralPath $exeCheck)) {
         $manifestCheck = Get-ManifestPath $b
         $canPrepare = $false
@@ -5843,6 +5869,7 @@ $script:buildTimer.Add_Tick({
                     Show-Notification (T 'app.title') ((T 'log.sourceInstallFail') -f $_.Exception.Message) 'error' 10
                 }
             } else {
+                if ($b.custom) { $null = Resolve-CustomExe $b }
                 try {
                     if ($git) { $head = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() }
                     $bi = Get-BuildInfoPath $b
