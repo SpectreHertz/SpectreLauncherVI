@@ -3,7 +3,8 @@ param(
     [string]$SettingsPath = '',
     [string]$LogPath = '',
     [string]$Position = 'top-center',
-    [double]$Scale = 1.0
+    [double]$Scale = 1.0,
+    [switch]$Extended
 )
 $ErrorActionPreference = 'SilentlyContinue'
 $log = Join-Path $env:TEMP 'spectre-telemetry.log'
@@ -36,7 +37,7 @@ public class SpectreTelemetry
     const uint VK_F8 = 0x77;
     static readonly bool DebugOn = Environment.GetEnvironmentVariable("SPECTRE_TELEMETRY_DEBUG") == "1";
 
-    public static void Run(string procName, string settingsPath, string logPath, string position, double scale)
+    public static void Run(string procName, string settingsPath, string logPath, string position, double scale, bool extended)
     {
         bool created;
         using (var mutex = new Mutex(true, "Local\\SpectreTelemetryVI", out created))
@@ -46,7 +47,7 @@ public class SpectreTelemetry
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new Overlay(procName, settingsPath, logPath, position, scale));
+                Application.Run(new Overlay(procName, settingsPath, logPath, position, scale, extended));
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.IsBackground = true;
@@ -66,16 +67,20 @@ public class SpectreTelemetry
         readonly string layoutPath;
         string lastPos;
         double lastScale;
+        bool extended;
+        long lastHotkeyTicks;
+        string extendedText = "";
         string text = "FPS --  |  GPU --  |  CPU --  |  VRAM --  |  RAM --";
         int miss;
         int seen;
         int hotkey;
 
-        public Overlay(string procName, string settingsPath, string logPath, string position, double scale)
+        public Overlay(string procName, string settingsPath, string logPath, string position, double scale, bool extended)
         {
             this.procName = procName;
             this.settingsPath = settingsPath;
             this.logPath = logPath;
+            this.extended = extended;
             this.layoutPath = Path.Combine(Path.GetTempPath(), "spectre-telemetry-overlay.txt");
             this.lastPos = (position ?? "top-center").ToLowerInvariant();
             this.lastScale = scale <= 0 ? 1.0 : scale;
@@ -97,10 +102,10 @@ public class SpectreTelemetry
         {
             if (sc <= 0) sc = 1.0;
             scale = sc;
-            Width = (int)(1200 * scale);
-            Height = (int)(42 * scale);
+            Width = (int)((extended ? 900 : 1200) * scale);
+            Height = (int)((extended ? 96 : 42) * scale);
             if (font != null) { try { font.Dispose(); } catch { } }
-            font = new Font("Segoe UI", (float)(12f * scale), FontStyle.Bold, GraphicsUnit.Point);
+            font = new Font("Segoe UI", (float)((extended ? 10.5f : 12f) * scale), FontStyle.Bold, GraphicsUnit.Point);
             var screen = Screen.PrimaryScreen;
             string p = (pos ?? "top-center").ToLowerInvariant();
             int margin = 26;
@@ -153,7 +158,7 @@ public class SpectreTelemetry
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            try { hotkey = RegisterHotKey(Handle, 1, 0, VK_F8) ? 1 : 0; } catch { hotkey = 0; }
+            try { hotkey = RegisterHotKey(Handle, 1, 0x4000, VK_F8) ? 1 : 0; } catch { hotkey = 0; }
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
@@ -168,8 +173,22 @@ public class SpectreTelemetry
         {
             if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() == 1)
             {
-                Visible = !Visible;
-                if (Visible) { UpdateText(); Invalidate(); }
+                long now = DateTime.UtcNow.Ticks;
+                if (lastHotkeyTicks != 0 && now - lastHotkeyTicks < TimeSpan.TicksPerMillisecond * 600)
+                {
+                    lastHotkeyTicks = 0;
+                    extended = !extended;
+                    ApplyLayout(lastPos, lastScale);
+                    Visible = true;
+                    UpdateText();
+                    Invalidate();
+                }
+                else
+                {
+                    lastHotkeyTicks = now;
+                    Visible = !Visible;
+                    if (Visible) { UpdateText(); Invalidate(); }
+                }
                 return;
             }
             base.WndProc(ref m);
@@ -206,10 +225,20 @@ public class SpectreTelemetry
             try { game.Dispose(); } catch { }
             string fpsText = fps > 0 ? fps.ToString("0", CultureInfo.InvariantCulture) : "--";
             string msText = ms > 0 ? " (" + ms.ToString("0.0", CultureInfo.InvariantCulture) + "ms)" : "";
+            string fgText = FgStatus();
             text = string.Format(CultureInfo.InvariantCulture,
                 "FPS {0}{1}   |   GPU {2}%   |   CPU {3}%   |   VRAM {4:0.0}G   |   RAM {5:0.0}G   |   FG {6}",
-                fpsText, msText, gpu.ToString("0", CultureInfo.InvariantCulture), cpuVal.ToString("0", CultureInfo.InvariantCulture), vram, ram, FgStatus());
-            if (DebugOn) { try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "spectre-telemetry-text.log"), DateTime.Now.ToString("HH:mm:ss") + " " + text + Environment.NewLine); } catch { } }
+                fpsText, msText, gpu.ToString("0", CultureInfo.InvariantCulture), cpuVal.ToString("0", CultureInfo.InvariantCulture), vram, ram, fgText);
+            if (extended)
+            {
+                try
+                {
+                    var ti = SpectreTemps.Read(pid, gpu, cpuVal, vram, ram, fps, ms, fgText);
+                    extendedText = ti.ToText();
+                }
+                catch { extendedText = text; }
+            }
+            if (DebugOn) { try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "spectre-telemetry-text.log"), DateTime.Now.ToString("HH:mm:ss") + " " + (extended ? extendedText.Replace(Environment.NewLine, " || ") : text) + Environment.NewLine); } catch { } }
         }
 
         string FgStatus()
@@ -392,26 +421,273 @@ public class SpectreTelemetry
         {
             base.OnPaint(e);
             e.Graphics.TextRenderingHint = TextRenderingHint.AntiAlias;
-            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
+            if (extended)
+            {
+                var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Near, FormatFlags = StringFormatFlags.NoWrap };
+                using (var shadow = new SolidBrush(Color.FromArgb(235, 0, 0, 0)))
+                using (var white = new SolidBrush(Color.White))
+                {
+                    var r = new Rectangle(8, 6, Math.Max(10, Width - 16), Math.Max(10, Height - 12));
+                    var rs = new Rectangle(r.X + 2, r.Y + 2, r.Width, r.Height);
+                    e.Graphics.DrawString(extendedText ?? text, font, shadow, rs, sf);
+                    e.Graphics.DrawString(extendedText ?? text, font, white, r, sf);
+                }
+                sf.Dispose();
+                return;
+            }
+            var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
             using (var shadow = new SolidBrush(Color.FromArgb(235, 0, 0, 0)))
             using (var white = new SolidBrush(Color.White))
             {
                 var r = ClientRectangle;
                 var rs = new Rectangle(r.X + 2, r.Y + 2, r.Width, r.Height);
-                e.Graphics.DrawString(text, font, shadow, rs, sf);
-                e.Graphics.DrawString(text, font, white, r, sf);
+                e.Graphics.DrawString(text, font, shadow, rs, sfCenter);
+                e.Graphics.DrawString(text, font, white, r, sfCenter);
             }
-            sf.Dispose();
+            sfCenter.Dispose();
         }
     }
 }
+
+public class TempInfo
+{
+    public double Fps = -1, Ms = -1, GpuLoad = -1, CpuLoad = -1;
+    public double GpuTemp = -1, GpuHotspot = -1, GpuMemTemp = -1, CpuTemp = -1;
+    public double GpuClock = -1, MemClock = -1, GpuPower = -1;
+    public double VramUsed = -1, VramTotal = -1, RamUsed = -1, RamTotal = -1;
+    public string GpuName = "", CpuName = "", Driver = "", Fg = "";
+
+    public void CopyHardware(TempInfo o)
+    {
+        GpuLoad = o.GpuLoad; GpuTemp = o.GpuTemp; GpuHotspot = o.GpuHotspot; GpuMemTemp = o.GpuMemTemp;
+        CpuTemp = o.CpuTemp; GpuClock = o.GpuClock; MemClock = o.MemClock; GpuPower = o.GpuPower;
+        VramUsed = o.VramUsed; VramTotal = o.VramTotal; RamUsed = o.RamUsed; RamTotal = o.RamTotal;
+        GpuName = o.GpuName; CpuName = o.CpuName; Driver = o.Driver;
+    }
+
+    static string N(double v, string fmt) { return v >= 0 ? v.ToString(fmt, CultureInfo.InvariantCulture) : "--"; }
+    static string T(double v) { return v >= 0 ? v.ToString("0", CultureInfo.InvariantCulture) + "\u00B0C" : "--"; }
+
+    public string ToText()
+    {
+        string fps = Fps > 0 ? Fps.ToString("0", CultureInfo.InvariantCulture) : "--";
+        string ms = Ms > 0 ? " (" + Ms.ToString("0.0", CultureInfo.InvariantCulture) + "ms)" : "";
+        string gpu = N(GpuLoad, "0");
+        string cpu = N(CpuLoad, "0");
+        string detail = "";
+        if (GpuHotspot >= 0) detail += " hotspot " + T(GpuHotspot);
+        if (GpuMemTemp >= 0) detail += " mem " + T(GpuMemTemp);
+        string line1 = "FPS " + fps + ms + "   |   GPU " + gpu + "% " + T(GpuTemp) + detail + "   |   CPU " + cpu + "% " + T(CpuTemp);
+        string vram = N(VramUsed, "0.0") + "G";
+        if (VramTotal > 0) vram = N(VramUsed, "0.0") + "/" + N(VramTotal, "0.0") + "G";
+        string ram = N(RamUsed, "0.0") + "G";
+        if (RamTotal > 0) ram = N(RamUsed, "0.0") + "/" + N(RamTotal, "0.0") + "G";
+        string line2 = "VRAM " + vram + "   |   RAM " + ram + "   |   FG " + (string.IsNullOrEmpty(Fg) ? "--" : Fg)
+            + "   |   GPU " + N(GpuClock, "0") + " MHz   |   MEM " + N(MemClock, "0") + " MHz   |   " + N(GpuPower, "0") + " W";
+        string line3 = (string.IsNullOrEmpty(GpuName) ? "GPU" : GpuName) + "   |   " + (string.IsNullOrEmpty(CpuName) ? "CPU" : CpuName);
+        if (!string.IsNullOrEmpty(Driver)) line3 += "   |   driver " + Driver;
+        return line1 + Environment.NewLine + line2 + Environment.NewLine + line3;
+    }
+}
+
+public static class SpectreTemps
+{
+    static readonly object gate = new object();
+    static TempInfo hw;
+    static DateTime hwAt = DateTime.MinValue;
+    static string vendor = "";
+    static IntPtr adlCtx = IntPtr.Zero;
+    static bool adlTried, adlOk;
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate IntPtr AdlAlloc(int size);
+    static AdlAlloc adlAlloc = Marshal.AllocHGlobal;
+
+    [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
+    static extern int ADL2_Main_Control_Create(AdlAlloc callback, int connectedAdapters, out IntPtr context);
+    [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
+    static extern int ADL2_New_QueryPMLogData_Get(IntPtr context, int adapterIndex, ref ADLPMLogDataOutput data);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ADLSensor { public int supported; public int value; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ADLPMLogDataOutput
+    {
+        public int size;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 256)]
+        public ADLSensor[] sensors;
+    }
+
+    public static TempInfo Read(int pid, double gpuLoad, double cpuLoad, double vramGame, double ramGame, double fps, double ms, string fg)
+    {
+        lock (gate)
+        {
+            if (hw == null || (DateTime.UtcNow - hwAt).TotalMilliseconds > 1800)
+            {
+                hw = new TempInfo();
+                ReadIdentity(hw);
+                if (vendor == "AMD") ReadAmd(hw);
+                else if (vendor == "NVIDIA") ReadNvidia(hw);
+                if (hw.CpuTemp < 0) hw.CpuTemp = ReadCpuTemp();
+                hwAt = DateTime.UtcNow;
+            }
+            var ti = new TempInfo();
+            ti.CopyHardware(hw);
+            ti.Fps = fps; ti.Ms = ms; ti.Fg = fg; ti.CpuLoad = cpuLoad;
+            if (ti.GpuLoad < 0) ti.GpuLoad = gpuLoad;
+            if (ti.VramUsed < 0) ti.VramUsed = vramGame;
+            if (ti.RamUsed < 0) ti.RamUsed = ramGame;
+            return ti;
+        }
+    }
+
+    static void ReadIdentity(TempInfo o)
+    {
+        try
+        {
+            using (var s = new ManagementObjectSearcher("SELECT Name, DriverVersion FROM Win32_VideoController"))
+            using (var r = s.Get())
+            {
+                foreach (ManagementObject mo in r)
+                {
+                    string n = Convert.ToString(mo["Name"], CultureInfo.InvariantCulture);
+                    if (string.IsNullOrEmpty(n)) continue;
+                    if (n.IndexOf("Microsoft", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    o.GpuName = n.Trim();
+                    vendor = "";
+                    if (n.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("GeForce", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("RTX", StringComparison.OrdinalIgnoreCase) >= 0) vendor = "NVIDIA";
+                    else if (n.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0) vendor = "AMD";
+                    else if (n.IndexOf("Intel", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Arc", StringComparison.OrdinalIgnoreCase) >= 0) vendor = "Intel";
+                    o.Driver = Convert.ToString(mo["DriverVersion"], CultureInfo.InvariantCulture).Trim();
+                    break;
+                }
+            }
+        }
+        catch { }
+        try
+        {
+            using (var s = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor"))
+            using (var r = s.Get())
+            {
+                foreach (ManagementObject mo in r) { o.CpuName = Convert.ToString(mo["Name"], CultureInfo.InvariantCulture).Trim(); break; }
+            }
+        }
+        catch { }
+        try
+        {
+            using (var s = new ManagementObjectSearcher("SELECT TotalVisibleMemorySize, FreePhysicalMemory FROM Win32_OperatingSystem"))
+            using (var r = s.Get())
+            {
+                foreach (ManagementObject mo in r)
+                {
+                    double totalKb = Convert.ToDouble(mo["TotalVisibleMemorySize"], CultureInfo.InvariantCulture);
+                    double freeKb = Convert.ToDouble(mo["FreePhysicalMemory"], CultureInfo.InvariantCulture);
+                    o.RamTotal = totalKb / 1048576.0;
+                    o.RamUsed = (totalKb - freeKb) / 1048576.0;
+                    break;
+                }
+            }
+        }
+        catch { }
+    }
+
+    static void ReadAmd(TempInfo o)
+    {
+        if (!adlTried)
+        {
+            adlTried = true;
+            try { adlOk = ADL2_Main_Control_Create(adlAlloc, 1, out adlCtx) == 0; } catch { adlOk = false; }
+        }
+        if (!adlOk) return;
+        try
+        {
+            var d = new ADLPMLogDataOutput();
+            d.sensors = new ADLSensor[256];
+            d.size = Marshal.SizeOf(typeof(ADLPMLogDataOutput));
+            if (ADL2_New_QueryPMLogData_Get(adlCtx, 0, ref d) != 0) return;
+            o.GpuTemp = Sensor(d, 8);
+            o.GpuMemTemp = Sensor(d, 9);
+            o.GpuHotspot = Sensor(d, 27);
+            o.GpuClock = Sensor(d, 1);
+            o.MemClock = Sensor(d, 2);
+            o.GpuLoad = Sensor(d, 19);
+            o.GpuPower = Sensor(d, 23);
+            o.CpuTemp = Sensor(d, 32);
+        }
+        catch { }
+    }
+
+    static double Sensor(ADLPMLogDataOutput d, int id)
+    {
+        if (id < 0 || id >= d.sensors.Length) return -1;
+        return d.sensors[id].supported != 0 ? d.sensors[id].value : -1;
+    }
+
+    static void ReadNvidia(TempInfo o)
+    {
+        string exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "nvidia-smi.exe");
+        if (!File.Exists(exe)) exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe");
+        try
+        {
+            var psi = new ProcessStartInfo(exe, "--query-gpu=name,temperature.gpu,temperature.memory,power.draw,clocks.sm,clocks.mem,utilization.gpu,memory.used,memory.total,driver_version --format=csv,noheader,nounits");
+            psi.CreateNoWindow = true; psi.UseShellExecute = false; psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
+            using (var p = Process.Start(psi))
+            {
+                if (p == null) return;
+                string line = p.StandardOutput.ReadLine();
+                if (!p.WaitForExit(2000)) { try { p.Kill(); } catch { } return; }
+                if (string.IsNullOrEmpty(line)) return;
+                string[] a = line.Split(',');
+                if (a.Length < 10) return;
+                o.GpuName = a[0].Trim();
+                o.GpuTemp = Num(a[1]);
+                o.GpuMemTemp = Num(a[2]);
+                o.GpuPower = Num(a[3]);
+                o.GpuClock = Num(a[4]);
+                o.MemClock = Num(a[5]);
+                o.GpuLoad = Num(a[6]);
+                o.VramUsed = Num(a[7]) / 1024.0;
+                o.VramTotal = Num(a[8]) / 1024.0;
+                o.Driver = a[9].Trim();
+            }
+        }
+        catch { }
+    }
+
+    static double Num(string s)
+    {
+        double v;
+        return double.TryParse((s ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : -1;
+    }
+
+    static double ReadCpuTemp()
+    {
+        try
+        {
+            double best = -1;
+            using (var s = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"))
+            using (var r = s.Get())
+            {
+                foreach (ManagementObject mo in r)
+                {
+                    double v = Convert.ToDouble(mo["CurrentTemperature"], CultureInfo.InvariantCulture) / 10.0 - 273.15;
+                    if (v > 0 && v < 150 && v > best) best = v;
+                }
+            }
+            return best;
+        }
+        catch { return -1; }
+    }
+}
+
 '@
 
 try {
     if (-not ('SpectreTelemetry' -as [type])) {
         Add-Type -TypeDefinition $source -Language CSharp -ReferencedAssemblies 'System.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Management.dll'
     }
-    [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath, $Position, $Scale)
+    [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath, $Position, $Scale, [bool]$Extended)
 } catch {
     try { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 's'), $_.Exception.Message) } catch { }
     exit 1

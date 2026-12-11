@@ -17,6 +17,8 @@ It manages the game folder, per-build settings, channels and versions, shader/pi
 | **MiniXS** | `Androtim/MiniXS` | AMD / NVIDIA | Single executable runtime, tuned for low VRAM/RAM. |
 | **VODKA** | `skuza-oss/vodka` | NVIDIA only | Performance-oriented runtime. AMD is not supported upstream. |
 
+Custom builds added from a GitHub link, a ZIP or an existing folder are inspected automatically: the launcher recognizes Darner, Victory and LARP source trees, picks the real executable from `target\release` (ignoring helpers such as `xtask.exe`), sets the correct launch arguments, `VICTORY_*`/`DARNER_*` environment, data/cache folders, save family and runtime libraries. The same repair runs whenever the build is selected or launched, so an already installed custom build with the wrong executable, process name or arguments is fixed without touching saves.
+
 ---
 
 ## Features
@@ -97,6 +99,10 @@ Not every project can be converted: VODKA is NVIDIA-only by design (AMD is not s
 
 MiniXS and VODKA expose their own launch options (window mode, resolution, frame rate, upscaler, upscaler mode, frame generation/generator, NVIDIA Reflex, HDR10 and pipeline workers). The launcher applies them through the `LARP_*` environment variables at launch; these runtimes use their own `settings.ini` and do not read `options.ini`. Every launch also verifies the build runtimes and repairs them when needed: managed builds (LARP, LarpCity, Victory Bogdy, MiniXS, VODKA) download/install the missing runtime, custom builds sync or copy the required libraries, and source builds compile when the executable is missing.
 
+## Telemetry
+
+`TELEMETRY.ps1` shows FPS, frame time, GPU/CPU load, VRAM/RAM and frame generation. **F8** shows or hides the overlay; **double F8** toggles the extended panel with GPU/CPU temperatures, hotspot or memory temperature, clocks, power, GPU/CPU names and driver. Temperature sources are AMD ADL, NVIDIA `nvidia-smi`, and Windows thermal zones for the CPU/Intel when the system exposes them; unavailable sensors show `--`.
+
 ---
 
 ## Saves
@@ -167,7 +173,7 @@ Example:
 
 ```json
 {
-  "version": "2.9.9",
+  "version": "2.10.0",
   "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."

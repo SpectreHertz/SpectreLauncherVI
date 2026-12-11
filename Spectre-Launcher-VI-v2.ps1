@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.9.9'
+$script:appVersion = '2.10.0'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -573,6 +573,7 @@ $script:i18n = @{
         'log.customCloning'='Clono la build custom: {0}...'
         'log.customCloneFail'='Clone build custom non riuscito: {0}'
         'log.customAdded'='Build custom aggiunta: {0}'
+        'log.customProfile'='Build custom: motore {1} rilevato per {0}.'
         'log.customDeleted'='Build custom eliminata: {0}'
         'log.bcpackPath'='BCPack: {0}'
         'log.savesImportFail'='Import salvataggi non riuscito: {0}'
@@ -895,6 +896,7 @@ $script:i18n = @{
         'log.customCloning'='Cloning custom build: {0}...'
         'log.customCloneFail'='Custom build clone failed: {0}'
         'log.customAdded'='Custom build added: {0}'
+        'log.customProfile'='Custom build: {1} engine detected for {0}.'
         'log.customDeleted'='Custom build removed: {0}'
         'log.bcpackPath'='BCPack: {0}'
         'log.savesImportFail'='Save import failed: {0}'
@@ -2176,7 +2178,7 @@ function Update-Status {
     $ui.BtnWarm.IsEnabled = $scriptMode
     $ui.BtnRebuild.IsEnabled = $scriptMode
     $ui.BtnClear.IsEnabled = $true
-    $isLarpCustom = [bool]$b.custom -and ($b.process -eq 'larp' -or ([IO.Path]::GetFileNameWithoutExtension([string]$b.exe) -eq 'larp'))
+    $isLarpCustom = [bool]$b.custom -and ($b.engine -eq 'larp' -or $b.process -eq 'larp' -or ([IO.Path]::GetFileNameWithoutExtension([string]$b.exe) -eq 'larp'))
     $dllOk = $isLarpCustom -and (Test-LarpRuntimeLibs $b)
     if ($ui.BtnImportDlls) {
         $ui.BtnImportDlls.IsEnabled = $isLarpCustom -and -not $dllOk
@@ -2216,7 +2218,7 @@ function Update-Status {
             $script:versionTimer.Start()
         }
         if ($ui.CmbConsole) {
-            $supportsConsole = @('larp', 'victory') -contains [string]$b.process
+            $supportsConsole = ($b.engine -in @('larp', 'victory', 'darner')) -or (@('larp', 'victory', 'darner') -contains [string]$b.process) -or [string]$b.process -like 'victory*' -or [string]$b.process -like 'darner*'
             $ui.CmbConsole.IsEnabled = $supportsConsole
             if ($ui.CmbConsole.Items.Count -ge 2) {
                 $wantC = if ([string]$b.console -eq 'series-x') { 1 } else { 0 }
@@ -2365,6 +2367,16 @@ function Set-Build([string]$id) {
     Update-CrashMonitor
     try { Refresh-LaunchOptions } catch { }
     $b = Get-Build
+    if ($b -and $b.custom) {
+        try {
+            $snap = "{0}|{1}|{2}|{3}|{4}" -f $b.exe, $b.process, $b.launchMode, $b.engine, $b.launchArgs
+            Initialize-CustomBuild $b
+            if (("{0}|{1}|{2}|{3}|{4}" -f $b.exe, $b.process, $b.launchMode, $b.engine, $b.launchArgs) -ne $snap) {
+                Update-Status
+                try { Refresh-LaunchOptions } catch { }
+            }
+        } catch { }
+    }
     try {
         $n = Sync-FamilySaves $b
         try { Refresh-SaveSummary } catch { }
@@ -2719,6 +2731,7 @@ function Add-CustomBuild {
         if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $manifestRel = $rel; break }
     }
     $exeRel = ''
+    $scriptProbe = ''
     foreach ($rel in @('target\release\victory.exe', 'target\release\larp.exe', 'bin\larp.exe')) {
         if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $exeRel = $rel; break }
     }
@@ -2768,6 +2781,9 @@ function Add-CustomBuild {
             }
         }
         if (-not $exeRel) {
+            $scriptProbe = Find-CustomLaunchScript ([pscustomobject]@{ repo = "builds\custom\$slug"; custom = $true })
+        }
+        if (-not $exeRel -and -not $scriptProbe) {
             Add-Type -AssemblyName System.Windows.Forms
             $dlg = New-Object System.Windows.Forms.OpenFileDialog
             $dlg.Title = T 'msg.customExePick'
@@ -2780,7 +2796,7 @@ function Add-CustomBuild {
             $exeRel = $dlg.FileName.Substring($dest.Length).TrimStart('\')
         }
     }
-    $process = [IO.Path]::GetFileNameWithoutExtension($exeRel)
+    $process = if ($exeRel) { [IO.Path]::GetFileNameWithoutExtension($exeRel) } else { $repoName }
     $scriptMode = (Test-Path -LiteralPath (Join-Path $dest 'scripts\play.ps1')) -and ($process -eq 'victory')
     $launchArgs = if ($process -eq 'larp') { 'run "{game}" --execute --console series-s' } elseif ($process -like 'victory*') { 'run "{game}"' } else { '' }
     $obj = [pscustomobject]@{
@@ -2817,6 +2833,7 @@ function Add-CustomBuild {
     Save-Config
     Update-CustomList
     Set-Build $slug
+    try { Initialize-CustomBuild $obj } catch { }
     Add-LogT 'log.customAdded' @($repoName)
     $ui.TxtCustomUrl.Text = ''
     $ui.TxtCustomStatus.Text = (T 'msg.customAdded')
@@ -2892,10 +2909,14 @@ function Add-CustomZip {
         $cand = Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($cand) { $exeRel = $cand.FullName.Substring($dest.Length).TrimStart('\') }
     }
+    $scriptRel = ''
     if (-not $manifestRel -and -not $exeRel) {
-        Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
-        Show-Notification (T 'app.title') ((T 'msg.customZipInvalid')) 'warning' 8
-        return
+        $scriptRel = Find-CustomLaunchScript ([pscustomobject]@{ repo = "builds\custom\$slug"; custom = $true })
+        if (-not $scriptRel) {
+            Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
+            Show-Notification (T 'app.title') ((T 'msg.customZipInvalid')) 'warning' 8
+            return
+        }
     }
     if ($manifestRel) {
         $tc = Test-CargoToolchain
@@ -2907,7 +2928,7 @@ function Add-CustomZip {
             }
         }
     }
-    $process = if ($exeRel) { [IO.Path]::GetFileNameWithoutExtension($exeRel) } else { 'victory' }
+    $process = if ($exeRel) { [IO.Path]::GetFileNameWithoutExtension($exeRel) } elseif ($scriptRel) { $slug } else { 'victory' }
     $scriptMode = (Test-Path -LiteralPath (Join-Path $dest 'scripts\play.ps1')) -and ($process -eq 'victory')
     $launchArgs = if ($process -eq 'larp') { 'run "{game}" --execute --console series-s' } else { 'run "{game}"' }
     $obj = [pscustomobject]@{
@@ -2945,6 +2966,7 @@ function Add-CustomZip {
     Save-Config
     Update-CustomList
     Set-Build $slug
+    try { Initialize-CustomBuild $obj } catch { }
     Add-LogT 'log.customAdded' @("$friendly (ZIP)")
     $ui.TxtCustomStatus.Text = (T 'msg.customAdded')
     if ($process -eq 'larp') { Sync-LarpRuntimeLibs $obj }
@@ -3230,7 +3252,8 @@ function Get-BuildSaveFamily($b) {
     if ($b.custom) {
         $exeName = ''
         try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
-        if ($b.process -eq 'larp' -or $exeName -eq 'larp') { return 'larp' }
+        $eng = Get-CustomEngine $b
+        if ($eng -eq 'larp' -or $b.process -eq 'larp' -or $exeName -eq 'larp') { return 'larp' }
         return 'victory'
     }
     if (@('larpamd', 'larpcity', 'minixs', 'vodka') -contains [string]$b.installer) { return 'larp' }
@@ -4346,19 +4369,262 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
     Set-Bar 0; Pump
 }
 
+function Get-CustomEngine($b) {
+    if (-not $b) { return 'generic' }
+    $repo = Get-RepoPath $b
+    $exeName = ''
+    try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
+    $proc = [string]$b.process
+
+    # Marker files written by the known runtimes or shipped with their sources.
+    $markers = @{
+        'darner'  = @('.darner-root', 'darner.example.toml', 'darner.toml')
+        'larp'    = @('.larp-root', 'larp.example.toml', 'larp.toml')
+        'victory' = @('.victory-root', 'victory.example.toml')
+    }
+    foreach ($engine in @('darner', 'larp', 'victory')) {
+        foreach ($marker in $markers[$engine]) {
+            if (Test-Path -LiteralPath (Join-Path $repo $marker)) { return $engine }
+        }
+    }
+    foreach ($name in @('Play-Darner.cmd', 'play-darner.cmd', 'Play-Victory.cmd', 'Play-Larp.cmd')) {
+        if (Test-Path -LiteralPath (Join-Path $repo $name)) {
+            if ($name -match '(?i)darner') { return 'darner' }
+            if ($name -match '(?i)victory') { return 'victory' }
+            if ($name -match '(?i)larp') { return 'larp' }
+        }
+    }
+
+    # Configured exe/process names: darner.exe, victory-bogdy.exe, larp.exe...
+    foreach ($engine in @('darner', 'larp', 'victory')) {
+        if ($exeName -like ($engine + '*') -or $proc -like ($engine + '*')) { return $engine }
+    }
+
+    # Source trees: package name, workspace members, crates/apps folders.
+    $cargo = Join-Path $repo 'Cargo.toml'
+    if (Test-Path -LiteralPath $cargo) {
+        $txt = ''
+        try { $txt = Get-Content -LiteralPath $cargo -Raw -ErrorAction SilentlyContinue } catch { }
+        if ($txt) {
+            foreach ($engine in @('darner', 'larp', 'victory')) {
+                if ($txt -match ('(?im)^\s*name\s*=\s*"[^"\r\n]*' + $engine) -or
+                    $txt -match ('(?im)members\s*=\s*\[[^\]]*' + $engine) -or
+                    $txt -match ('(?im)[\\/"]' + $engine + '[-_/]') -or
+                    $txt -match ('(?im)[-_]' + $engine + '\b')) { return $engine }
+            }
+        }
+    }
+    foreach ($sub in @('crates', 'apps', 'src', 'bin')) {
+        $dir = Join-Path $repo $sub
+        if (-not (Test-Path -LiteralPath $dir)) { continue }
+        foreach ($engine in @('darner', 'larp', 'victory')) {
+            if (Test-Path -LiteralPath (Join-Path $dir $engine)) { return $engine }
+            $hit = @(Get-ChildItem -LiteralPath $dir -Directory -Filter ($engine + '*') -ErrorAction SilentlyContinue | Select-Object -First 1)
+            if ($hit.Count -gt 0) { return $engine }
+        }
+    }
+    return 'generic'
+}
+
+function Sync-GenericRuntimeLibs($b) {
+    $repo = Get-RepoPath $b
+    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    if (-not $repo -or -not $exeDir -or -not (Test-Path -LiteralPath $repo) -or -not (Test-Path -LiteralPath $exeDir)) { return }
+    $map = @{
+        'D3D12' = 'D3D12Core.dll'
+        'dlss' = 'nvngx_dlss.dll'
+        'fsr' = 'amd_fidelityfx_loader_dx12.dll'
+        'xess' = 'libxess.dll'
+        'streamline' = 'sl.interposer.dll'
+    }
+    foreach ($name in $map.Keys) {
+        $target = Join-Path $exeDir $name
+        if (Test-Path -LiteralPath $target) { continue }
+        $marker = $map[$name]
+        $src = @(Get-ChildItem -LiteralPath $repo -Recurse -File -Filter $marker -ErrorAction SilentlyContinue |
+            Where-Object { $_.Directory.Name -ieq $name -and $_.FullName -notmatch '\\target\\' } |
+            Select-Object -First 1)
+        if ($src.Count -gt 0) {
+            Copy-Item -LiteralPath $src[0].Directory.FullName -Destination $target -Recurse -Force -ErrorAction SilentlyContinue
+            Add-LogT 'log.libsCopied' @(1, $exeDir)
+        }
+    }
+}
+
+function Find-CustomLaunchScript($b) {
+    $repo = Get-RepoPath $b
+    if (-not $repo -or -not (Test-Path -LiteralPath $repo)) { return '' }
+    $patterns = @('Play*.cmd', 'PLAY*.cmd', 'play*.cmd', 'Play*.bat', 'start*.cmd', 'start*.bat', 'run*.cmd', 'run*.bat', 'launch*.cmd', 'launch*.bat')
+    foreach ($pat in $patterns) {
+        $cand = @(Get-ChildItem -LiteralPath $repo -File -Filter $pat -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notmatch '(?i)^Get-|unins|install|setup|update|server|dedicated|build' } |
+            Sort-Object Length -Descending | Select-Object -First 1)
+        if ($cand.Count -gt 0) { return $cand[0].FullName.Substring($repo.Length).TrimStart('\') }
+    }
+    foreach ($rel in @('play.ps1', 'launch.ps1', 'start.ps1', 'run.ps1')) {
+        if (Test-Path -LiteralPath (Join-Path $repo $rel)) { return $rel }
+    }
+    return ''
+}
+
+function Initialize-CustomBuild($b) {
+    if (-not $b -or -not $b.custom) { return }
+    foreach ($p in @('engine', 'exe', 'process', 'launchMode', 'launchArgs', 'launchScript', 'console', 'saveFamily')) {
+        if (-not $b.PSObject.Properties[$p]) {
+            $b | Add-Member -NotePropertyName $p -NotePropertyValue '' -Force
+        }
+    }
+    $before = @{
+        engine = [string]$b.engine
+        exe = [string]$b.exe
+        process = [string]$b.process
+        launchMode = [string]$b.launchMode
+        launchArgs = [string]$b.launchArgs
+        launchScript = [string]$b.launchScript
+        console = [string]$b.console
+        saveFamily = [string]$b.saveFamily
+    }
+    $null = Resolve-CustomExe $b
+    $engine = Get-CustomEngine $b
+    if ([string]$b.engine -ne $engine) {
+        $b | Add-Member -NotePropertyName engine -NotePropertyValue $engine -Force
+    }
+    $exeBase = ''
+    try { $exeBase = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
+    $exePath = Get-ExePath $b
+    $hasExe = ($exeBase -and (Test-Path -LiteralPath $exePath))
+    $rootScript = ''
+    if ([string]$b.launchMode -eq 'script' -and [string]$b.launchScript) {
+        $cand = Join-Path $root ([string]$b.launchScript)
+        if (Test-Path -LiteralPath $cand) { $rootScript = [string]$b.launchScript }
+    }
+
+    if ($engine -in @('darner', 'larp', 'victory')) {
+        if ($engine -eq 'larp') { $b.saveFamily = 'larp' } else { $b.saveFamily = 'victory' }
+        if (-not [string]$b.console) { $b.console = 'series-s' }
+        if ($exeBase) { $b.process = $exeBase }
+        if (-not $rootScript) {
+            $b.launchMode = 'exe'
+            $b.launchScript = ''
+            if ($engine -eq 'larp') { $b.launchArgs = 'run "{game}" --execute --console series-s' }
+            else { $b.launchArgs = 'run "{game}" --execute' }
+        }
+    } else {
+        if ($hasExe) {
+            if ([string]$b.launchMode -notin @('script', 'external')) { $b.launchMode = 'exe' }
+            if ([string]$b.process -ne $exeBase) { $b.process = $exeBase }
+        } else {
+            $scriptRel = Find-CustomLaunchScript $b
+            if ($scriptRel) {
+                $b.launchMode = 'external'
+                $b.launchScript = $scriptRel
+                $b.launchArgs = ''
+            } elseif (-not [string]$b.launchMode) {
+                $b.launchMode = 'exe'
+            }
+        }
+        if ([string]$b.process -and $exeBase -and [string]$b.process -ne $exeBase -and [string]$b.launchMode -eq 'exe') {
+            $b.process = $exeBase
+        }
+    }
+
+    $homePath = Get-HomePath $b
+    if ($homePath) { New-Item -ItemType Directory -Force -Path $homePath, (Join-Path $homePath 'cache'), (Join-Path $homePath 'data') | Out-Null }
+    if ($hasExe) {
+        try {
+            if ($engine -eq 'larp') { Sync-LarpRuntimeLibs $b }
+            elseif ($engine -eq 'darner' -or $engine -eq 'victory') { Sync-VictoryRuntimeLibs $b }
+            else { Sync-GenericRuntimeLibs $b }
+        } catch { Add-LogT 'log.larpLibsFail' @($_.Exception.Message) }
+    }
+
+    $after = @{
+        engine = [string]$b.engine
+        exe = [string]$b.exe
+        process = [string]$b.process
+        launchMode = [string]$b.launchMode
+        launchArgs = [string]$b.launchArgs
+        launchScript = [string]$b.launchScript
+        console = [string]$b.console
+        saveFamily = [string]$b.saveFamily
+    }
+    $changed = $false
+    foreach ($k in $after.Keys) {
+        if ($before[$k] -ne $after[$k]) { $changed = $true; break }
+    }
+    if ($changed) { Save-Config }
+    if ($before.engine -ne $after.engine) { Add-LogT 'log.customProfile' @($b.name, $engine) }
+}
+
 function Resolve-CustomExe($b) {
     if (-not $b -or -not $b.custom) { return $false }
-    if ([string]$b.exe -and (Test-Path -LiteralPath (Get-ExePath $b))) { return $false }
-    $relDir = Join-Path (Get-RepoPath $b) 'target\release'
-    if (-not (Test-Path -LiteralPath $relDir)) { return $false }
-    $cand = @(Get-ChildItem -LiteralPath $relDir -File -Filter '*.exe' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -notmatch '(?i)xtask|build|setup|unins|update|install' } |
-        Sort-Object @{Expression={ -$_.Length }})
-    if ($cand.Count -eq 0) { return $false }
-    $pick = $cand[0]
-    $b.exe = $pick.FullName.Substring((Get-RepoPath $b).Length).TrimStart('\')
+    foreach ($p in @('exe', 'process', 'launchMode', 'launchArgs')) {
+        if (-not $b.PSObject.Properties[$p]) {
+            $b | Add-Member -NotePropertyName $p -NotePropertyValue '' -Force
+        }
+    }
+    $repo = Get-RepoPath $b
+    if (-not $repo -or -not (Test-Path -LiteralPath $repo)) { return $false }
+    $curName = ''
+    try { $curName = [IO.Path]::GetFileName([string]$b.exe) } catch { }
+    $curIsHelper = $curName -match '(?i)^(xtask|build|setup|unins|update|install|crash|report|helper)'
+    $engine = Get-CustomEngine $b
+    $curBase = ''
+    try { $curBase = [IO.Path]::GetFileNameWithoutExtension($curName) } catch { }
+    $engineMatches = ($engine -eq 'generic') -or (-not $curBase) -or ($curBase -like ($engine + '*'))
+    if ($curName -and -not $curIsHelper -and $engineMatches -and (Test-Path -LiteralPath (Get-ExePath $b))) { return $false }
+
+    $preferred = New-Object System.Collections.Generic.List[string]
+    foreach ($e in @($engine, [string]$b.process)) {
+        if ($e -and $e -ne 'generic') { $preferred.Add($e) }
+    }
+    if ($curName -and -not $curIsHelper) { $preferred.Add([IO.Path]::GetFileNameWithoutExtension($curName)) }
+
+    $dirs = New-Object System.Collections.Generic.List[string]
+    $dirs.Add((Join-Path $repo 'target\release'))
+    $dirs.Add((Join-Path $repo 'target\x86_64-pc-windows-msvc\release'))
+    $dirs.Add((Join-Path $repo 'bin'))
+    $dirs.Add($repo)
+    $targetRoot = Join-Path $repo 'target'
+    if (Test-Path -LiteralPath $targetRoot) {
+        foreach ($d in @(Get-ChildItem -LiteralPath $targetRoot -Directory -ErrorAction SilentlyContinue)) {
+            if ($d.Name -match '(?i)release$') { $dirs.Add($d.FullName) }
+            elseif ($d.Name -match '(?i)^(x86_64|aarch64|i686)') {
+                $rel = Join-Path $d.FullName 'release'
+                if (Test-Path -LiteralPath $rel) { $dirs.Add($rel) }
+            }
+        }
+    }
+
+    $candidates = @()
+    foreach ($d in @($dirs | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $d)) { continue }
+        $candidates += @(Get-ChildItem -LiteralPath $d -File -Filter '*.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notmatch '(?i)^(xtask|build|setup|unins|update|install|crash|report|helper)' })
+    }
+    if ($candidates.Count -eq 0) { return $false }
+
+    $pick = $null
+    foreach ($name in $preferred) {
+        $pick = $candidates | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_.Name) -ieq $name } |
+            Sort-Object @{Expression={ -$_.Length }} | Select-Object -First 1
+        if (-not $pick) {
+            $pick = $candidates | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_.Name) -like ($name + '*') } |
+                Sort-Object @{Expression={ -$_.Length }} | Select-Object -First 1
+        }
+        if ($pick) { break }
+    }
+    if (-not $pick) {
+        if ($curName -and -not $curIsHelper -and (Test-Path -LiteralPath (Get-ExePath $b))) { return $false }
+        $pick = $candidates | Sort-Object @{Expression={ -$_.Length }} | Select-Object -First 1
+    }
+    if (-not $pick) { return $false }
+
+    $rel = $pick.FullName.Substring($repo.Length).TrimStart('\')
+    if ([string]$b.exe -eq $rel) { return $false }
+    $b.exe = $rel
     $b.process = [IO.Path]::GetFileNameWithoutExtension($pick.Name)
-    if ([string]$b.launchMode -ne 'script') { $b.launchMode = 'exe' }
+    if ([string]$b.launchMode -notin @('script', 'external')) { $b.launchMode = 'exe' }
     if (-not [string]$b.launchArgs) {
         if ($b.process -eq 'larp') { $b.launchArgs = 'run "{game}" --execute --console series-s' }
         elseif ($b.process -like 'victory*' -or $b.process -eq 'darner') { $b.launchArgs = 'run "{game}" --execute' }
@@ -4370,6 +4636,9 @@ function Resolve-CustomExe($b) {
 
 function Start-SelectedGame {
     $b = Get-Build
+    if ($b -and $b.custom) {
+        try { Initialize-CustomBuild $b } catch { }
+    }
     if (-not (Test-GameDir ([string]$script:cfg.gameDir))) {
         Ensure-GameDir
         if (-not (Test-GameDir ([string]$script:cfg.gameDir))) { return }
@@ -4466,11 +4735,22 @@ function Start-SelectedGame {
             $env:VICTORY_DATA_DIR = $dataDir
             $env:VICTORY_CACHE_DIR = $cacheDir
             $env:VICTORY_CONFIG = Join-Path $homePath 'victory.toml'
+            $exeBase = ''
+            try { $exeBase = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
+            if ($b.engine -eq 'darner' -or $b.process -eq 'darner' -or $exeBase -eq 'darner' -or -not (Test-Path -LiteralPath $env:VICTORY_CONFIG)) {
+                Remove-Item Env:VICTORY_CONFIG -ErrorAction SilentlyContinue
+            }
             $env:VICTORY_REPO_DIR = (Get-RepoPath $b)
             $env:VICTORY_HOME_DIR = $homePath
             $env:LARP_DATA_DIR = $dataDir
             $env:LARP_CACHE_DIR = $cacheDir
-            if ($b.process -eq 'larp') {
+            if ($b.engine -eq 'darner' -or $b.process -eq 'darner' -or [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) -eq 'darner') {
+                $env:DARNER_GAME_DIR = [string]$script:cfg.gameDir
+                $env:DARNER_HOME = $homePath
+                $env:DARNER_CACHE_DIR = $cacheDir
+                if (-not $env:DARNER_LOG) { $env:DARNER_LOG = 'warn' }
+            }
+            if ($b.engine -eq 'larp' -or $b.process -eq 'larp' -or [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) -eq 'larp') {
                 Sync-LarpRuntimeLibs $b
                 $exeDir = Split-Path -Parent (Get-ExePath $b)
                 if (Test-Path -LiteralPath (Join-Path $exeDir 'fsr')) { $env:LARP_FSR_PATH = Join-Path $exeDir 'fsr' }
@@ -4517,17 +4797,40 @@ function Start-SelectedGame {
         if ($argLine) {
             $argLine = $argLine.Replace('{game}', $gameExe).Replace('{gameDir}', [string]$script:cfg.gameDir).Replace('{repo}', (Get-RepoPath $b))
         }
-        if (@('larp', 'victory') -contains [string]$b.process) {
+        if ($b.engine -in @('larp', 'victory', 'darner') -or @('larp', 'victory', 'darner') -contains [string]$b.process -or [string]$b.process -like 'victory*' -or [string]$b.process -like 'darner*') {
             if ($argLine -match '--console\s+\S+') {
                 $argLine = $argLine -replace '--console\s+\S+', "--console $console"
             } elseif ($argLine -match '^\s*run\b') {
                 $argLine = [regex]::Replace($argLine, '^(\s*run)\b', ('$1' + ' --console ' + $console))
             }
         }
-        if ($argLine) {
-            Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory (Get-RepoPath $b)
+        if ($b.custom) {
+            $launchHome = Get-HomePath $b
+            if (-not $launchHome) { $launchHome = $env:TEMP }
+            New-Item -ItemType Directory -Force -Path $launchHome | Out-Null
+            $launchOut = Join-Path $launchHome 'launch-out.log'
+            $launchErr = Join-Path $launchHome 'launch-err.log'
+            if ($argLine) {
+                Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory (Get-RepoPath $b) -RedirectStandardOutput $launchOut -RedirectStandardError $launchErr | Out-Null
+            } else {
+                Start-Process -FilePath $exe -WorkingDirectory (Get-RepoPath $b) -RedirectStandardOutput $launchOut -RedirectStandardError $launchErr | Out-Null
+            }
+        } elseif ($argLine) {
+            Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory (Get-RepoPath $b) | Out-Null
         } else {
-            Start-Process -FilePath $exe -WorkingDirectory (Get-RepoPath $b)
+            Start-Process -FilePath $exe -WorkingDirectory (Get-RepoPath $b) | Out-Null
+        }
+        Add-LogT 'log.launching' @($b.name, $console)
+    } elseif ($b.launchMode -eq 'external') {
+        $scriptPath = [string]$b.launchScript
+        if ($scriptPath -and -not [IO.Path]::IsPathRooted($scriptPath)) {
+            $scriptPath = Join-Path (Get-RepoPath $b) $scriptPath
+        }
+        if (-not $scriptPath -or -not (Test-Path -LiteralPath $scriptPath)) { Add-LogT 'log.scriptMissing' @($scriptPath); return }
+        if ($scriptPath -match '(?i)\.ps1$') {
+            Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`"" (Get-RepoPath $b) | Out-Null
+        } else {
+            Start-Process -FilePath 'cmd.exe' -ArgumentList "/c `"$scriptPath`"" -WorkingDirectory (Get-RepoPath $b) -WindowStyle Hidden | Out-Null
         }
         Add-LogT 'log.launching' @($b.name, $console)
     } elseif ($b.launchMode -eq 'minixs') {
@@ -4790,16 +5093,21 @@ function Install-CustomRelease($b, [string]$tagOverride = '', [switch]$Probe) {
         $process = [IO.Path]::GetFileNameWithoutExtension($exeFile.Name)
         $b.process = $process
         $b.launchMode = 'exe'
-        if ($process -eq 'larp') {
+        $eng = Get-CustomEngine $b
+        if ($eng -eq 'larp' -or $process -eq 'larp') {
             $b.launchArgs = 'run "{game}" --execute --console series-s'
             $b.saveFamily = 'larp'
-        } elseif ($process -like 'victory*') {
+        } elseif ($eng -eq 'darner' -or $process -eq 'darner') {
+            $b.launchArgs = 'run "{game}" --execute'
+            $b.saveFamily = 'victory'
+        } elseif ($eng -eq 'victory' -or $process -like 'victory*') {
             $b.launchArgs = 'run "{game}" --execute'
             $b.saveFamily = 'victory'
         } else {
             $b.launchArgs = ''
             if (-not $b.saveFamily) { $b.saveFamily = 'victory' }
         }
+        try { Initialize-CustomBuild $b } catch { }
         Write-CustomReleaseManifest $b
         $bi = Get-BuildInfoPath $b
         if ($bi) {
@@ -5112,7 +5420,7 @@ function Initialize-BuildRuntime($b) {
     }
     $exeName = ''
     try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
-    $isLarp = ($b.process -eq 'larp' -or $exeName -eq 'larp')
+    $isLarp = ($b.engine -eq 'larp' -or $b.process -eq 'larp' -or $exeName -eq 'larp')
     if ($isLarp) {
         if (Test-LarpRuntimeLibs $b) { return $true }
         Add-LogT 'log.runtimeRepair' @($b.name)
@@ -5138,10 +5446,14 @@ function Initialize-BuildRuntime($b) {
         Show-Notification (T 'app.title') ((T 'msg.runtimeInitFail') -f $b.name) 'warning' 12
         return $false
     }
-    if ($b.custom -and ($b.process -like 'victory*' -or $exeName -like 'victory*')) {
+    if ($b.custom -and ($b.engine -in @('victory', 'darner') -or $b.process -like 'victory*' -or $b.process -eq 'darner' -or $exeName -like 'victory*' -or $exeName -eq 'darner')) {
         if (Test-VictoryRuntimeFiles $b) { return $true }
         Sync-VictoryRuntimeLibs $b
         if (Test-VictoryRuntimeFiles $b) { return $true }
+        if ($b.engine -eq 'darner' -or $b.process -eq 'darner' -or $exeName -eq 'darner') {
+            Show-Notification (T 'app.title') ((T 'msg.runtimeInitFail') -f $b.name) 'warning' 12
+            return $true
+        }
         Prepare-Selected
         Sync-VictoryRuntimeLibs $b
         if (Test-VictoryRuntimeFiles $b) { return $true }
@@ -5882,7 +6194,7 @@ $script:buildTimer.Add_Tick({
                     Show-Notification (T 'app.title') ((T 'log.sourceInstallFail') -f $_.Exception.Message) 'error' 10
                 }
             } else {
-                if ($b.custom) { $null = Resolve-CustomExe $b }
+                if ($b.custom) { $null = Resolve-CustomExe $b; try { Initialize-CustomBuild $b } catch { } }
                 try {
                     if ($git) { $head = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() }
                     $bi = Get-BuildInfoPath $b
@@ -5898,7 +6210,10 @@ $script:buildTimer.Add_Tick({
                     }
                 } catch { }
             }
-            if ($b -and $b.custom -and $b.process -eq 'larp') { Sync-LarpRuntimeLibs $b }
+            if ($b -and $b.custom) {
+                try { Initialize-CustomBuild $b } catch { }
+                if ($b.process -eq 'larp') { Sync-LarpRuntimeLibs $b }
+            }
             if ($script:postCompilePrepare -and [string]$script:postCompileBuild -eq [string]$script:buildIdRunning) {
                 $script:postCompilePrepare = $false
                 $script:postCompileBuild = ''
@@ -6085,6 +6400,11 @@ if ($ui.CmbTelemetryScale) {
 Update-BuildButtons
 Update-DefaultBuildList
 Update-CustomList
+try {
+    foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
+        if ($prop.Value -and $prop.Value.custom) { Initialize-CustomBuild $prop.Value }
+    }
+} catch { }
 try { Set-SaveAvatars } catch { }
 Update-Splash 60 $script:bootText.builds
 Apply-Language $script:lang
