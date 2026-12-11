@@ -93,6 +93,8 @@ The same controls are available for custom builds on the **Build custom** page.
 
 Not every project can be converted: VODKA is NVIDIA-only by design (AMD is not supported upstream) and MiniXS already ships AMD and NVIDIA support in the same executable.
 
+MiniXS and VODKA expose their own launch options (window mode, resolution, frame rate, upscaler, upscaler mode, frame generation/generator, NVIDIA Reflex, HDR10 and pipeline workers). The launcher applies them through the `LARP_*` environment variables at launch; these runtimes use their own `settings.ini` and do not read `options.ini`. If their executable is missing when you press **Play**, the launcher offers to download and install the runtime first.
+
 ---
 
 ## Saves
@@ -122,7 +124,7 @@ The **Updates** page has separate checks:
 - **Check new commits** - looks for commits newer than the installed release/build on the repository's default branch. It works with GitHub and Gitea.
 - **Install new commits** - enabled only when commits are found and the build is source-installable. It asks for confirmation with a warning: *"This kind of update may break the build because it has not been released officially yet. Do you want to proceed?"*
   - For **source builds** (ReVIctory and custom builds with `Cargo.toml`) it creates a backup branch and patch, checks out the commit, starts a compilation and then translate + warm pipelines.
-  - For **native builds** (LarpCity, LARP, Victory Bogdy, MiniXS, VODKA) it fetches the upstream source into a local source checkout (`sources\<build>` or `forks-esterni\larp-amd`), checks out the selected commit, compiles the matching binary and copies it over the installed build. Game data, saves, cache, runtime libraries and launch options are preserved. If the toolchain is missing, the launcher offers to install it first.
+  - For **native builds** (LarpCity, LARP, Victory Bogdy, MiniXS, VODKA) it fetches the upstream source into a local source checkout (`sources\<build>`), checks out the selected commit, compiles the matching binary and copies it over the installed build. Game data, saves, cache, runtime libraries and launch options are preserved. If the toolchain is missing, the launcher offers to install it first.
   - Commit installs always keep the previous executable in `backup\` so the build can be restored manually.
 - **Update & Prepare** - the existing full source update + compile + shader/pipeline preparation.
 
@@ -163,7 +165,7 @@ Example:
 
 ```json
 {
-  "version": "2.9.2",
+  "version": "2.9.3",
   "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."

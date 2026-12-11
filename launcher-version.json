@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.9.2",
+    "version":  "2.9.3",
     "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
-    "sha256":  "33C3F13C2BA908E2E20F0C8B6F6BCB58CD0A8B96D7009306D622AAC5213B9B1B",
-    "notes":  "Periodic launcher update checks, full IT/EN translation of notifications, confirm dialogs and dynamic labels, and smaller UI fixes."
+    "sha256":  "3D7C5C31C8DC5E4A14D60C029FD2840609C23CE7A60B74A735563375BF0FACD8",
+    "notes":  "Launch options for MiniXS and VODKA (env-based), automatic install prompt when their runtime is missing, and translated build-state/detail labels."
 }

@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.9.2'
+$script:appVersion = '2.9.3'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -511,6 +511,9 @@ $script:i18n = @{
         'launchOptions.preset'='Preset:'; 'launchOptions.presetStable'='Stabile'; 'launchOptions.presetPerformance'='Prestazioni'; 'launchOptions.presetQuality'='Qualita'
         'launchOptions.presetApplied'='Preset {0} applicato.'; 'launchOptions.presetUnavailable'='Preset non disponibile per questa build.'
         'opt.group.video'='Video'; 'opt.group.performance'='Prestazioni'; 'opt.group.launch'='Avvio'
+        'opt.windowMode'='Modalità finestra'; 'opt.resolution'='Risoluzione'; 'opt.frameRate'='Frame rate'
+        'opt.upscaler'='Upscaler'; 'opt.upscalerMode'='Modalità upscaler'; 'opt.frameGeneration'='Frame generation'
+        'opt.frameGenerator'='Frame generator'; 'opt.reflex'='NVIDIA Reflex'; 'opt.hdr'='HDR10'; 'opt.pipelineWorkers'='Pipeline workers'
         'launchOptions.none'='Nessuna opzione predefinita per questa build: usa gli argomenti extra.'
         'launchOptions.saved'='Opzioni di avvio salvate per {0}.'
         'launcher.folder'='Apri cartella launcher'; 'launcher.folderDesc'='Apre la cartella con script e configurazione.'
@@ -525,6 +528,7 @@ $script:i18n = @{
         'status.pagingSystem'='gestito dal sistema'
         'details.repo'='Repo'; 'details.exe'='Exe'; 'details.commit'='Commit'; 'details.buildInfo'='Info build'; 'details.runtime'='Runtime'
         'details.manifest'='Manifest'; 'details.config'='Config'; 'details.game'='Gioco'; 'details.bcpack'='BCPack'; 'details.build'='Build'
+        'status.missing'='assente'; 'status.exeMissing'='exe assente'; 'status.precompiled'='build precompilata'; 'status.aligned'='allineata'; 'status.exeFromSource'='exe da {0}, sorgente a {1}'
         'msg.selected'='Build selezionata'; 'msg.checking'='Controllo aggiornamenti...'; 'msg.noUpdates'='Nessun aggiornamento disponibile.'
         'msg.updateAvailable'='Aggiornamento disponibile'; 'msg.buildOK'='Build allineata al sorgente.'; 'msg.buildNeed'='Ricompilazione necessaria'
         'msg.compiling'='Compilazione avviata...'; 'msg.compileDone'='Compilazione completata.'; 'msg.compileFail'='Compilazione fallita'
@@ -548,6 +552,8 @@ $script:i18n = @{
         'msg.bcpackMissing'='Victory Bogdy richiede il file BCPack. Impostalo in Impostazioni.'
         'settings.saved'='Impostazioni salvate.'; 'settings.invalid'='Cartella non valida: game_scarlett_master.exe non trovato.'
         'msg.selectGame'='Seleziona la cartella del gioco per iniziare.'; 'msg.gameMissing'='Cartella del gioco non impostata. Vai in Impostazioni.'
+        'confirm.installMissing'='Il runtime di {0} non è installato. Scaricarlo e installarlo ora?'
+        'msg.exeMissing'='Eseguibile di {0} non trovato. Usa Installa/Aggiorna build.'
         'msg.precompiled'='Build precompilata: usa l''installer o la release per aggiornarla.'
         'msg.precompiledUpdated'='Build precompilata: installata {0} - aggiornata (ultima release {1}).'
         'msg.precompiledNew'='Build precompilata: installata {0} - nuova release {1} disponibile.'
@@ -821,6 +827,9 @@ $script:i18n = @{
         'launchOptions.preset'='Preset:'; 'launchOptions.presetStable'='Stable'; 'launchOptions.presetPerformance'='Performance'; 'launchOptions.presetQuality'='Quality'
         'launchOptions.presetApplied'='Preset {0} applied.'; 'launchOptions.presetUnavailable'='Preset not available for this build.'
         'opt.group.video'='Video'; 'opt.group.performance'='Performance'; 'opt.group.launch'='Launch'
+        'opt.windowMode'='Window mode'; 'opt.resolution'='Resolution'; 'opt.frameRate'='Frame rate'
+        'opt.upscaler'='Upscaler'; 'opt.upscalerMode'='Upscaler mode'; 'opt.frameGeneration'='Frame generation'
+        'opt.frameGenerator'='Frame generator'; 'opt.reflex'='NVIDIA Reflex'; 'opt.hdr'='HDR10'; 'opt.pipelineWorkers'='Pipeline workers'
         'launchOptions.none'='No built-in options for this build: use the extra arguments.'
         'launchOptions.saved'='Launch options saved for {0}.'
         'launcher.folder'='Open launcher folder'; 'launcher.folderDesc'='Opens the folder with scripts and configuration.'
@@ -835,6 +844,7 @@ $script:i18n = @{
         'status.pagingSystem'='system managed'
         'details.repo'='Repo'; 'details.exe'='Exe'; 'details.commit'='Commit'; 'details.buildInfo'='Build info'; 'details.runtime'='Runtime'
         'details.manifest'='Manifest'; 'details.config'='Config'; 'details.game'='Game'; 'details.bcpack'='BCPack'; 'details.build'='Build'
+        'status.missing'='missing'; 'status.exeMissing'='exe missing'; 'status.precompiled'='precompiled build'; 'status.aligned'='aligned'; 'status.exeFromSource'='exe from {0}, source at {1}'
         'msg.selected'='Selected build'; 'msg.checking'='Checking updates...'; 'msg.noUpdates'='No updates available.'
         'msg.updateAvailable'='Update available'; 'msg.buildOK'='Build matches source.'; 'msg.buildNeed'='Rebuild needed'
         'msg.compiling'='Compilation started...'; 'msg.compileDone'='Compilation finished.'; 'msg.compileFail'='Compilation failed'
@@ -858,6 +868,8 @@ $script:i18n = @{
         'msg.bcpackMissing'='Victory Bogdy requires the BCPack file. Set it in Settings.'
         'settings.saved'='Settings saved.'; 'settings.invalid'='Invalid folder: game_scarlett_master.exe not found.'
         'msg.selectGame'='Select the game folder to start.'; 'msg.gameMissing'='Game folder not set. Open Settings.'
+        'confirm.installMissing'='The {0} runtime is not installed. Download and install it now?'
+        'msg.exeMissing'='Executable for {0} not found. Use Install/Update build.'
         'msg.precompiled'='Precompiled build: use the installer or release to update it.'
         'msg.precompiledUpdated'='Precompiled build: installed {0} - up to date (latest release {1}).'
         'msg.precompiledNew'='Precompiled build: installed {0} - new release {1} available.'
@@ -1622,8 +1634,8 @@ function Get-BuildInfoTag($b) {
 }
 function Get-BuildState($b) {
     $exe = Get-ExePath $b
-    if (-not (Test-Path -LiteralPath $exe)) { return @{ Need = $true; Why = 'exe assente' } }
-    if ($b.precompiled) { return @{ Need = $false; Why = 'build precompilata' } }
+    if (-not (Test-Path -LiteralPath $exe)) { return @{ Need = $true; Why = (T 'status.exeMissing') } }
+    if ($b.precompiled) { return @{ Need = $false; Why = (T 'status.precompiled') } }
     $head = ''
     if ($git) { try { $head = "$(& $git -C (Get-RepoPath $b) rev-parse HEAD 2>$null)".Trim() } catch { } }
     $bi = Get-BuildInfoPath $b
@@ -1636,9 +1648,9 @@ function Get-BuildState($b) {
         $n = [Math]::Min(9, [Math]::Min($bc.Length, $head.Length))
         $bcShort = $bc.Substring(0, $n).ToLowerInvariant()
         $headShort = $head.Substring(0, $n).ToLowerInvariant()
-        if ($bcShort -ne $headShort) { return @{ Need = $true; Why = "exe da $bcShort, sorgente a $headShort" } }
+        if ($bcShort -ne $headShort) { return @{ Need = $true; Why = ((T 'status.exeFromSource') -f $bcShort, $headShort) } }
     }
-    return @{ Need = $false; Why = 'allineata' }
+    return @{ Need = $false; Why = (T 'status.aligned') }
 }
 # ----- Launch options (per build) -----
 function Get-LarpOptionsPath($b) {
@@ -1681,6 +1693,27 @@ function Get-LaunchOptionDefs($b) {
             @{ id='prompts'; label='Prompts'; kind='choice'; choices=@('auto', 'keys', 'playstation', 'xbox'); default='auto'; defaultEnabled=$false; target='ini' },
             @{ id='intro'; label=$(if ($it) { 'Intro video' } else { 'Intro video' }); kind='switch'; default='off'; defaultEnabled=$false; target='arg'; arg='-Intro' },
             @{ id='borderless'; label='Borderless'; kind='switch'; default='on'; defaultEnabled=$true; target='env'; env='LARP_BORDERLESS'; on='1'; off='0' }
+        )
+    }
+    if ($b.installer -in @('minixs', 'vodka')) {
+        $isVodka = ([string]$b.installer -eq 'vodka')
+        $vendor = [string]$b.gpuVendor
+        if (-not $vendor) { $vendor = Get-DetectedGpuVendor }
+        $defUpscaler = if ($vendor -eq 'amd') { 'fsr' } elseif ($vendor -eq 'nvidia') { 'dlss' } else { 'fsr' }
+        $upscalers = if ($isVodka) { @('off', 'dlss', 'fsr', 'xess') } else { @('off', 'dlss', 'fsr', 'dittosr') }
+        $generators = if ($isVodka) { @('dlss', 'fsr', 'xess') } else { @('dlss', 'fsr', 'mvfg', 'ditto') }
+        $defGenerator = if ($vendor -eq 'amd') { 'fsr' } else { 'dlss' }
+        return @(
+            @{ id='display_mode'; label=(T 'opt.windowMode'); kind='choice'; choices=@('borderless', 'windowed'); default='borderless'; defaultEnabled=$false; target='env'; env='LARP_DISPLAY_MODE' },
+            @{ id='resolution'; label=(T 'opt.resolution'); kind='text'; default=''; defaultEnabled=$false; target='env'; env='LARP_RESOLUTION' },
+            @{ id='frame_rate'; label=(T 'opt.frameRate'); kind='choice'; choices=@('30', '40', '60'); default='60'; defaultEnabled=$false; target='env'; env='LARP_FRAME_RATE' },
+            @{ id='upscaler'; label=(T 'opt.upscaler'); kind='choice'; choices=$upscalers; default=$defUpscaler; defaultEnabled=$false; target='env'; env='LARP_UPSCALER' },
+            @{ id='upscaler_scale'; label=(T 'opt.upscalerMode'); kind='choice'; choices=@('1', '0.77', '0.67', '0.58', '0.5', '0.33'); default='0.67'; defaultEnabled=$false; target='env'; env='LARP_UPSCALER_SCALE' },
+            @{ id='frame_generation'; label=(T 'opt.frameGeneration'); kind='choice'; choices=@('off', '2x', '3x', '4x'); default='2x'; defaultEnabled=$false; target='env'; env='LARP_FRAME_GENERATION' },
+            @{ id='frame_generator'; label=(T 'opt.frameGenerator'); kind='choice'; choices=$generators; default=$defGenerator; defaultEnabled=$false; target='env'; env='LARP_FRAME_GENERATOR' },
+            @{ id='reflex'; label=(T 'opt.reflex'); kind='choice'; choices=@('off', 'on', 'boost'); default='on'; defaultEnabled=$false; target='env'; env='LARP_REFLEX' },
+            @{ id='hdr'; label=(T 'opt.hdr'); kind='choice'; choices=@('off', 'on'); default='on'; defaultEnabled=$false; target='env'; env='LARP_HDR' },
+            @{ id='pipeline_workers'; label=(T 'opt.pipelineWorkers'); kind='text'; default=''; defaultEnabled=$false; target='env'; env='LARP_PIPELINE_WORKERS' }
         )
     }
     if ([string]$b.installer -eq 'bogdy') {
@@ -1769,7 +1802,8 @@ function Get-LaunchEnvMap($b) {
         if ([string]$def.target -ne 'env') { continue }
         $st = Get-LaunchOptionState $b $def
         if ($st.Enabled) {
-            $map[[string]$def.env] = if ([string]$def.kind -eq 'switch') { [string]$def.on } else { $st.Value }
+            $val = if ([string]$def.kind -eq 'switch') { [string]$def.on } else { [string]$st.Value }
+            $map[[string]$def.env] = if ($val -eq '') { $null } else { $val }
         } else {
             $map[[string]$def.env] = if ($def.off) { [string]$def.off } else { $null }
         }
@@ -1835,8 +1869,8 @@ function Refresh-LaunchOptions {
     $lastGroup = ''
     foreach ($d in $defs) {
         $d.group = switch ([string]$d.id) {
-            { $_ -in @('frame_rate', 'stream_budget', 'wave_lanes', 'fsr_fg_version', 'fg_proxy', 'gpu_debug', 'game_taa', 'prompts', 'fsrProfile', 'fsrVersion', 'borderless') } { 'opt.group.video' }
-            { $_ -in @('pipeline_wait', 'cpu_cores', 'compile_threads', 'antilag2', 'xess_fg', 'frameGen', 'rayTracing') } { 'opt.group.performance' }
+            { $_ -in @('frame_rate', 'stream_budget', 'wave_lanes', 'fsr_fg_version', 'fg_proxy', 'gpu_debug', 'game_taa', 'prompts', 'fsrProfile', 'fsrVersion', 'borderless', 'display_mode', 'resolution', 'upscaler', 'upscaler_scale', 'frame_generation', 'frame_generator', 'hdr') } { 'opt.group.video' }
+            { $_ -in @('pipeline_wait', 'cpu_cores', 'compile_threads', 'antilag2', 'xess_fg', 'frameGen', 'rayTracing', 'reflex', 'pipeline_workers') } { 'opt.group.performance' }
             default { 'opt.group.launch' }
         }
     }
@@ -2066,7 +2100,7 @@ function Update-Status {
     $ver = Get-BuildVersion $b
     $commit = Get-BuildCommit $b
     $exe = Get-ExePath $b
-    $stamp = if (Test-Path -LiteralPath $exe) { (Get-Item -LiteralPath $exe).LastWriteTime.ToString('dd/MM HH:mm') } else { 'assente' }
+    $stamp = if (Test-Path -LiteralPath $exe) { (Get-Item -LiteralPath $exe).LastWriteTime.ToString('dd/MM HH:mm') } else { (T 'status.missing') }
     $running = [bool](Get-Process -Name $b.process -ErrorAction SilentlyContinue)
     $cache = Get-CacheMB $b
     $backup = Get-BackupText $b
@@ -4277,6 +4311,19 @@ function Start-SelectedGame {
         if (-not (Test-GameDir ([string]$script:cfg.gameDir))) { return }
     }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Add-LogT 'msg.gameOpen'; return }
+    $exeCheck = Get-ExePath $b
+    if (-not (Test-Path -LiteralPath $exeCheck)) {
+        if ($b.precompiled -and ([string]$b.installer -in @('larpamd', 'larpcity', 'bogdy', 'minixs', 'vodka'))) {
+            $ans = Show-Confirm (T 'app.title') ((T 'confirm.installMissing') -f $b.name)
+            if ($ans -ne 'Yes') { return }
+            Prepare-Selected
+            if (-not (Test-Path -LiteralPath (Get-ExePath $b))) { return }
+        } else {
+            Add-LogT 'log.exeMissing' @($exeCheck)
+            Show-Notification (T 'app.title') ((T 'msg.exeMissing') -f $b.name) 'warning' 10
+            return
+        }
+    }
     try { Sync-FamilySaves $b } catch { Add-LogT 'log.savesSyncFail' @($_.Exception.Message) }
     Backup-Saves $b
     $bcpack = [string]$script:cfg.bcpackPath
@@ -4402,7 +4449,13 @@ function Start-SelectedGame {
         $exe = Get-ExePath $b
         if (-not (Test-Path -LiteralPath $exe)) { Add-LogT 'log.exeMissing' @($exe); return }
         $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
-        $args = @('play', ('"' + $gameExe + '"'), $(if ($console -eq 'series-x') { '--series-x' } else { '--series-s' }), '--fps', '60')
+        $fps = '60'
+        $fpsDef = Get-LaunchOptionDefs $b | Where-Object { [string]$_.id -eq 'frame_rate' } | Select-Object -First 1
+        if ($fpsDef) {
+            $fpsState = Get-LaunchOptionState $b $fpsDef
+            if ($fpsState.Enabled -and $fpsState.Value) { $fps = [string]$fpsState.Value }
+        }
+        $args = @('play', ('"' + $gameExe + '"'), $(if ($console -eq 'series-x') { '--series-x' } else { '--series-s' }), '--fps', $fps)
         $extra = Get-ExtraLaunchArgs $b
         if ($extra) { $args += @($extra -split '\s+' | Where-Object { $_ }) }
         Start-HiddenProcess $exe ($args -join ' ') (Get-RepoPath $b) | Out-Null
