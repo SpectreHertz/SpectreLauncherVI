@@ -1,6 +1,6 @@
 ﻿{
     "version":  "2.9.9",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/082d37ec2499a6f6ae46f55c828564a619b8feac/SpectreLauncherVI-launcher.zip",
     "sha256":  "53E0855F3C84E83A5D097BA292C66799D62BDF859420F2BC8B80C03272C682AF",
     "notes":  "Telemetry position and scale now save immediately and update the overlay live; launcher update notifications remain visible."
 }
