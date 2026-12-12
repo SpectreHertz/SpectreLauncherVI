@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.10.0",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/e6421f180233b60c47460bc83061e65dc012591d/SpectreLauncherVI-launcher.zip",
-    "sha256":  "CA40F7D108C9DBAD82381D10F332F01CDC7DA3D6619CE778E9C28BAA7E35713E",
-    "notes":  "Extended telemetry (double F8) with GPU temperatures, hotspot, clocks and power; custom builds are detected and repaired automatically."
+    "version":  "2.10.1",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/29c1ecea6906238c3e294485c84bab6d05e49983/SpectreLauncherVI-launcher.zip",
+    "sha256":  "2EDC25849859E28541DEF4870CE80DDCE5BEDFFFAA2FFC8D2DA01FF882E40E0E",
+    "notes":  "Kestrel-Next is detected and launched with run --execute and KN_* paths; repository README files are read for launch commands and missing prerequisites (Windows SDK/dxc, .NET 8, page file)."
 }
