@@ -1,8 +1,8 @@
-﻿# Spectre Launcher VI
+# Spectre Launcher VI
 
-A Windows launcher for Xbox Series compatibility layers and runtimes.
+A Windows launcher for compatibility layers and runtimes.
 
-It manages the game folder, per-build settings, channels and versions, shader/pipeline preparation, save sync and backups, page-file checks and launcher updates. It does **not** contain game files: you must own and supply your own copy of the game.
+It manages the game folder, per-build settings, channels and versions, shader/pipeline preparation, save sync and backups, page-file checks and launcher updates. It does **not** contain or distribute game content; use it only with content you are entitled to use.
 
 ---
 
@@ -30,11 +30,11 @@ Custom builds added from a GitHub link, a ZIP or an existing folder are inspecte
 - **Build updates** - check stable/pre-release updates (releases) or new upstream commits. Commit installation is available for every build with an upstream source (native and custom) and shows a warning first.
 - **Synced saves** - one shared vault keeps the newest files of every installed build (LARP, LarpCity, MiniXS, VODKA, ReVIctory, Victory Bogdy and custom builds). Switching build always gives you the same saves.
 - **Full Italian / English UI** - switch with the `IT` / `EN` buttons in the top-right corner. Every label, button, notification and message has both languages.
-- **First-run setup** - asks for the folder that contains `game_scarlett_master.exe`; the path is stored locally and can be changed later from the gear menu.
+- **First-run setup** - asks for the game folder; the path is stored locally and can be changed later from the gear menu.
 - **Sections instead of a wall of buttons** - Home, Build, Build custom, Launch options, Saves, Updates, Pipelines & Shaders, Patch, Launcher and Settings.
-- **Launch game** - syncs saves, backs them up, checks for updates and starts the selected build in Series S or Series X mode.
+- **Launch game** - syncs saves, backs them up, checks for updates and starts the selected build with the selected console profile.
 - **Pipelines & shaders** - translate shaders, warm pipelines, rebuild, or clear the cache.
-- **Patch page** - automatic page-file check/raise and Microsoft Defender exclusions.
+- **Patch page** - automatic page-file check/raise and security-software exclusions.
 - **Launcher self-update** - checks `launcher-version.json`, verifies the version and SHA-256, then updates the launcher files without touching the game folder or `launcher-config.json`.
 - **Portable paths** - everything is relative to the launcher folder; the game folder is chosen by the user.
 
@@ -44,7 +44,7 @@ Custom builds added from a GitHub link, a ZIP or an existing folder are inspecte
 
 - Windows 10 or Windows 11 (64-bit).
 - Windows PowerShell 5.1 (included in Windows).
-- Your own unpacked game folder containing `game_scarlett_master.exe` and the `.rpf` archives.
+- Your own unpacked game folder with the files required by the selected runtime.
 - The builds, either installed by the installer, downloaded from the launcher, or placed manually.
 
 The launcher does not download or distribute game files.
@@ -77,7 +77,7 @@ On the first start the launcher asks for the game folder. Other builds can be in
 ## First start
 
 1. The launcher opens **Home**, with a single **LAUNCH GAME** button.
-2. If no game folder is configured, it asks for the folder containing `game_scarlett_master.exe`.
+2. If no game folder is configured, it asks for the game folder.
 3. Use the **gear** in the top-right corner to change the game folder, switch language, or check launcher updates.
 4. Choose the build in **Build**.
 5. Press **LAUNCH GAME**.
@@ -149,7 +149,7 @@ The first launch of a build may compile shaders and pipelines. This is expected 
 - **LARP-family builds** store created shaders/pipelines in `cache\pipelines\created-shaders.bin` and `created-pipelines.bin`.
 - **MiniXS and VODKA** use their own `cache\` folder and compile missing pipelines on demand.
 
-Switching console profile (Series S / Series X) does **not** invalidate the cache: existing pipelines are reused and only missing ones are created.
+Switching console profile does **not** invalidate the cache: existing pipelines are reused and only missing ones are created.
 
 The **Pipelines & Shaders** page provides translate, warm, rebuild and cache-clear actions. Do not force-kill the game while it is writing its cache.
 
@@ -158,7 +158,7 @@ The **Pipelines & Shaders** page provides translate, warm, rebuild and cache-cle
 ## Patch
 
 - **Paging patch** - reads the current page file and raises it only when it is below the recommended size. Requires administrator rights and a restart. A `.reg` backup is written before the change.
-- **Defender exclusions** - adds the game folder, launcher data folders and the build executables to Microsoft Defender exclusions.
+- **Defender exclusions** - adds the game folder, launcher data folders and the build executables to security-software exclusions.
 
 ---
 
@@ -167,15 +167,15 @@ The **Pipelines & Shaders** page provides translate, warm, rebuild and cache-cle
 The launcher checks this manifest on the `main` branch at startup, every 30 minutes, and when the window is activated (throttled to avoid duplicate checks):
 
 ```text
-https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/launcher-version.json
+https://raw.githubusercontent.com/OWNER/REPO/main/launcher-version.json
 ```
 
 Example:
 
 ```json
 {
-  "version": "2.10.2",
-  "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
+  "version": "2.10.3",
+  "url": "https://raw.githubusercontent.com/OWNER/REPO/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."
 }
@@ -227,7 +227,7 @@ SpectreLauncherVI\
 
 ## Troubleshooting
 
-- **The launcher asks for the game folder every time** - make sure the selected folder contains `game_scarlett_master.exe` and press **Save** in the gear menu.
+- **The launcher asks for the game folder every time** - make sure the selected folder is the correct game folder and press **Save** in the gear menu.
 - **The game does not start** - check the selected build in **Build**, the game folder in **Settings**, and that the build runtime is installed (the Build page shows `Runtime: pronto` or `mancante`).
 - **Long first launch** - shader/pipeline compilation is expected after the first install or after clearing the cache.
 - **Device removed / GPU reset** - close the game, check GPU temperatures and driver, and avoid forcing the build if it repeats. Different builds have different vendor fixes; report the log to the respective upstream project.
@@ -235,9 +235,9 @@ SpectreLauncherVI\
 
 ---
 
-## Legal
+## Disclaimer
 
-This project contains **no game files and no game assets**. You must own the game and provide your own copy. ReVIctory, LARP, LarpCity, Victory Bogdy, MiniXS and VODKA are separate upstream projects with their own licenses (GPL-3.0-or-later unless stated otherwise); their builds remain under those licenses. The runtimes include AMD FidelityFX, NVIDIA DLSS and other third-party libraries under their own licenses, shipped next to the binaries. The launcher scripts are provided as-is, without warranty. If you redistribute this package, keep the third-party license files with the binaries.
+This project contains no game files, assets, keys or other copyrighted content. Use it only with content you are entitled to use. The launcher and its scripts are provided "as is", without warranty of any kind and without liability for any damage or consequence arising from their use. You are responsible for how you use the software and for the content you provide. Upstream runtimes remain under their own licenses; keep their license files when redistributing.
 
 ---
 
@@ -249,5 +249,3 @@ This project contains **no game files and no game assets**. You must own the gam
 - Victory Bogdy upstream: `ByBogdy/victory-bogdy`
 - MiniXS upstream: `Androtim/MiniXS`
 - VODKA upstream: `skuza-oss/vodka`
-- Launcher: SpectreHertz
-
