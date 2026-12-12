@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.10.0'
+$script:appVersion = '2.10.1'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -574,6 +574,8 @@ $script:i18n = @{
         'log.customCloneFail'='Clone build custom non riuscito: {0}'
         'log.customAdded'='Build custom aggiunta: {0}'
         'log.customProfile'='Build custom: motore {1} rilevato per {0}.'
+        'log.docMissing'='Prerequisiti mancanti per {0}: {1}'
+        'log.kestrelRuntime'='Kestrel: manca {0}. Copia la cartella runtime o installa una build Victory/LARP.'
         'log.customDeleted'='Build custom eliminata: {0}'
         'log.bcpackPath'='BCPack: {0}'
         'log.savesImportFail'='Import salvataggi non riuscito: {0}'
@@ -897,6 +899,8 @@ $script:i18n = @{
         'log.customCloneFail'='Custom build clone failed: {0}'
         'log.customAdded'='Custom build added: {0}'
         'log.customProfile'='Custom build: {1} engine detected for {0}.'
+        'log.docMissing'='Missing prerequisites for {0}: {1}'
+        'log.kestrelRuntime'='Kestrel: missing {0}. Copy the runtime folder or install a Victory/LARP build.'
         'log.customDeleted'='Custom build removed: {0}'
         'log.bcpackPath'='BCPack: {0}'
         'log.savesImportFail'='Save import failed: {0}'
@@ -2218,7 +2222,7 @@ function Update-Status {
             $script:versionTimer.Start()
         }
         if ($ui.CmbConsole) {
-            $supportsConsole = ($b.engine -in @('larp', 'victory', 'darner')) -or (@('larp', 'victory', 'darner') -contains [string]$b.process) -or [string]$b.process -like 'victory*' -or [string]$b.process -like 'darner*'
+            $supportsConsole = ($b.engine -in @('larp', 'victory', 'darner', 'kestrel')) -or (@('larp', 'victory', 'darner', 'kestrel') -contains [string]$b.process) -or [string]$b.process -like 'victory*' -or [string]$b.process -like 'darner*' -or [string]$b.process -like 'kestrel*'
             $ui.CmbConsole.IsEnabled = $supportsConsole
             if ($ui.CmbConsole.Items.Count -ge 2) {
                 $wantC = if ([string]$b.console -eq 'series-x') { 1 } else { 0 }
@@ -4372,6 +4376,7 @@ function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
 function Get-CustomEngine($b) {
     if (-not $b) { return 'generic' }
     $repo = Get-RepoPath $b
+    if (-not $repo) { return 'generic' }
     $exeName = ''
     try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
     $proc = [string]$b.process
@@ -4381,22 +4386,24 @@ function Get-CustomEngine($b) {
         'darner'  = @('.darner-root', 'darner.example.toml', 'darner.toml')
         'larp'    = @('.larp-root', 'larp.example.toml', 'larp.toml')
         'victory' = @('.victory-root', 'victory.example.toml')
+        'kestrel' = @('.kestrel-root', 'kestrel.example.toml', 'apps\kestrel-next', 'crates\kn-core', 'scripts\start-kestrel-next.ps1', 'scripts\start-kestrel-next.cmd')
     }
-    foreach ($engine in @('darner', 'larp', 'victory')) {
+    foreach ($engine in @('darner', 'larp', 'victory', 'kestrel')) {
         foreach ($marker in $markers[$engine]) {
             if (Test-Path -LiteralPath (Join-Path $repo $marker)) { return $engine }
         }
     }
-    foreach ($name in @('Play-Darner.cmd', 'play-darner.cmd', 'Play-Victory.cmd', 'Play-Larp.cmd')) {
+    foreach ($name in @('Play-Darner.cmd', 'play-darner.cmd', 'Play-Victory.cmd', 'Play-Larp.cmd', 'start-kestrel-next.cmd')) {
         if (Test-Path -LiteralPath (Join-Path $repo $name)) {
             if ($name -match '(?i)darner') { return 'darner' }
             if ($name -match '(?i)victory') { return 'victory' }
             if ($name -match '(?i)larp') { return 'larp' }
+            if ($name -match '(?i)kestrel') { return 'kestrel' }
         }
     }
 
-    # Configured exe/process names: darner.exe, victory-bogdy.exe, larp.exe...
-    foreach ($engine in @('darner', 'larp', 'victory')) {
+    # Configured exe/process names: darner.exe, victory-bogdy.exe, kestrel-next.exe...
+    foreach ($engine in @('darner', 'larp', 'victory', 'kestrel')) {
         if ($exeName -like ($engine + '*') -or $proc -like ($engine + '*')) { return $engine }
     }
 
@@ -4406,6 +4413,9 @@ function Get-CustomEngine($b) {
         $txt = ''
         try { $txt = Get-Content -LiteralPath $cargo -Raw -ErrorAction SilentlyContinue } catch { }
         if ($txt) {
+            if ($txt -match '(?im)^\s*name\s*=\s*"kestrel-next"' -or
+                $txt -match '(?im)members\s*=\s*\[[^\]]*(kestrel-next|kn-)' -or
+                $txt -match '(?im)[\\/"]kestrel-next[-_/]') { return 'kestrel' }
             foreach ($engine in @('darner', 'larp', 'victory')) {
                 if ($txt -match ('(?im)^\s*name\s*=\s*"[^"\r\n]*' + $engine) -or
                     $txt -match ('(?im)members\s*=\s*\[[^\]]*' + $engine) -or
@@ -4467,6 +4477,186 @@ function Find-CustomLaunchScript($b) {
     return ''
 }
 
+function Get-CustomDocInfo($b) {
+    $info = [pscustomobject]@{
+        Text = ''
+        LaunchArgs = ''
+        LaunchScript = ''
+        EnvPrefix = ''
+        NeedsDxc = $false
+        NeedsDotNet8 = $false
+        NeedsPageFile = $false
+    }
+    $repo = Get-RepoPath $b
+    if (-not $repo -or -not (Test-Path -LiteralPath $repo)) { return $info }
+    $readme = @(Get-ChildItem -LiteralPath $repo -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '(?i)^readme(\.|$)' } |
+        Sort-Object @{Expression={ if ($_.Name -match '(?i)\.md$') { 0 } else { 1 } }}, @{Expression={ -$_.Length }} |
+        Select-Object -First 1)
+    if ($readme.Count -eq 0) { return $info }
+    $txt = ''
+    try { $txt = Get-Content -LiteralPath $readme[0].FullName -Raw -ErrorAction SilentlyContinue } catch { }
+    if (-not $txt) { return $info }
+    if ($txt.Length -gt 262144) { $txt = $txt.Substring(0, 262144) }
+    $info.Text = $txt
+
+    foreach ($prefix in @('KN_', 'DARNER_', 'VICTORY_', 'LARP_', 'KESTREL_')) {
+        if ($txt -match ('(?m)\b' + [regex]::Escape($prefix) + '[A-Z0-9_]+')) { $info.EnvPrefix = $prefix; break }
+    }
+    if ($txt -match '(?im)\brun\b[^\r\n`]{0,200}--execute') {
+        $info.LaunchArgs = 'run "{game}" --execute'
+    } elseif ($txt -match '(?im)\brun\b[^\r\n`]{0,200}(game_scarlett_master|\.exe)') {
+        $info.LaunchArgs = 'run "{game}" --execute'
+    }
+
+    foreach ($m in [regex]::Matches($txt, '(?i)(?<![A-Za-z0-9._-])((?:scripts[\\/])?[A-Za-z0-9._-]*(?:start|play|launch)[A-Za-z0-9._-]*\.(?:cmd|bat|ps1))')) {
+        $rel = ($m.Groups[1].Value -replace '/', '\')
+        foreach ($cand in @($rel, (Join-Path 'scripts' $rel))) {
+            if (Test-Path -LiteralPath (Join-Path $repo $cand)) { $info.LaunchScript = $cand; break }
+        }
+        if ($info.LaunchScript) { break }
+    }
+    if (-not $info.LaunchScript) {
+        foreach ($pat in @('scripts\start*.ps1', 'scripts\start*.cmd', 'scripts\start*.bat', 'scripts\play*.ps1', 'scripts\play*.cmd', 'start*.cmd', 'start*.bat', 'start*.ps1', 'Play*.cmd', 'play*.cmd')) {
+            $hit = @(Get-ChildItem -LiteralPath $repo -File -Filter $pat -ErrorAction SilentlyContinue | Select-Object -First 1)
+            if ($hit.Count -gt 0) { $info.LaunchScript = $hit[0].FullName.Substring($repo.Length).TrimStart('\'); break }
+        }
+    }
+
+    if ($txt -match '(?i)(windows sdk|\bdxc\.exe\b|\bdxc\b)') { $info.NeedsDxc = $true }
+    if ($txt -match '(?i)\.net\s*8|dotnet[^\r\n]{0,20}8') { $info.NeedsDotNet8 = $true }
+    if ($txt -match '(?i)page ?file') { $info.NeedsPageFile = $true }
+    return $info
+}
+
+function Test-DxcAvailable {
+    if ($env:DXC) {
+        if (Test-Path -LiteralPath $env:DXC) { return $true }
+        if (Get-Command $env:DXC -ErrorAction SilentlyContinue) { return $true }
+    }
+    if (Get-Command 'dxc.exe' -ErrorAction SilentlyContinue) { return $true }
+    foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+        if (-not $base) { continue }
+        $kits = Join-Path $base 'Windows Kits\10\bin'
+        if (-not (Test-Path -LiteralPath $kits)) { continue }
+        $hit = @(Get-ChildItem -LiteralPath $kits -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'x64\dxc.exe' } |
+            Where-Object { Test-Path -LiteralPath $_ } |
+            Select-Object -First 1)
+        if ($hit.Count -gt 0) { return $true }
+    }
+    return $false
+}
+
+function Test-DotNet8Desktop {
+    $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
+    if (-not $dotnet) { return $false }
+    try {
+        $out = & $dotnet.Source --list-runtimes 2>$null
+        return [bool]($out -match 'Microsoft\.WindowsDesktop\.App\s+8\.')
+    } catch { return $false }
+}
+
+function Get-CustomDocMissing($b) {
+    $missing = @()
+    if (-not $b -or -not $b.custom) { return $missing }
+    $doc = Get-CustomDocInfo $b
+    if (-not $doc.Text) { return $missing }
+    if (-not $b.precompiled -and $doc.NeedsDxc -and -not (Test-DxcAvailable)) {
+        $missing += 'Windows SDK / dxc.exe'
+    }
+    if ($doc.NeedsDotNet8 -and -not (Test-DotNet8Desktop)) {
+        $missing += '.NET 8 Desktop Runtime'
+    }
+    if ($doc.NeedsPageFile) {
+        try {
+            $ramGb = [math]::Round((Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).TotalPhysicalMemory / 1GB)
+            $pfMb = 0
+            $pf = @(Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue)
+            foreach ($p in $pf) { $pfMb += [int]$p.AllocatedBaseSize }
+            if ($ramGb -gt 0 -and $ramGb -lt 32 -and $pfMb -lt 16384) {
+                $missing += 'pagefile (>= 16 GB)'
+            }
+        } catch { }
+    }
+    return $missing
+}
+
+function Report-CustomDocMissing($b) {
+    if (-not $b -or -not $b.custom) { return }
+    if (-not $script:docReported) { $script:docReported = @{} }
+    $key = [string]$b.name
+    if ($script:docReported.ContainsKey($key)) { return }
+    try {
+        $missing = @(Get-CustomDocMissing $b)
+        if ($missing.Count -gt 0) {
+            $script:docReported[$key] = $true
+            Add-LogT 'log.docMissing' @($b.name, ($missing -join ', '))
+        }
+    } catch { }
+}
+
+function Sync-KestrelRuntimeLibs($b) {
+    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    if (-not $exeDir -or -not (Test-Path -LiteralPath $exeDir)) { return }
+    $donors = @()
+    foreach ($id in @('bogdy', 'vodka', 'larpcity', 'larp')) {
+        try {
+            $h = Get-HomePath $script:cfg.builds.$id
+            if ($h -and (Test-Path -LiteralPath $h)) { $donors += $h }
+        } catch { }
+    }
+    foreach ($name in @('D3D12', 'dlss', 'fsr', 'xess')) {
+        $target = Join-Path $exeDir $name
+        if (Test-Path -LiteralPath $target) { continue }
+        foreach ($donor in $donors) {
+            $src = Join-Path $donor $name
+            if (Test-Path -LiteralPath $src) {
+                Copy-Item -LiteralPath $src -Destination $target -Recurse -Force -ErrorAction SilentlyContinue
+                Add-LogT 'log.libsCopied' @(1, $exeDir)
+                break
+            }
+        }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $exeDir 'D3D12\D3D12Core.dll'))) {
+        $candidates = @()
+        if (${env:ProgramFiles(x86)}) {
+            $candidates += (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Redist\D3D\x64\D3D12Core.dll')
+        }
+        if ($env:USERPROFILE) {
+            $nuget = Join-Path $env:USERPROFILE '.nuget\packages\microsoft.direct3d.d3d12'
+            if (Test-Path -LiteralPath $nuget) {
+                try {
+                    $hit = @(Get-ChildItem -LiteralPath $nuget -Recurse -Depth 6 -Filter 'D3D12Core.dll' -File -ErrorAction SilentlyContinue |
+                        Where-Object { $_.FullName -match '(?i)\\x64\\D3D12Core\.dll$' } |
+                        Sort-Object LastWriteTime -Descending |
+                        Select-Object -First 1)
+                    if ($hit.Count -gt 0) { $candidates += $hit[0].FullName }
+                } catch { }
+            }
+        }
+        foreach ($src in $candidates) {
+            if (-not (Test-Path -LiteralPath $src)) { continue }
+            $target = Join-Path $exeDir 'D3D12'
+            New-Item -ItemType Directory -Force -Path $target | Out-Null
+            Copy-Item -LiteralPath $src -Destination (Join-Path $target 'D3D12Core.dll') -Force -ErrorAction SilentlyContinue
+            Add-LogT 'log.libsCopied' @(1, $exeDir)
+            break
+        }
+    }
+}
+
+function Get-KestrelMissingRuntime($b) {
+    $missing = @()
+    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    if (-not $exeDir -or -not (Test-Path -LiteralPath $exeDir)) { return $missing }
+    if (-not (Test-Path -LiteralPath (Join-Path $exeDir 'D3D12\D3D12Core.dll'))) {
+        $missing += 'D3D12\D3D12Core.dll'
+    }
+    return $missing
+}
+
 function Initialize-CustomBuild($b) {
     if (-not $b -or -not $b.custom) { return }
     foreach ($p in @('engine', 'exe', 'process', 'launchMode', 'launchArgs', 'launchScript', 'console', 'saveFamily')) {
@@ -4486,6 +4676,16 @@ function Initialize-CustomBuild($b) {
     }
     $null = Resolve-CustomExe $b
     $engine = Get-CustomEngine $b
+    $doc = $null
+    if ($engine -eq 'generic') {
+        $doc = Get-CustomDocInfo $b
+        if ($doc.EnvPrefix) {
+            if ($doc.EnvPrefix -eq 'KN_') { $engine = 'kestrel' }
+            elseif ($doc.EnvPrefix -eq 'DARNER_') { $engine = 'darner' }
+            elseif ($doc.EnvPrefix -eq 'VICTORY_') { $engine = 'victory' }
+            elseif ($doc.EnvPrefix -eq 'LARP_') { $engine = 'larp' }
+        }
+    }
     if ([string]$b.engine -ne $engine) {
         $b | Add-Member -NotePropertyName engine -NotePropertyValue $engine -Force
     }
@@ -4499,8 +4699,8 @@ function Initialize-CustomBuild($b) {
         if (Test-Path -LiteralPath $cand) { $rootScript = [string]$b.launchScript }
     }
 
-    if ($engine -in @('darner', 'larp', 'victory')) {
-        if ($engine -eq 'larp') { $b.saveFamily = 'larp' } else { $b.saveFamily = 'victory' }
+    if ($engine -in @('darner', 'larp', 'victory', 'kestrel')) {
+        if ($engine -eq 'larp' -or $engine -eq 'kestrel') { $b.saveFamily = 'larp' } else { $b.saveFamily = 'victory' }
         if (-not [string]$b.console) { $b.console = 'series-s' }
         if ($exeBase) { $b.process = $exeBase }
         if (-not $rootScript) {
@@ -4510,11 +4710,14 @@ function Initialize-CustomBuild($b) {
             else { $b.launchArgs = 'run "{game}" --execute' }
         }
     } else {
+        if (-not $doc) { $doc = Get-CustomDocInfo $b }
         if ($hasExe) {
             if ([string]$b.launchMode -notin @('script', 'external')) { $b.launchMode = 'exe' }
             if ([string]$b.process -ne $exeBase) { $b.process = $exeBase }
+            if (-not [string]$b.launchArgs -and $doc -and $doc.LaunchArgs) { $b.launchArgs = $doc.LaunchArgs }
         } else {
             $scriptRel = Find-CustomLaunchScript $b
+            if (-not $scriptRel -and $doc) { $scriptRel = [string]$doc.LaunchScript }
             if ($scriptRel) {
                 $b.launchMode = 'external'
                 $b.launchScript = $scriptRel
@@ -4534,8 +4737,20 @@ function Initialize-CustomBuild($b) {
         try {
             if ($engine -eq 'larp') { Sync-LarpRuntimeLibs $b }
             elseif ($engine -eq 'darner' -or $engine -eq 'victory') { Sync-VictoryRuntimeLibs $b }
+            elseif ($engine -eq 'kestrel') { Sync-KestrelRuntimeLibs $b }
             else { Sync-GenericRuntimeLibs $b }
         } catch { Add-LogT 'log.larpLibsFail' @($_.Exception.Message) }
+    }
+    if ($engine -eq 'kestrel') {
+        $knMissing = @(Get-KestrelMissingRuntime $b)
+        if ($knMissing.Count -gt 0) {
+            if (-not $script:kestrelWarned) { $script:kestrelWarned = @{} }
+            $knKey = [string]$b.name
+            if (-not $script:kestrelWarned.ContainsKey($knKey)) {
+                $script:kestrelWarned[$knKey] = $true
+                Add-LogT 'log.kestrelRuntime' @(($knMissing -join ', '))
+            }
+        }
     }
 
     $after = @{
@@ -4554,6 +4769,7 @@ function Initialize-CustomBuild($b) {
     }
     if ($changed) { Save-Config }
     if ($before.engine -ne $after.engine) { Add-LogT 'log.customProfile' @($b.name, $engine) }
+    try { Report-CustomDocMissing $b } catch { }
 }
 
 function Resolve-CustomExe($b) {
@@ -4756,6 +4972,31 @@ function Start-SelectedGame {
                 if (Test-Path -LiteralPath (Join-Path $exeDir 'fsr')) { $env:LARP_FSR_PATH = Join-Path $exeDir 'fsr' }
                 if (Test-Path -LiteralPath (Join-Path $exeDir 'dlss')) { $env:LARP_DLSS_PATH = Join-Path $exeDir 'dlss' }
             }
+            if ($b.engine -eq 'kestrel' -or $b.process -like 'kestrel*' -or [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) -like 'kestrel*') {
+                # Kestrel-Next: KN_* variables with LARP_* fallback; clear inherited overrides first.
+                foreach ($k in @(Get-ChildItem Env: -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'KN_*' -and $_.Name -notlike 'KN_AMBIENT*' })) {
+                    Remove-Item -LiteralPath ('Env:' + $k.Name) -ErrorAction SilentlyContinue
+                }
+                Remove-Item Env:VICTORY_CONFIG -ErrorAction SilentlyContinue
+                Remove-Item Env:DARNER_CONFIG -ErrorAction SilentlyContinue
+                $knRepo = Get-RepoPath $b
+                $knExeDir = Split-Path -Parent (Get-ExePath $b)
+                $env:KN_GAME_DIR = [string]$script:cfg.gameDir
+                $env:KN_CACHE_DIR = $cacheDir
+                $env:KN_DATA_DIR = $dataDir
+                $env:KN_LOG = 'info'
+                $env:KN_DISPLAY_MODE = 'borderless'
+                $env:KN_RECOMP = '1'
+                $env:KN_CONTROLS = 'mnk'
+                $env:KN_PROMPTS = 'auto'
+                foreach ($pair in @(@('KN_FSR_PATH', 'fsr'), @('KN_DLSS_PATH', 'dlss'), @('KN_XESS_PATH', 'xess'))) {
+                    $p = Join-Path $knExeDir $pair[1]
+                    if (Test-Path -LiteralPath $p) { Set-Item -Path ('Env:' + $pair[0]) -Value $p }
+                }
+                foreach ($cand in @((Join-Path $knRepo 'controls.ini'), (Join-Path $knRepo 'scripts\controls.ini'))) {
+                    if (Test-Path -LiteralPath $cand) { $env:KN_CONTROLS_INI = $cand; break }
+                }
+            }
         }
     }
     Apply-LarpLaunchOptions $b
@@ -4797,7 +5038,7 @@ function Start-SelectedGame {
         if ($argLine) {
             $argLine = $argLine.Replace('{game}', $gameExe).Replace('{gameDir}', [string]$script:cfg.gameDir).Replace('{repo}', (Get-RepoPath $b))
         }
-        if ($b.engine -in @('larp', 'victory', 'darner') -or @('larp', 'victory', 'darner') -contains [string]$b.process -or [string]$b.process -like 'victory*' -or [string]$b.process -like 'darner*') {
+        if ($b.engine -in @('larp', 'victory', 'darner', 'kestrel') -or @('larp', 'victory', 'darner', 'kestrel') -contains [string]$b.process -or [string]$b.process -like 'victory*' -or [string]$b.process -like 'darner*' -or [string]$b.process -like 'kestrel*') {
             if ($argLine -match '--console\s+\S+') {
                 $argLine = $argLine -replace '--console\s+\S+', "--console $console"
             } elseif ($argLine -match '^\s*run\b') {

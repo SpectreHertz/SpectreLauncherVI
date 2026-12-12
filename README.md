@@ -16,8 +16,9 @@ It manages the game folder, per-build settings, channels and versions, shader/pi
 | **Victory Bogdy** | `ByBogdy/victory-bogdy` | AMD | Precompiled runtime. |
 | **MiniXS** | `Androtim/MiniXS` | AMD / NVIDIA | Single executable runtime, tuned for low VRAM/RAM. |
 | **VODKA** | `skuza-oss/vodka` | NVIDIA only | Performance-oriented runtime. AMD is not supported upstream. |
+| **Kestrel-Next** | `niansi12580/kestrel-next` | AMD / NVIDIA / Intel | Custom `kn-*` engine, recognized automatically: `run "<game>" --execute`, `KN_*` paths, D3D12/upscaler runtimes. |
 
-Custom builds added from a GitHub link, a ZIP or an existing folder are inspected automatically: the launcher recognizes Darner, Victory and LARP source trees, picks the real executable from `target\release` (ignoring helpers such as `xtask.exe`), sets the correct launch arguments, `VICTORY_*`/`DARNER_*` environment, data/cache folders, save family and runtime libraries. The same repair runs whenever the build is selected or launched, so an already installed custom build with the wrong executable, process name or arguments is fixed without touching saves.
+Custom builds added from a GitHub link, a ZIP or an existing folder are inspected automatically: the launcher recognizes Darner, Victory, LARP and Kestrel-Next (`kn-*`) source trees, picks the real executable from `target\release` (ignoring helpers such as `xtask.exe`), sets the correct launch arguments, `VICTORY_*`/`DARNER_*`/`KN_*` environment, data/cache folders, save family and runtime libraries. The same repair runs whenever the build is selected or launched, so an already installed custom build with the wrong executable, process name or arguments is fixed without touching saves. As a fallback the launcher reads the repository README to infer the documented launch command, the launch script, the environment prefix and requirements (Windows SDK `dxc.exe`, .NET 8 Desktop Runtime, page file); missing prerequisites are reported in the log.
 
 ---
 
@@ -173,7 +174,7 @@ Example:
 
 ```json
 {
-  "version": "2.10.0",
+  "version": "2.10.1",
   "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."
