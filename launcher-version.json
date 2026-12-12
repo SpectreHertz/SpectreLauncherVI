@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.10.2",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/ed6687f2a3524eadf145696e5868c99387fb132c/SpectreLauncherVI-launcher.zip",
-    "sha256":  "C7184525B36B59311A7AC65A3FBBDBCE8F8AC0E70E57A8271DCEDDA5DFB11307",
-    "notes":  "LarpCity now uses GitHub again for releases and commits; existing configurations are migrated automatically from the old Gitea mirror."
+    "version":  "2.10.3",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/8631ac11e8caa8d01451f20c22bf95357639aa29/SpectreLauncherVI-launcher.zip",
+    "sha256":  "D4AD705BDFC7D7AAEFCF5B9B57B225DA655A2F18B80F51EF33C09E490652DFCC",
+    "notes":  "README sanitized: removed game executable and platform references and personal credits; added a generic disclaimer."
 }
