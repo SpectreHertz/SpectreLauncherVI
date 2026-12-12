@@ -32,7 +32,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.10.1'
+$script:appVersion = '2.10.2'
 $script:buildId = 'revictory'
 $script:initializing = $true
 $script:dragging = $false
@@ -122,10 +122,10 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 gpuVendor='amd'; gpuSwitch=$false
             }
             larpcity = [pscustomobject]@{
-                name='LarpCity'; repoUrl='https://git.larpcity.xyz/larpcity/larp'; repo='run-larpcity'
+                name='LarpCity'; repoUrl='https://github.com/larpcity/larp'; repo='run-larpcity'
                 manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'
                 home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'
-                launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; repoHost='git.larpcity.xyz'
+                launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; repoHost='github.com'; releaseHost='github.com'
                 cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='larpcity'; assetFilter='windows-amd'; forceFsr31=$false; preserveLaunch=$false
                 telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp'; saveFamily='larp'
@@ -164,21 +164,28 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
 }
 if (-not $script:cfg.builds.revictory) { $script:cfg.builds | Add-Member -NotePropertyName revictory -NotePropertyValue ([pscustomobject]@{ name='ReVIctory'; repo='builds\revictory'; manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'; cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'; launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'; updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$false }) -Force }
 if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
-if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp' }) -Force }
+if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repoUrl='https://github.com/larpcity/larp'; repoHost='github.com'; releaseHost='github.com'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp' }) -Force }
 if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory' }) -Force }
 if (-not $script:cfg.builds.minixs) { $script:cfg.builds | Add-Member -NotePropertyName minixs -NotePropertyValue ([pscustomobject]@{ name='MiniXS'; repoUrl='https://github.com/Androtim/MiniXS'; repo='run-minixs'; manifest=''; exe='MiniXS.exe'; process='MiniXS'; runtime='run-minixs'; home='run-minixs'; cache='cache'; data='data'; buildInfo='build-info-minixs.txt'; launchMode='minixs'; launchScript=''; closeScript=''; updateRepo='Androtim/MiniXS'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='minixs'; assetFilter='MiniXS.exe'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp' }) -Force }
 if (-not $script:cfg.builds.vodka) { $script:cfg.builds | Add-Member -NotePropertyName vodka -NotePropertyValue ([pscustomobject]@{ name='VODKA'; repoUrl='https://github.com/skuza-oss/vodka'; repo='run-vodka'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'; home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza-oss/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia' }) -Force }
-# LarpCity si e' spostata su git.larpcity.xyz (Gitea): aggiorna le config esistenti.
+# LarpCity is back on GitHub (releases and commits); migrate old Gitea configs.
 $lc = $script:cfg.builds.larpcity
 if ($lc) {
-    if (-not $lc.PSObject.Properties['repoHost']) { $lc | Add-Member -NotePropertyName repoHost -NotePropertyValue 'git.larpcity.xyz' -Force }
-    if (-not $lc.PSObject.Properties['repoUrl'] -or [string]$lc.repoUrl -match '(?i)github\.com/larpcity') { $lc | Add-Member -NotePropertyName repoUrl -NotePropertyValue 'https://git.larpcity.xyz/larpcity/larp' -Force }
+    if (-not $lc.PSObject.Properties['repoHost'] -or [string]$lc.repoHost -match '(?i)git\.larpcity\.xyz') {
+        $lc | Add-Member -NotePropertyName repoHost -NotePropertyValue 'github.com' -Force
+    }
+    if (-not $lc.PSObject.Properties['releaseHost'] -or [string]$lc.releaseHost -match '(?i)git\.larpcity\.xyz') {
+        $lc | Add-Member -NotePropertyName releaseHost -NotePropertyValue 'github.com' -Force
+    }
+    if (-not $lc.PSObject.Properties['repoUrl'] -or [string]$lc.repoUrl -match '(?i)git\.larpcity\.xyz') {
+        $lc | Add-Member -NotePropertyName repoUrl -NotePropertyValue 'https://github.com/larpcity/larp' -Force
+    }
     if (-not $lc.PSObject.Properties['updateRepo']) { $lc | Add-Member -NotePropertyName updateRepo -NotePropertyValue 'larpcity/larp' -Force }
 }
 $buildProps = @{
     revictory = @{ installer = 'source'; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'victory' }
     larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/iceboerg00/larp-amd'; sourceDir = 'sources\larp'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
-    larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true; savesFrom = 'larp'; saveFamily = 'larp'; repoHost = 'git.larpcity.xyz'; gpuAssets = @{ amd = 'windows-amd'; nvidia = 'windows-nvidia' }; sourceRepo = 'https://git.larpcity.xyz/larpcity/larp'; sourceDir = 'sources\larpcity'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
+    larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true; savesFrom = 'larp'; saveFamily = 'larp'; repoHost = 'github.com'; releaseHost = 'github.com'; gpuAssets = @{ amd = 'windows-amd'; nvidia = 'windows-nvidia' }; sourceRepo = 'https://github.com/larpcity/larp'; sourceDir = 'sources\larpcity'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
     bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'victory'; sourceRepo = 'https://github.com/ByBogdy/victory-bogdy'; sourceDir = 'sources\bogdy'; sourceManifest = 'runtime\Cargo.toml'; sourceBin = 'victory-amd'; sourceOutput = 'runtime\target\release\victory-amd.exe'; sourceLocked = $true }
     minixs = @{ installer = 'minixs'; assetFilter = 'MiniXS.exe'; telemetry = $false; channelSelect = $true; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/Androtim/MiniXS'; sourceDir = 'sources\minixs'; sourceManifest = 'Cargo.toml'; sourceBin = 'MiniXS'; sourceOutput = 'target\release\MiniXS.exe' }
     vodka = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'nvidia'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'nvidia'; sourceRepo = 'https://github.com/skuza-oss/vodka'; sourceDir = 'sources\vodka'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
@@ -3728,14 +3735,22 @@ function Get-ApiBase($b) {
     if ($hostName -and $hostName -notmatch '(?i)github\.com') { return "https://$hostName/api/v1" }
     return 'https://api.github.com'
 }
+function Get-ReleaseApiBase($b) {
+    $hostName = [string]$b.releaseHost
+    if ($hostName) {
+        if ($hostName -match '(?i)github\.com') { return 'https://api.github.com' }
+        return "https://$hostName/api/v1"
+    }
+    return (Get-ApiBase $b)
+}
 function Get-ReleasesUrl($b, [int]$limit = 50) {
-    $base = Get-ApiBase $b
+    $base = Get-ReleaseApiBase $b
     $repo = [string]$b.updateRepo
     if ($base -like '*github.com*') { return "$base/repos/$repo/releases?per_page=$limit" }
     return "$base/repos/$repo/releases?limit=$limit"
 }
 function Get-ReleaseTagUrl($b, [string]$tag) {
-    return "$(Get-ApiBase $b)/repos/$([string]$b.updateRepo)/releases/tags/$tag"
+    return "$(Get-ReleaseApiBase $b)/repos/$([string]$b.updateRepo)/releases/tags/$tag"
 }
 function Get-LatestRelease($b) {
     $repo = [string]$b.updateRepo

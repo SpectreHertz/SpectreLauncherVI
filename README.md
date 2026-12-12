@@ -12,7 +12,7 @@ It manages the game folder, per-build settings, channels and versions, shader/pi
 |---|---|---|---|
 | **ReVIctory** | `ReTerryDavis/ReVIctory` | AMD / NVIDIA | Main fork with the Save Pipelines & Quit fix. Source or precompiled. |
 | **LARP (AMD)** | `iceboerg00/larp-amd` | AMD | Community AMD fork, FSR 3.1 forced. |
-| **LarpCity** | `git.larpcity.xyz/larpcity/larp` | AMD / NVIDIA / Arc | Stable or pre-release/RC. Separate AMD and NVIDIA assets, convertible from the launcher. |
+| **LarpCity** | `github.com/larpcity/larp` | AMD / NVIDIA / Arc | Stable or pre-release/RC. Separate AMD and NVIDIA assets, convertible from the launcher. |
 | **Victory Bogdy** | `ByBogdy/victory-bogdy` | AMD | Precompiled runtime. |
 | **MiniXS** | `Androtim/MiniXS` | AMD / NVIDIA | Single executable runtime, tuned for low VRAM/RAM. |
 | **VODKA** | `skuza-oss/vodka` | NVIDIA only | Performance-oriented runtime. AMD is not supported upstream. |
@@ -174,7 +174,7 @@ Example:
 
 ```json
 {
-  "version": "2.10.1",
+  "version": "2.10.2",
   "url": "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/SpectreLauncherVI-launcher.zip",
   "sha256": "PUT_THE_SHA256_OF_THE_ZIP_HERE",
   "notes": "Launcher update."
