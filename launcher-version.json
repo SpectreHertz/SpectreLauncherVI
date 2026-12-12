@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.10.1",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/29c1ecea6906238c3e294485c84bab6d05e49983/SpectreLauncherVI-launcher.zip",
-    "sha256":  "2EDC25849859E28541DEF4870CE80DDCE5BEDFFFAA2FFC8D2DA01FF882E40E0E",
-    "notes":  "Kestrel-Next is detected and launched with run --execute and KN_* paths; repository README files are read for launch commands and missing prerequisites (Windows SDK/dxc, .NET 8, page file)."
+    "version":  "2.10.2",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/ed6687f2a3524eadf145696e5868c99387fb132c/SpectreLauncherVI-launcher.zip",
+    "sha256":  "C7184525B36B59311A7AC65A3FBBDBCE8F8AC0E70E57A8271DCEDDA5DFB11307",
+    "notes":  "LarpCity now uses GitHub again for releases and commits; existing configurations are migrated automatically from the old Gitea mirror."
 }
