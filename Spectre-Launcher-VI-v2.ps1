@@ -32,11 +32,15 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.10.3'
-$script:buildId = 'revictory'
+$script:appVersion = '2.11.0'
+$script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
 $script:cacheSizeCache = @{}
+$script:modLatest = @{}
+$script:modUpdatesNotified = $false
+$script:modCheckJob = $null
+$script:modCheckTimer = $null
 $script:cfg = $null
 $script:buildProc = $null
 $script:buildLog = $null
@@ -97,7 +101,7 @@ if (Test-Path -LiteralPath $configPath) {
 }
 if (-not $script:cfg -or -not $script:cfg.builds) {
     $script:cfg = [pscustomobject]@{
-        language = 'it'; selectedBuild = 'revictory'; launcherVersion = $script:appVersion
+        language = 'it'; selectedBuild = 'larpcity'; launcherVersion = $script:appVersion
         launcherUpdateUrl = 'https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/launcher-version.json'
         gameDir = ''
         bcpackPath = ''
@@ -105,13 +109,6 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
         telemetryPosition = 'top-center'
         telemetryScale = 1.0
         builds = [pscustomobject]@{
-            revictory = [pscustomobject]@{
-                name='ReVIctory'; repoUrl='https://github.com/ReTerryDavis/ReVIctory'; repo='builds\revictory'
-                manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'
-                cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'
-                launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'
-                updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$false
-            }
             larp = [pscustomobject]@{
                 name='LARP'; repoUrl='https://github.com/iceboerg00/larp-amd'; repo='builds\larp'
                 manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'
@@ -158,16 +155,25 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true
                 telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia'
             }
+            vodkardna = [pscustomobject]@{
+                name='VODKA RDNA'; repoUrl='https://github.com/VGLALALA/vodka-rdna'; repo='run-vodka-rdna'
+                manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka-rdna'
+                home='run-vodka-rdna'; cache='cache'; data='data'; buildInfo='build-info-vodka-rdna.txt'; launchMode='vodka'
+                launchScript=''; closeScript=''; updateRepo='VGLALALA/vodka-rdna'
+                cargoPackage=''; translate=$false; warm=$false; precompiled=$true
+                console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true
+                telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp'
+            }
         }
     }
     Save-Config
 }
-if (-not $script:cfg.builds.revictory) { $script:cfg.builds | Add-Member -NotePropertyName revictory -NotePropertyValue ([pscustomobject]@{ name='ReVIctory'; repo='builds\revictory'; manifest='Cargo.toml'; exe='target\release\victory.exe'; process='victory'; home='data\revictory'; cache='cache'; data='data'; buildInfo='builds\revictory\build-info.txt'; launchMode='script'; launchScript='scripts\AVVIA-REVICTORY.ps1'; closeScript='scripts\CHIUDI-REVICTORY.ps1'; updateRepo='ReTerryDavis/ReVIctory'; cargoPackage='apps\victory\Cargo.toml'; translate=$true; warm=$true; precompiled=$false }) -Force }
 if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
 if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repoUrl='https://github.com/larpcity/larp'; repoHost='github.com'; releaseHost='github.com'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp' }) -Force }
 if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory' }) -Force }
 if (-not $script:cfg.builds.minixs) { $script:cfg.builds | Add-Member -NotePropertyName minixs -NotePropertyValue ([pscustomobject]@{ name='MiniXS'; repoUrl='https://github.com/Androtim/MiniXS'; repo='run-minixs'; manifest=''; exe='MiniXS.exe'; process='MiniXS'; runtime='run-minixs'; home='run-minixs'; cache='cache'; data='data'; buildInfo='build-info-minixs.txt'; launchMode='minixs'; launchScript=''; closeScript=''; updateRepo='Androtim/MiniXS'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='minixs'; assetFilter='MiniXS.exe'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp' }) -Force }
 if (-not $script:cfg.builds.vodka) { $script:cfg.builds | Add-Member -NotePropertyName vodka -NotePropertyValue ([pscustomobject]@{ name='VODKA'; repoUrl='https://github.com/skuza-oss/vodka'; repo='run-vodka'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'; home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza-oss/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia' }) -Force }
+if (-not $script:cfg.builds.vodkardna) { $script:cfg.builds | Add-Member -NotePropertyName vodkardna -NotePropertyValue ([pscustomobject]@{ name='VODKA RDNA'; repoUrl='https://github.com/VGLALALA/vodka-rdna'; repo='run-vodka-rdna'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka-rdna'; home='run-vodka-rdna'; cache='cache'; data='data'; buildInfo='build-info-vodka-rdna.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='VGLALALA/vodka-rdna'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp' }) -Force }
 # LarpCity is back on GitHub (releases and commits); migrate old Gitea configs.
 $lc = $script:cfg.builds.larpcity
 if ($lc) {
@@ -183,12 +189,12 @@ if ($lc) {
     if (-not $lc.PSObject.Properties['updateRepo']) { $lc | Add-Member -NotePropertyName updateRepo -NotePropertyValue 'larpcity/larp' -Force }
 }
 $buildProps = @{
-    revictory = @{ installer = 'source'; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'victory' }
     larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/iceboerg00/larp-amd'; sourceDir = 'sources\larp'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
     larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true; savesFrom = 'larp'; saveFamily = 'larp'; repoHost = 'github.com'; releaseHost = 'github.com'; gpuAssets = @{ amd = 'windows-amd'; nvidia = 'windows-nvidia' }; sourceRepo = 'https://github.com/larpcity/larp'; sourceDir = 'sources\larpcity'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
     bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'victory'; sourceRepo = 'https://github.com/ByBogdy/victory-bogdy'; sourceDir = 'sources\bogdy'; sourceManifest = 'runtime\Cargo.toml'; sourceBin = 'victory-amd'; sourceOutput = 'runtime\target\release\victory-amd.exe'; sourceLocked = $true }
     minixs = @{ installer = 'minixs'; assetFilter = 'MiniXS.exe'; telemetry = $false; channelSelect = $true; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/Androtim/MiniXS'; sourceDir = 'sources\minixs'; sourceManifest = 'Cargo.toml'; sourceBin = 'MiniXS'; sourceOutput = 'target\release\MiniXS.exe' }
     vodka = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'nvidia'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'nvidia'; sourceRepo = 'https://github.com/skuza-oss/vodka'; sourceDir = 'sources\vodka'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
+    vodkardna = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'amd'; savesFrom = 'larp'; sourceRepo = 'https://github.com/VGLALALA/vodka-rdna'; sourceDir = 'sources\vodka-rdna'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
 }
 foreach ($bid in $buildProps.Keys) {
     $bb = $script:cfg.builds.$bid
@@ -197,7 +203,6 @@ foreach ($bid in $buildProps.Keys) {
         if (-not $bb.PSObject.Properties[$pk]) { $bb | Add-Member -NotePropertyName $pk -NotePropertyValue $buildProps[$bid][$pk] -Force }
     }
     if ([string]$bb.name -match ' \(AMD\)$') { $bb.name = ([string]$bb.name -replace ' \(AMD\)$', '') }
-    if ($bid -eq 'revictory') { $bb | Add-Member -NotePropertyName precompiled -NotePropertyValue $false -Force }
     # LarpCity: riallinea percorsi/filtro al vendor corrente.
     if ($bid -eq 'larpcity') {
         if ([string]$bb.gpuVendor -eq 'nvidia') {
@@ -208,6 +213,11 @@ foreach ($bid in $buildProps.Keys) {
             $bb.buildInfo = 'build-info-larpcity.txt'; $bb.assetFilter = 'windows-amd'
         }
     }
+}
+# ReVIctory is abandoned: remove it from existing configs.
+if ($script:cfg.builds.PSObject.Properties['revictory']) {
+    $script:cfg.builds.PSObject.Properties.Remove('revictory')
+    if ([string]$script:cfg.selectedBuild -eq 'revictory') { $script:cfg.selectedBuild = 'larpcity' }
 }
 $lp = $script:cfg.builds.larp
 if ($lp -and [string]$lp.sourceDir -eq 'forks-esterni\larp-amd') { $lp.sourceDir = 'sources\larp' }
@@ -221,7 +231,10 @@ $script:lang = [string]$script:cfg.language
 if ($script:lang -notin @('it','en')) { $script:lang = 'it' }
 $script:buildId = [string]$script:cfg.selectedBuild
 $names = @($script:cfg.builds.PSObject.Properties.Name)
-if ($names -notcontains $script:buildId) { $script:buildId = 'revictory' }
+if ($names -notcontains $script:buildId) {
+    if ($names -contains 'larpcity') { $script:buildId = 'larpcity' }
+    elseif ($names.Count -gt 0) { $script:buildId = [string]$names[0] }
+}
 
 # Il codice e' la fonte della versione: allinea un config rimasto indietro dopo un update.
 try {
@@ -371,7 +384,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -380,7 +393,7 @@ $script:i18n = @{
         'app.title'='Spectre Launcher VI'
         'common.yes'='Sì'; 'common.no'='No'; 'common.cancel'='Annulla'; 'common.ok'='OK'
         'header.drag'='Trascina per spostare'
-        'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Build custom'; 'nav.launch'='Opzioni avvio'; 'nav.saves'='Salvataggi'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Pipelines e Shader'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
+        'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Build custom'; 'nav.launch'='Opzioni avvio'; 'nav.optimize'='Ottimizzazione Build'; 'nav.mods'='Mods'; 'nav.saves'='Salvataggi'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Pipelines e Shader'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
         'home.title'='Avvia'; 'home.subtitle'='La build selezionata e'' pronta. Backup salvataggi e controllo aggiornamenti inclusi.'
         'home.play'='AVVIA GIOCO'; 'home.playDesc'='Avvia la build selezionata. Se il gioco e'' aperto, chiudilo prima.'
         'home.quickSetup'='Setup consigliato'; 'home.quickSetupDesc'='Rileva GPU e BCPack, seleziona LarpCity AMD/NVIDIA e prepara la build.'
@@ -392,9 +405,10 @@ $script:i18n = @{
         'home.close'='CHIUDI GIOCO'; 'home.closeDesc'='Chiude il gioco in modo sicuro (salva le pipeline).'
         'home.buildLabel'='Build'; 'home.gameLabel'='Gioco'; 'home.cacheLabel'='Cache'; 'home.backupLabel'='Backup'
         'build.title'='Seleziona build'; 'build.subtitle'='Scegli quale compatibilita'' usare. Il controllo aggiornamenti segue la build selezionata.'
-        'build.revi'='ReVIctory'; 'build.reviDesc'='Fork principale, stabile e testato. Aggiornamenti da ReTerryDavis/ReVIctory.'
+
         'build.minixsDesc'='Runtime minimale AMD/NVIDIA, pensato per VRAM e RAM basse. Release da Androtim/MiniXS.'
         'build.vodkaDesc'='Runtime VODKA (solo NVIDIA), orientato alle prestazioni. Release da skuza-oss/vodka.'
+        'build.vodkardnaDesc'='Fork AMD di VODKA per RDNA 2/3/4, con le ottimizzazioni liste di VODKA. Sperimentale, testato su RX 7900 XTX. Release da VGLALALA/vodka-rdna.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Fork community per AMD. Aggiornamenti da iceboerg00/larp-amd. Richiede il runtime LARP.'
         'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity per Windows: release stabile o pre-release/RC, con selettore AMD/NVIDIA.'
         'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: release stabile o pre-release da ByBogdy/victory-bogdy.'
@@ -524,6 +538,55 @@ $script:i18n = @{
         'opt.frameGenerator'='Frame generator'; 'opt.reflex'='NVIDIA Reflex'; 'opt.hdr'='HDR10'; 'opt.pipelineWorkers'='Pipeline workers'
         'launchOptions.none'='Nessuna opzione predefinita per questa build: usa gli argomenti extra.'
         'launchOptions.saved'='Opzioni di avvio salvate per {0}.'
+        'optimize.title'='Ottimizzazione Build'; 'optimize.desc'='Ottimizzazioni CPU/GPU e mod native per la build selezionata. Le voci non presenti nel binario restano disattivate: non forziamo flag che la build non conosce.'
+        'optimize.build'='Build: {0}'
+        'optimize.support'='{0} opzioni supportate su {1} in questa build.'
+        'optimize.missing'='Non presenti in questa build: {0}'
+        'optimize.auto'='Auto'; 'optimize.on'='On'; 'optimize.off'='Off'
+        'optimize.recommended'='Consigliato'; 'optimize.performance'='Prestazioni'; 'optimize.save'='Salva'; 'optimize.reset'='Ripristina'
+        'optimize.saved'='Ottimizzazioni salvate per {0}. Riavvia il gioco.'
+        'optimize.resetDone'='Ottimizzazioni ripristinate.'
+        'optimize.presetDone'='Profilo {0} applicato.'
+        'optimize.mods.title'='Mod native'; 'optimize.mods.desc'='La build carica i file .dll e .asi dalla cartella mods. Le mod eseguono codice sul PC: installa solo file fidati e chiudi il gioco prima di cambiarle.'
+        'optimize.mods.open'='Apri cartella mods'; 'optimize.mods.refresh'='Aggiorna elenco'
+        'optimize.mods.count'='{0} file .dll/.asi in {1} cartelle.'
+        'optimize.mods.none'='Nessuna mod .dll/.asi trovata.'
+        'optimize.mods.list'='File: {0}'
+        'optimize.mods.warn'='Le mod eseguono codice: installa solo file fidati.'
+        'optimize.group.lists'='Liste e submission (VODKA)'; 'optimize.group.cpu'='CPU e I/O'; 'optimize.group.compat'='Compatibilita e mod'
+        'optimize.opt.defer'='Liste differite'; 'optimize.opt.deferDesc'='Scrive le chiamate delle liste e le traduce su thread separati (LARP_DEFER_LISTS).'
+        'optimize.opt.thin_threads'='Thread traduzione liste'; 'optimize.opt.thin_threadsDesc'='Numero di thread che traducono le liste differite (LARP_THIN_THREADS).'
+        'optimize.opt.thin_largest'='Liste piu grandi prima'; 'optimize.opt.thin_largestDesc'='Traduce prima le liste piu pesanti (LARP_THIN_LARGEST_FIRST).'
+        'optimize.opt.submit_ahead'='Submit ahead'; 'optimize.opt.submit_aheadDesc'='Sposta le submission su un thread dedicato; richiede GPU timing (LARP_SUBMIT_AHEAD).'
+        'optimize.opt.send_as_prepared'='Invio preparato'; 'optimize.opt.send_as_preparedDesc'='Divide i batch preparati in gruppi (LARP_SEND_AS_PREPARED).'
+        'optimize.opt.coalesce_sends'='Unisci invii'; 'optimize.opt.coalesce_sendsDesc'='Unisce piu ExecuteCommandLists in un invio (LARP_COALESCE_SENDS).'
+        'optimize.opt.upload_shared'='Arena upload condivisa'; 'optimize.opt.upload_sharedDesc'='Una sola arena di upload condivisa tra i thread (LARP_UPLOAD_ARENA_SHARED).'
+        'optimize.opt.upload_ahead'='Refill upload in background'; 'optimize.opt.upload_aheadDesc'='Prepara la prossima arena di upload in background (LARP_UPLOAD_ARENA_AHEAD).'
+        'optimize.opt.upload_retain'='Mantieni heap upload'; 'optimize.opt.upload_retainDesc'='Mantiene una riserva di heap upload tra i picchi (LARP_UPLOAD_HEAP_RETAIN).'
+        'optimize.opt.heap_grow_one'='Crescita heap singola'; 'optimize.opt.heap_grow_oneDesc'='Una sola crescita heap per tipo alla volta (LARP_HEAP_GROW_ONE).'
+        'optimize.opt.async_resident'='Residenza asincrona'; 'optimize.opt.async_residentDesc'='Rende residenti le texture nuove in modo asincrono (LARP_ASYNC_RESIDENT).'
+        'optimize.opt.barrier_merge'='Unisci barrier'; 'optimize.opt.barrier_mergeDesc'='Unisce le barrier compatibili (LARP_BARRIER_MERGE).'
+        'optimize.opt.cull_first'='Cull first'; 'optimize.opt.cull_firstDesc'='Scarta prima gli oggetti non visibili (LARP_CULL_FIRST).'
+        'optimize.opt.bg_ecores'='Background su E-core'; 'optimize.opt.bg_ecoresDesc'='Sposta il lavoro di background sui core efficienti (LARP_BG_ECORES).'
+        'optimize.opt.priority_boost'='Boost priorita'; 'optimize.opt.priority_boostDesc'='Alza la priorita dei thread del gioco (LARP_PRIORITY_BOOST).'
+        'optimize.opt.cores'='Core CPU'; 'optimize.opt.coresDesc'='Affinita dei thread del gioco (LARP_CORES): fast, free, title o ccd.'
+        'optimize.opt.subrender'='Worker subrender'; 'optimize.opt.subrenderDesc'='Thread di registrazione parallela (LARP_SUBRENDER_WORKERS); auto usa il massimo.'
+        'optimize.opt.dstorage'='Worker DirectStorage'; 'optimize.opt.dstorageDesc'='Thread di decompressione DirectStorage (LARP_DSTORAGE_WORKERS); auto usa il limite RAM.'
+        'optimize.opt.native_mods'='Mod native'; 'optimize.opt.native_modsDesc'='Auto lascia il default. On carica le mod (LARP_NO_MODS=0), Off le disattiva (LARP_NO_MODS=1).'
+        'optimize.opt.weather_fix'='Fix meteo'; 'optimize.opt.weather_fixDesc'='Corregge il meteo/atmosfera (LARP_WEATHER_FIX).'
+        'optimize.opt.first_person'='Prima persona'; 'optimize.opt.first_personDesc'='Vista in prima persona su on foot e veicoli (LARP_FIRST_PERSON).'
+        'optimize.opt.one_queue'='Una coda (diagnostica)'; 'optimize.opt.one_queueDesc'='Esegue le submission compute sulla coda grafica (LARP_ONE_QUEUE). Solo diagnostica: puo ridurre gli FPS.'
+        'optimize.opt.ultrawide'='Ultrawide'; 'optimize.opt.ultrawideDesc'='Abilita VI-Ultrawide se la build lo include (LARP_ULTRAWIDE).'
+        'mods.title'='Mods'; 'mods.desc'='Mod selezionate da PortWatch. Il launcher installa e aggiorna i file nella cartella mods della build; gli aggiornamenti vengono controllati all''avvio.'
+        'mods.refresh'='Controlla aggiornamenti'; 'mods.openFolder'='Apri cartella mods'
+        'mods.install'='Installa'; 'mods.update'='Aggiorna'; 'mods.installed'='Installata {0}'; 'mods.notInstalled'='Non installata'; 'mods.updateAvailable'='Aggiornamento {0} disponibile'; 'mods.upToDate'='Aggiornata'; 'mods.repo'='Repository'; 'mods.openTool'='Apri patch'
+        'mods.checking'='Controllo aggiornamenti...'; 'mods.noRelease'='Nessuna release trovata'; 'mods.installDone'='{0} installata ({1}).'; 'mods.updateDone'='{0} aggiornata a {1}.'; 'mods.closeGame'='Chiudi il gioco prima di installare o aggiornare una mod.'; 'mods.error'='Mod non installata: {0}'; 'mods.updatesAvailable'='{0} mod da aggiornare.'; 'mods.open'='Apri Mods'
+        'mods.cat.achievements'='Achievement'; 'mods.cat.camera'='Camera'; 'mods.cat.fix'='Fix / Tool'
+        'mods.localAchievements'='Local Achievements'; 'mods.localAchievementsDesc'='Obiettivi locali con notifiche e lista F7. Nessun account o rete.'
+        'mods.fpDrivecam'='fp-drivecam'; 'mods.fpDrivecamDesc'='Camera in prima persona dinamica per auto, moto, barche e aerei.'
+        'mods.simPatch'='VODKA Simulation Patch'; 'mods.simPatchDesc'='Alza il limite del passo di simulazione quando gli FPS sono bassi. Non aumenta gli FPS.'
+        'mods.requiresRuntime'='Seleziona una build LARP/VODKA con una cartella mods.'
+        'mods.notSupported'='Questa build non carica mod dalla cartella mods. Seleziona LarpCity, LARP o VODKA.'
         'launcher.folder'='Apri cartella launcher'; 'launcher.folderDesc'='Apre la cartella con script e configurazione.'
         'launcher.logs'='Apri cartella log'; 'launcher.logsDesc'='Apre i log della build selezionata.'
         'launcher.diagnostics'='Esporta diagnostica'; 'launcher.diagnosticsDesc'='Crea uno ZIP con configurazione, log e build info.'
@@ -705,7 +768,7 @@ $script:i18n = @{
         'app.title'='Spectre Launcher VI'
         'common.yes'='Yes'; 'common.no'='No'; 'common.cancel'='Cancel'; 'common.ok'='OK'
         'header.drag'='Drag to move'
-        'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Pipelines & Shaders'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
+        'nav.home'='Home'; 'nav.build'='Build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.optimize'='Build Optimization'; 'nav.mods'='Mods'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Pipelines & Shaders'; 'nav.patch'='Patch'; 'nav.launcher'='Launcher'
         'home.title'='Launch'; 'home.subtitle'='The selected build is ready. Save backup and update check included.'
         'home.play'='LAUNCH GAME'; 'home.playDesc'='Starts the selected build. If the game is open, close it first.'
         'home.quickSetup'='Recommended setup'; 'home.quickSetupDesc'='Detects GPU and BCPack, selects LarpCity AMD/NVIDIA and prepares the build.'
@@ -717,9 +780,10 @@ $script:i18n = @{
         'home.close'='CLOSE GAME'; 'home.closeDesc'='Closes the game safely (saves pipelines).'
         'home.buildLabel'='Build'; 'home.gameLabel'='Game'; 'home.cacheLabel'='Cache'; 'home.backupLabel'='Backup'
         'build.title'='Select build'; 'build.subtitle'='Choose which compatibility layer to use. The update check follows the selected build.'
-        'build.revi'='ReVIctory'; 'build.reviDesc'='Main fork, stable and tested. Updates from ReTerryDavis/ReVIctory.'
+
         'build.minixsDesc'='Minimal AMD/NVIDIA runtime for low VRAM and RAM. Releases from Androtim/MiniXS.'
         'build.vodkaDesc'='VODKA runtime (NVIDIA only), performance oriented. Releases from skuza-oss/vodka.'
+        'build.vodkardnaDesc'='AMD fork of VODKA for RDNA 2/3/4, with VODKA list optimizations. Experimental, tested on RX 7900 XTX. Releases from VGLALALA/vodka-rdna.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Community AMD fork. Updates from iceboerg00/larp-amd. Requires the LARP runtime.'
         'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity for Windows: stable or pre-release/RC, with an AMD/NVIDIA selector.'
         'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: stable or pre-release from ByBogdy/victory-bogdy.'
@@ -849,6 +913,55 @@ $script:i18n = @{
         'opt.frameGenerator'='Frame generator'; 'opt.reflex'='NVIDIA Reflex'; 'opt.hdr'='HDR10'; 'opt.pipelineWorkers'='Pipeline workers'
         'launchOptions.none'='No built-in options for this build: use the extra arguments.'
         'launchOptions.saved'='Launch options saved for {0}.'
+        'optimize.title'='Build Optimization'; 'optimize.desc'='CPU/GPU optimizations and native mods for the selected build. Options missing from the binary stay disabled: we never force flags the build does not know.'
+        'optimize.build'='Build: {0}'
+        'optimize.support'='{0} of {1} options supported by this build.'
+        'optimize.missing'='Not present in this build: {0}'
+        'optimize.auto'='Auto'; 'optimize.on'='On'; 'optimize.off'='Off'
+        'optimize.recommended'='Recommended'; 'optimize.performance'='Performance'; 'optimize.save'='Save'; 'optimize.reset'='Reset'
+        'optimize.saved'='Build optimizations saved for {0}. Restart the game.'
+        'optimize.resetDone'='Build optimizations reset.'
+        'optimize.presetDone'='Profile {0} applied.'
+        'optimize.mods.title'='Native mods'; 'optimize.mods.desc'='The build loads .dll and .asi files from the mods folder. Mods run code on your PC: only install trusted files and close the game before changing them.'
+        'optimize.mods.open'='Open mods folder'; 'optimize.mods.refresh'='Refresh list'
+        'optimize.mods.count'='{0} .dll/.asi files in {1} folders.'
+        'optimize.mods.none'='No .dll/.asi mods found.'
+        'optimize.mods.list'='Files: {0}'
+        'optimize.mods.warn'='Mods run code: only install trusted files.'
+        'optimize.group.lists'='Lists & submission (VODKA)'; 'optimize.group.cpu'='CPU & I/O'; 'optimize.group.compat'='Compatibility & mods'
+        'optimize.opt.defer'='Deferred lists'; 'optimize.opt.deferDesc'='Writes list calls down and translates them on separate threads (LARP_DEFER_LISTS).'
+        'optimize.opt.thin_threads'='List translation threads'; 'optimize.opt.thin_threadsDesc'='Threads translating deferred lists (LARP_THIN_THREADS).'
+        'optimize.opt.thin_largest'='Largest lists first'; 'optimize.opt.thin_largestDesc'='Translates the heaviest lists first (LARP_THIN_LARGEST_FIRST).'
+        'optimize.opt.submit_ahead'='Submit ahead'; 'optimize.opt.submit_aheadDesc'='Moves submissions to a dedicated thread; requires GPU timing (LARP_SUBMIT_AHEAD).'
+        'optimize.opt.send_as_prepared'='Send as prepared'; 'optimize.opt.send_as_preparedDesc'='Splits prepared batches into groups (LARP_SEND_AS_PREPARED).'
+        'optimize.opt.coalesce_sends'='Coalesce sends'; 'optimize.opt.coalesce_sendsDesc'='Batches multiple ExecuteCommandLists into one submission (LARP_COALESCE_SENDS).'
+        'optimize.opt.upload_shared'='Shared upload arenas'; 'optimize.opt.upload_sharedDesc'='One upload arena shared by the threads (LARP_UPLOAD_ARENA_SHARED).'
+        'optimize.opt.upload_ahead'='Background upload refill'; 'optimize.opt.upload_aheadDesc'='Prepares the next upload arena in the background (LARP_UPLOAD_ARENA_AHEAD).'
+        'optimize.opt.upload_retain'='Retain upload heap'; 'optimize.opt.upload_retainDesc'='Keeps a bounded upload heap reserve across bursts (LARP_UPLOAD_HEAP_RETAIN).'
+        'optimize.opt.heap_grow_one'='One heap grow at a time'; 'optimize.opt.heap_grow_oneDesc'='Only one heap creation per kind at a time (LARP_HEAP_GROW_ONE).'
+        'optimize.opt.async_resident'='Async residency'; 'optimize.opt.async_residentDesc'='Makes new read-only textures resident asynchronously (LARP_ASYNC_RESIDENT).'
+        'optimize.opt.barrier_merge'='Merge barriers'; 'optimize.opt.barrier_mergeDesc'='Merges compatible barriers (LARP_BARRIER_MERGE).'
+        'optimize.opt.cull_first'='Cull first'; 'optimize.opt.cull_firstDesc'='Culls invisible objects earlier (LARP_CULL_FIRST).'
+        'optimize.opt.bg_ecores'='Background on E-cores'; 'optimize.opt.bg_ecoresDesc'='Moves background work to efficiency cores (LARP_BG_ECORES).'
+        'optimize.opt.priority_boost'='Priority boost'; 'optimize.opt.priority_boostDesc'='Raises the game threads priority (LARP_PRIORITY_BOOST).'
+        'optimize.opt.cores'='CPU cores'; 'optimize.opt.coresDesc'='Game thread affinity (LARP_CORES): fast, free, title or ccd.'
+        'optimize.opt.subrender'='Subrender workers'; 'optimize.opt.subrenderDesc'='Parallel recording threads (LARP_SUBRENDER_WORKERS); auto uses the maximum.'
+        'optimize.opt.dstorage'='DirectStorage workers'; 'optimize.opt.dstorageDesc'='DirectStorage decompression threads (LARP_DSTORAGE_WORKERS); auto uses the RAM cap.'
+        'optimize.opt.native_mods'='Native mods'; 'optimize.opt.native_modsDesc'='Auto keeps the default. On loads mods (LARP_NO_MODS=0), Off disables them (LARP_NO_MODS=1).'
+        'optimize.opt.weather_fix'='Weather fix'; 'optimize.opt.weather_fixDesc'='Fixes weather/atmosphere rendering (LARP_WEATHER_FIX).'
+        'optimize.opt.first_person'='First person'; 'optimize.opt.first_personDesc'='First-person view on foot and in vehicles (LARP_FIRST_PERSON).'
+        'optimize.opt.one_queue'='One queue (diagnostic)'; 'optimize.opt.one_queueDesc'='Runs compute submissions on the graphics queue (LARP_ONE_QUEUE). Diagnostic only: may lower FPS.'
+        'optimize.opt.ultrawide'='Ultrawide'; 'optimize.opt.ultrawideDesc'='Enables VI-Ultrawide when the build includes it (LARP_ULTRAWIDE).'
+        'mods.title'='Mods'; 'mods.desc'='Curated mods from PortWatch. The launcher installs and updates files in the build mods folder; updates are checked at startup.'
+        'mods.refresh'='Check updates'; 'mods.openFolder'='Open mods folder'
+        'mods.install'='Install'; 'mods.update'='Update'; 'mods.installed'='Installed {0}'; 'mods.notInstalled'='Not installed'; 'mods.updateAvailable'='Update {0} available'; 'mods.upToDate'='Up to date'; 'mods.repo'='Repository'; 'mods.openTool'='Open patch'
+        'mods.checking'='Checking updates...'; 'mods.noRelease'='No release found'; 'mods.installDone'='{0} installed ({1}).'; 'mods.updateDone'='{0} updated to {1}.'; 'mods.closeGame'='Close the game before installing or updating a mod.'; 'mods.error'='Mod not installed: {0}'; 'mods.updatesAvailable'='{0} mod update(s) available.'; 'mods.open'='Open Mods'
+        'mods.cat.achievements'='Achievements'; 'mods.cat.camera'='Camera'; 'mods.cat.fix'='Fix / Tool'
+        'mods.localAchievements'='Local Achievements'; 'mods.localAchievementsDesc'='Local achievements with notices and an F7 list. No account or network.'
+        'mods.fpDrivecam'='fp-drivecam'; 'mods.fpDrivecamDesc'='Dynamic first-person camera for cars, bikes, boats and aircraft.'
+        'mods.simPatch'='VODKA Simulation Patch'; 'mods.simPatchDesc'='Raises the simulation-step cap at low FPS. It does not increase FPS.'
+        'mods.requiresRuntime'='Select a LARP/VODKA build with a mods folder.'
+        'mods.notSupported'='This build does not load mods from the mods folder. Select LarpCity, LARP or VODKA.'
         'launcher.folder'='Open launcher folder'; 'launcher.folderDesc'='Opens the folder with scripts and configuration.'
         'launcher.logs'='Open logs folder'; 'launcher.logsDesc'='Opens the selected build logs.'
         'launcher.diagnostics'='Export diagnostics'; 'launcher.diagnosticsDesc'='Creates a ZIP with configuration, logs and build info.'
@@ -1609,6 +1722,8 @@ function Apply-Language([string]$lang) {
     Update-Status
     try { Refresh-LogView } catch { }
     try { Refresh-SaveSummary } catch { }
+    try { if ($ui.PageOptimize -and $ui.PageOptimize.Visibility -eq 'Visible') { Refresh-OptimizePage } } catch { }
+    try { if ($ui.PageMods -and $ui.PageMods.Visibility -eq 'Visible') { Refresh-ModsPage } } catch { }
     try { Update-DefaultBuildList } catch { }
     try { Refresh-LaunchOptions } catch { }
 }
@@ -2084,6 +2199,753 @@ function Reset-LaunchOptions {
     Refresh-LaunchOptions
 }
 
+# ----- Build optimization (vendor-neutral VODKA-style flags + native mods) -----
+function Get-OptimizeOptionDefs($b) {
+    return @(
+        @{ id='defer_lists'; env='LARP_DEFER_LISTS'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.defer'; desc='optimize.opt.deferDesc' },
+        @{ id='thin_threads'; env='LARP_THIN_THREADS'; group='optimize.group.lists'; kind='choice'; choices=@('auto','2','4','6','8','12','16'); default='auto'; title='optimize.opt.thin_threads'; desc='optimize.opt.thin_threadsDesc' },
+        @{ id='thin_largest'; env='LARP_THIN_LARGEST_FIRST'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.thin_largest'; desc='optimize.opt.thin_largestDesc' },
+        @{ id='submit_ahead'; env='LARP_SUBMIT_AHEAD'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.submit_ahead'; desc='optimize.opt.submit_aheadDesc' },
+        @{ id='send_as_prepared'; env='LARP_SEND_AS_PREPARED'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.send_as_prepared'; desc='optimize.opt.send_as_preparedDesc' },
+        @{ id='coalesce_sends'; env='LARP_COALESCE_SENDS'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.coalesce_sends'; desc='optimize.opt.coalesce_sendsDesc' },
+        @{ id='upload_shared'; env='LARP_UPLOAD_ARENA_SHARED'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.upload_shared'; desc='optimize.opt.upload_sharedDesc' },
+        @{ id='upload_ahead'; env='LARP_UPLOAD_ARENA_AHEAD'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.upload_ahead'; desc='optimize.opt.upload_aheadDesc' },
+        @{ id='upload_retain'; env='LARP_UPLOAD_HEAP_RETAIN'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.upload_retain'; desc='optimize.opt.upload_retainDesc' },
+        @{ id='heap_grow_one'; env='LARP_HEAP_GROW_ONE'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.heap_grow_one'; desc='optimize.opt.heap_grow_oneDesc' },
+        @{ id='async_resident'; env='LARP_ASYNC_RESIDENT'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.async_resident'; desc='optimize.opt.async_residentDesc' },
+        @{ id='barrier_merge'; env='LARP_BARRIER_MERGE'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.barrier_merge'; desc='optimize.opt.barrier_mergeDesc' },
+        @{ id='cull_first'; env='LARP_CULL_FIRST'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.cull_first'; desc='optimize.opt.cull_firstDesc' },
+        @{ id='bg_ecores'; env='LARP_BG_ECORES'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.bg_ecores'; desc='optimize.opt.bg_ecoresDesc' },
+        @{ id='priority_boost'; env='LARP_PRIORITY_BOOST'; group='optimize.group.lists'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.priority_boost'; desc='optimize.opt.priority_boostDesc' },
+        @{ id='cores'; env='LARP_CORES'; group='optimize.group.cpu'; kind='choice'; choices=@('auto','fast','free','title','ccd'); default='auto'; title='optimize.opt.cores'; desc='optimize.opt.coresDesc' },
+        @{ id='subrender'; env='LARP_SUBRENDER_WORKERS'; group='optimize.group.cpu'; kind='choice'; choices=@('auto','5','6','7','8'); default='auto'; title='optimize.opt.subrender'; desc='optimize.opt.subrenderDesc' },
+        @{ id='dstorage'; env='LARP_DSTORAGE_WORKERS'; group='optimize.group.cpu'; kind='choice'; choices=@('auto','4','6','8','12','16','24'); default='auto'; title='optimize.opt.dstorage'; desc='optimize.opt.dstorageDesc' },
+        @{ id='native_mods'; env='LARP_NO_MODS'; group='optimize.group.compat'; kind='tristate'; default='auto'; on='0'; off='1'; title='optimize.opt.native_mods'; desc='optimize.opt.native_modsDesc' },
+        @{ id='weather_fix'; env='LARP_WEATHER_FIX'; group='optimize.group.compat'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.weather_fix'; desc='optimize.opt.weather_fixDesc' },
+        @{ id='first_person'; env='LARP_FIRST_PERSON'; group='optimize.group.compat'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.first_person'; desc='optimize.opt.first_personDesc' },
+        @{ id='one_queue'; env='LARP_ONE_QUEUE'; group='optimize.group.compat'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.one_queue'; desc='optimize.opt.one_queueDesc' },
+        @{ id='ultrawide'; env='LARP_ULTRAWIDE'; group='optimize.group.compat'; kind='tristate'; default='auto'; on='1'; off='0'; title='optimize.opt.ultrawide'; desc='optimize.opt.ultrawideDesc' }
+    )
+}
+
+function Get-LarpExeCapabilities($b) {
+    if (-not $b) { return @{} }
+    $exe = Get-ExePath $b
+    if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { return @{} }
+    $item = $null
+    try { $item = Get-Item -LiteralPath $exe -ErrorAction Stop } catch { }
+    $stamp = if ($item) { '{0}|{1}|{2}' -f $exe, $item.LastWriteTimeUtc.Ticks, $item.Length } else { [string]$exe }
+    if ($script:larpCapabilities -and $script:larpCapabilities.Stamp -eq $stamp) { return $script:larpCapabilities.Map }
+    $map = @{}
+    $names = @(
+        'LARP_DEFER_LISTS','LARP_THIN_THREADS','LARP_THIN_LARGEST_FIRST','LARP_SUBMIT_AHEAD',
+        'LARP_SEND_AS_PREPARED','LARP_COALESCE_SENDS','LARP_UPLOAD_ARENA_SHARED','LARP_UPLOAD_ARENA_AHEAD',
+        'LARP_UPLOAD_HEAP_RETAIN','LARP_HEAP_GROW_ONE','LARP_ASYNC_RESIDENT','LARP_BARRIER_MERGE',
+        'LARP_CULL_FIRST','LARP_BG_ECORES','LARP_PRIORITY_BOOST','LARP_CORES','LARP_SUBRENDER_WORKERS',
+        'LARP_DSTORAGE_WORKERS','LARP_NO_MODS','LARP_WEATHER_FIX','LARP_FIRST_PERSON','LARP_ONE_QUEUE','LARP_ULTRAWIDE'
+    )
+    try {
+        $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($exe))
+        foreach ($name in $names) {
+            if ($text.IndexOf([string]$name, [System.StringComparison]::Ordinal) -ge 0) { $map[[string]$name] = $true }
+        }
+    } catch { }
+    $script:larpCapabilities = @{ Stamp = $stamp; Map = $map }
+    return $map
+}
+
+function Test-LarpOptimizeSupport($b, $def) {
+    if (-not $def) { return $false }
+    $caps = Get-LarpExeCapabilities $b
+    return [bool]$caps[[string]$def.env]
+}
+
+function Get-OptimizeValue($b, $def) {
+    if ($b -and $b.launchOptions) {
+        $p = $b.launchOptions.PSObject.Properties[[string]$def.id]
+        if ($p -and $p.Value) {
+            $v = [string]$p.Value.value
+            if ($v) { return $v }
+        }
+    }
+    return [string]$def.default
+}
+
+function Set-OptimizeValue($b, $def, [string]$value) {
+    if (-not $b) { return }
+    if (-not $b.launchOptions) {
+        $b | Add-Member -NotePropertyName launchOptions -NotePropertyValue ([pscustomobject]@{}) -Force
+    }
+    $obj = [pscustomobject]@{ enabled = ($value -ne 'auto'); value = $value }
+    $b.launchOptions | Add-Member -NotePropertyName ([string]$def.id) -NotePropertyValue $obj -Force
+}
+
+function Convert-OptimizeEnvValue($def, [string]$value) {
+    if (-not $value -or $value -eq 'auto') { return $null }
+    if ([string]$def.kind -eq 'tristate') {
+        if ($value -eq 'on') { return [string]$def.on }
+        if ($value -eq 'off') { return [string]$def.off }
+        return $null
+    }
+    return [string]$value
+}
+
+function Get-OptimizeEnvMap($b) {
+    $map = @{}
+    foreach ($def in @(Get-OptimizeOptionDefs $b)) {
+        if (-not (Test-LarpOptimizeSupport $b $def)) { continue }
+        $v = Convert-OptimizeEnvValue $def (Get-OptimizeValue $b $def)
+        if ($null -ne $v) { $map[[string]$def.env] = $v }
+    }
+    return $map
+}
+
+function Apply-OptimizeUserEnv($b) {
+    if (-not $b) { return }
+    $rt = Get-RuntimePath $b
+    if (-not $rt) { return }
+    if (-not (Test-Path -LiteralPath (Join-Path $rt 'bin\launch.ps1'))) { return }
+    $path = Join-Path $rt 'user.env'
+    $begin = '# >>> SPECTRE_BUILD_OPTIMIZATION'
+    $end = '# <<< SPECTRE_BUILD_OPTIMIZATION'
+    $lines = New-Object System.Collections.Generic.List[string]
+    if (Test-Path -LiteralPath $path) {
+        foreach ($l in @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue)) { [void]$lines.Add([string]$l) }
+    }
+    $out = New-Object System.Collections.Generic.List[string]
+    $skip = $false
+    foreach ($l in $lines) {
+        $t = ([string]$l).Trim()
+        if ($t -eq $begin) { $skip = $true; continue }
+        if ($t -eq $end) { $skip = $false; continue }
+        if (-not $skip) { [void]$out.Add([string]$l) }
+    }
+    $envMap = Get-OptimizeEnvMap $b
+    if ($envMap.Count -gt 0) {
+        if ($out.Count -gt 0 -and ([string]$out[$out.Count - 1]).Trim() -ne '') { [void]$out.Add('') }
+        [void]$out.Add($begin)
+        foreach ($key in @($envMap.Keys | Sort-Object)) { [void]$out.Add(('{0}={1}' -f $key, $envMap[$key])) }
+        [void]$out.Add($end)
+    }
+    if ($out.Count -eq 0 -and -not (Test-Path -LiteralPath $path)) { return }
+    [System.IO.File]::WriteAllLines($path, [string[]]$out, (New-Object System.Text.UTF8Encoding($true)))
+}
+
+function Get-LarpModsFolders($b) {
+    $dirs = New-Object System.Collections.Generic.List[string]
+    $rt = Get-RuntimePath $b
+    if ($rt) { [void]$dirs.Add((Join-Path $rt 'mods')) }
+    try {
+        $exe = Get-ExePath $b
+        if ($exe) {
+            $d = Split-Path -Parent $exe
+            if ($d) { [void]$dirs.Add((Join-Path $d 'mods')) }
+        }
+    } catch { }
+    if ($env:LOCALAPPDATA) { [void]$dirs.Add((Join-Path $env:LOCALAPPDATA 'larp\mods')) }
+    $seen = @{}
+    $out = @()
+    foreach ($d in $dirs) {
+        $k = ([string]$d).ToLowerInvariant()
+        if (-not $seen.ContainsKey($k)) { $seen[$k] = $true; $out += [string]$d }
+    }
+    return $out
+}
+
+function Get-LarpModsInfo($b) {
+    $folders = @(Get-LarpModsFolders $b)
+    $files = @()
+    foreach ($d in $folders) {
+        if (Test-Path -LiteralPath $d) {
+            $files += @(Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.dll', '.asi') })
+        }
+    }
+    return @{ Folders = $folders; Files = $files }
+}
+
+function Refresh-OptimizeMods {
+    if (-not $ui.TxtOptimizeMods) { return }
+    $b = Get-Build
+    $info = Get-LarpModsInfo $b
+    $count = @($info.Files).Count
+    $folders = @($info.Folders).Count
+    $ui.TxtOptimizeMods.Text = ((T 'optimize.mods.count') -f $count, $folders)
+    if ($count -gt 0) {
+        $names = @($info.Files | Select-Object -First 20 | ForEach-Object { $_.Name })
+        $more = if ($count -gt 20) { ' ...' } else { '' }
+        $ui.TxtOptimizeModsList.Text = ((T 'optimize.mods.list') -f (($names -join ', ') + $more)) + "`n" + (T 'optimize.mods.warn')
+    } else {
+        $ui.TxtOptimizeModsList.Text = (T 'optimize.mods.none')
+    }
+}
+
+function Refresh-OptimizePage {
+    if (-not $ui.PnlOptimize) { return }
+    $ui.PnlOptimize.Children.Clear()
+    $script:optimizeRows = @()
+    $b = Get-Build
+    if (-not $b) { return }
+    $defs = @(Get-OptimizeOptionDefs $b)
+    $supported = @($defs | Where-Object { Test-LarpOptimizeSupport $b $_ })
+    $missing = @($defs | Where-Object { -not (Test-LarpOptimizeSupport $b $_) })
+    if ($ui.TxtOptimizeBuild) { $ui.TxtOptimizeBuild.Text = ((T 'optimize.build') -f $b.name) }
+    if ($ui.TxtOptimizeSupport) { $ui.TxtOptimizeSupport.Text = ((T 'optimize.support') -f $supported.Count, $defs.Count) }
+    $lastGroup = ''
+    foreach ($def in $supported) {
+        $groupLabel = T ([string]$def.group)
+        if ($groupLabel -and $groupLabel -ne $lastGroup) {
+            $h = New-Object System.Windows.Controls.TextBlock
+            $h.Text = $groupLabel
+            $h.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FFB15C')
+            $h.FontFamily = 'Segoe UI'
+            $h.FontSize = 11
+            $h.FontWeight = 'Bold'
+            $h.Margin = '0,8,0,4'
+            [void]$ui.PnlOptimize.Children.Add($h)
+            $lastGroup = $groupLabel
+        }
+        $row = New-Object System.Windows.Controls.Border
+        $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#99110E1F')
+        $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#22FFFFFF')
+        $row.BorderThickness = '1'
+        $row.CornerRadius = '8'
+        $row.Padding = '12,8'
+        $row.Margin = '0,0,0,6'
+        $grid = New-Object System.Windows.Controls.Grid
+        $c1 = New-Object System.Windows.Controls.ColumnDefinition
+        $c2 = New-Object System.Windows.Controls.ColumnDefinition
+        $c2.Width = [System.Windows.GridLength]::Auto
+        $grid.ColumnDefinitions.Add($c1)
+        $grid.ColumnDefinitions.Add($c2)
+        $left = New-Object System.Windows.Controls.StackPanel
+        $lab = New-Object System.Windows.Controls.TextBlock
+        $lab.Text = T ([string]$def.title)
+        $lab.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
+        $lab.FontFamily = 'Segoe UI'
+        $lab.FontSize = 12
+        $lab.FontWeight = 'SemiBold'
+        $lab.TextWrapping = 'Wrap'
+        [void]$left.Children.Add($lab)
+        $desc = New-Object System.Windows.Controls.TextBlock
+        $desc.Text = T ([string]$def.desc)
+        $desc.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+        $desc.FontFamily = 'Segoe UI'
+        $desc.FontSize = 10.5
+        $desc.TextWrapping = 'Wrap'
+        $desc.Margin = '0,2,0,0'
+        [void]$left.Children.Add($desc)
+        [System.Windows.Controls.Grid]::SetColumn($left, 0)
+        [void]$grid.Children.Add($left)
+        $inp = New-Object System.Windows.Controls.ComboBox
+        $inp.Style = $win.FindResource('Combo')
+        $inp.Width = 190
+        $inp.VerticalAlignment = 'Center'
+        $vals = if ([string]$def.kind -eq 'tristate') { @('auto', 'on', 'off') } else { @($def.choices) }
+        foreach ($v in $vals) {
+            $label = if ($v -eq 'auto') { T 'optimize.auto' } elseif ($v -eq 'on') { T 'optimize.on' } elseif ($v -eq 'off') { T 'optimize.off' } else { [string]$v }
+            [void]$inp.Items.Add($label)
+        }
+        $cur = [string](Get-OptimizeValue $b $def)
+        $idx = [Array]::IndexOf([string[]]$vals, $cur)
+        if ($idx -lt 0) { $idx = 0 }
+        $inp.SelectedIndex = $idx
+        [System.Windows.Controls.Grid]::SetColumn($inp, 1)
+        [void]$grid.Children.Add($inp)
+        $row.Child = $grid
+        [void]$ui.PnlOptimize.Children.Add($row)
+        $script:optimizeRows += @{ Def = $def; Values = $vals; Combo = $inp }
+    }
+    if ($missing.Count -gt 0) {
+        $t = New-Object System.Windows.Controls.TextBlock
+        $t.Text = ((T 'optimize.missing') -f (($missing | ForEach-Object { $_.env }) -join ', '))
+        $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+        $t.FontFamily = 'Segoe UI'
+        $t.FontSize = 10.5
+        $t.TextWrapping = 'Wrap'
+        $t.Margin = '4,8,0,0'
+        [void]$ui.PnlOptimize.Children.Add($t)
+    }
+    Refresh-OptimizeMods
+}
+
+function Save-OptimizePage {
+    $b = Get-Build
+    if (-not $b) { return }
+    if (-not $script:optimizeRows) { Refresh-OptimizePage }
+    foreach ($row in @($script:optimizeRows)) {
+        $idx = [int]$row.Combo.SelectedIndex
+        if ($idx -lt 0) { $idx = 0 }
+        if ($idx -ge @($row.Values).Count) { $idx = 0 }
+        Set-OptimizeValue $b $row.Def ([string]$row.Values[$idx])
+    }
+    Apply-OptimizeUserEnv $b
+    Save-Config
+    $msg = (T 'optimize.saved') -f $b.name
+    if ($ui.TxtOptimizeStatus) { $ui.TxtOptimizeStatus.Text = $msg }
+    Refresh-OptimizePage
+    Show-Notification (T 'app.title') $msg 'success' 5
+}
+
+function Reset-OptimizePage {
+    $b = Get-Build
+    if (-not $b) { return }
+    foreach ($def in @(Get-OptimizeOptionDefs $b)) { Set-OptimizeValue $b $def 'auto' }
+    Apply-OptimizeUserEnv $b
+    Save-Config
+    if ($ui.TxtOptimizeStatus) { $ui.TxtOptimizeStatus.Text = (T 'optimize.resetDone') }
+    Refresh-OptimizePage
+}
+
+function Apply-OptimizePreset([string]$name) {
+    $b = Get-Build
+    if (-not $b) { return }
+    foreach ($def in @(Get-OptimizeOptionDefs $b)) {
+        $value = 'auto'
+        if ((Test-LarpOptimizeSupport $b $def)) {
+            if ($name -eq 'performance') {
+                switch ([string]$def.id) {
+                    'cores' { $value = 'auto' }
+                    'subrender' { $value = 'auto' }
+                    'dstorage' { $value = 'auto' }
+                    'submit_ahead' { $value = 'auto' }
+                    'one_queue' { $value = 'auto' }
+                    'native_mods' { $value = 'auto' }
+                    'weather_fix' { $value = 'auto' }
+                    'first_person' { $value = 'auto' }
+                    'ultrawide' { $value = 'auto' }
+                    default { $value = 'on' }
+                }
+            } elseif ($name -eq 'recommended') {
+                switch ([string]$def.id) {
+                    'cores' { $value = 'fast' }
+                    'weather_fix' { $value = 'on' }
+                }
+            }
+        }
+        Set-OptimizeValue $b $def $value
+    }
+    Apply-OptimizeUserEnv $b
+    Save-Config
+    $label = if ($name -eq 'performance') { T 'optimize.performance' } else { T 'optimize.recommended' }
+    $msg = (T 'optimize.presetDone') -f $label
+    if ($ui.TxtOptimizeStatus) { $ui.TxtOptimizeStatus.Text = $msg }
+    Refresh-OptimizePage
+    Show-Notification (T 'app.title') $msg 'success' 5
+}
+
+function Open-LarpModsFolder {
+    $b = Get-Build
+    if (-not $b) { return }
+    $rt = Get-RuntimePath $b
+    if (-not $rt) { return }
+    $dir = Join-Path $rt 'mods'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    Start-Process explorer.exe $dir
+}
+
+# ----- Mods catalogue (PortWatch, non-launcher mods) -----
+function Get-ModCatalog {
+    return @(
+        @{ id='local-achievements'; repo='Kindeeer/local-achievements'; assetPattern='^local-achievements-.*\.zip$'; install='zip-mods-dll'; image='https://raw.githubusercontent.com/Kindeeer/local-achievements/main/assets/portwatch/banner.png'; nameKey='mods.localAchievements'; descKey='mods.localAchievementsDesc'; catKey='mods.cat.achievements' },
+        @{ id='fp-drivecam'; repo='reqlay/fp-drivecam'; assetPattern='^fp_drivecam\.dll$'; install='dll'; fileName='fp_drivecam.dll'; image=''; nameKey='mods.fpDrivecam'; descKey='mods.fpDrivecamDesc'; catKey='mods.cat.camera' },
+        @{ id='vodka-simulation-patch'; repo='luciadesanta/vodka-simulation-patch'; assetPattern='^VodkaSimulationPatch\.zip$'; install='tool-zip'; folder='VodkaSimulationPatch'; toolCmd='Launch-VodkaSimulationPatch.cmd'; image=''; nameKey='mods.simPatch'; descKey='mods.simPatchDesc'; catKey='mods.cat.fix' }
+    )
+}
+
+function Test-ModsSupported($b) {
+    if (-not $b) { return $false }
+    return (($b.launchMode -in @('cmd', 'vodka')) -or ($b.installer -in @('larpamd', 'larpcity', 'vodka')))
+}
+
+function Get-ModsDir($b) {
+    if (-not $b) { return '' }
+    $rt = Get-RuntimePath $b
+    if (-not $rt) { $rt = Get-HomePath $b }
+    if (-not $rt) {
+        try {
+            $exe = Get-ExePath $b
+            if ($exe) { $rt = Split-Path -Parent $exe }
+        } catch { }
+    }
+    if (-not $rt) { return '' }
+    return (Join-Path $rt 'mods')
+}
+
+function Get-ModsStatePath($b) {
+    $dir = Get-ModsDir $b
+    if (-not $dir) { return '' }
+    return (Join-Path $dir '.spectre-mods.json')
+}
+
+function Get-ModImageCacheDir($b) {
+    $cache = Join-Path $root 'cache\mod-images'
+    New-Item -ItemType Directory -Force -Path $cache | Out-Null
+    return $cache
+}
+
+function Ensure-ModImage($b, $mod) {
+    if (-not $mod.image) { return '' }
+    $cache = Get-ModImageCacheDir $b
+    if (-not $cache) { return '' }
+    $ext = [IO.Path]::GetExtension(([Uri]$mod.image).AbsolutePath)
+    if (-not $ext) { $ext = '.png' }
+    $sha = [Security.Cryptography.SHA1]::Create()
+    $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes([string]$mod.image))).Replace('-', '').ToLowerInvariant()
+    $path = Join-Path $cache ($hash + $ext)
+    if ((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -gt 0) { return $path }
+    $tmp = $path + '.tmp'
+    try {
+        Invoke-WebRequest -Uri $mod.image -OutFile $tmp -UseBasicParsing -TimeoutSec 12
+        Move-Item -LiteralPath $tmp -Destination $path -Force
+        return $path
+    } catch {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+        return ''
+    }
+}
+
+function Read-ModsState($b) {
+    $path = Get-ModsStatePath $b
+    if (-not $path -or -not (Test-Path -LiteralPath $path)) { return ([pscustomobject]@{}) }
+    try { return (Get-Content -LiteralPath $path -Raw | ConvertFrom-Json) } catch { return ([pscustomobject]@{}) }
+}
+
+function Save-ModsState($b, $state) {
+    $path = Get-ModsStatePath $b
+    if (-not $path) { return }
+    $dir = Split-Path -Parent $path
+    if ($dir) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $state | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $path -Encoding UTF8
+}
+
+function Get-ModInstalled($b, [string]$id) {
+    $state = Read-ModsState $b
+    $p = $state.PSObject.Properties[$id]
+    if ($p -and $p.Value) { return $p.Value }
+    return $null
+}
+
+function Convert-ModVersion([string]$tag) {
+    if (-not $tag) { return '' }
+    return ($tag.Trim() -replace '^[vV]', '')
+}
+
+function Test-ModNewer([string]$latest, [string]$installed) {
+    $l = Convert-ModVersion $latest
+    $i = Convert-ModVersion $installed
+    if (-not $i) { return $false }
+    try { return ([version]$l -gt [version]$i) } catch { return ($l -ne $i) }
+}
+
+function Get-ModLatestTag([string]$repo) {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $req = [Net.HttpWebRequest]::Create("https://github.com/$repo/releases/latest")
+        $req.AllowAutoRedirect = $false
+        $req.UserAgent = 'SpectreLauncherVI'
+        $req.Timeout = 4000
+        $resp = $req.GetResponse()
+        $loc = [string]$resp.Headers['Location']
+        $resp.Close()
+        if ($loc -match '/tag/([^/?#]+)') { return $Matches[1] }
+    } catch { }
+    return ''
+}
+
+function Get-ModReleaseInfo($mod) {
+    $tag = Get-ModLatestTag $mod.repo
+    if (-not $tag) { throw (T 'mods.noRelease') }
+    $url = "https://github.com/$($mod.repo)/releases/expanded_assets/$tag"
+    $html = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 25).Content
+    $links = @([regex]::Matches($html, 'href="([^"]*?/releases/download/[^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+    foreach ($link in $links) {
+        $full = if ($link -match '^https?://') { $link } else { 'https://github.com' + $link }
+        $name = [IO.Path]::GetFileName($full)
+        if ($name -match $mod.assetPattern) { return @{ Tag = $tag; Url = $full; Name = $name } }
+    }
+    foreach ($link in $links) {
+        $full = if ($link -match '^https?://') { $link } else { 'https://github.com' + $link }
+        $name = [IO.Path]::GetFileName($full)
+        if ($name -match '(?i)\.(zip|dll|asi)$') { return @{ Tag = $tag; Url = $full; Name = $name } }
+    }
+    throw (T 'mods.noRelease')
+}
+
+function Get-ModUpdateCount {
+    $b = Get-Build
+    if (-not $b) { return 0 }
+    $count = 0
+    foreach ($mod in @(Get-ModCatalog)) {
+        $inst = Get-ModInstalled $b $mod.id
+        $latest = $script:modLatest[$mod.id]
+        if ($inst -and $latest -and (Test-ModNewer $latest $inst.version)) { $count++ }
+    }
+    return $count
+}
+
+function Start-ModUpdateCheck {
+    $b = Get-Build
+    if (-not $b -or -not (Test-ModsSupported $b)) { return }
+    if ($ui.TxtModsStatus) { $ui.TxtModsStatus.Text = (T 'mods.checking') }
+    $map = @{}
+    $state = Read-ModsState $b
+    foreach ($mod in @(Get-ModCatalog)) {
+        $inst = $state.PSObject.Properties[$mod.id]
+        if (-not $inst -or -not $inst.Value) { continue }
+        $tag = Get-ModLatestTag $mod.repo
+        if ($tag) { $map[[string]$mod.id] = $tag }
+    }
+    $script:modLatest = $map
+    $n = Get-ModUpdateCount
+    if ($ui.TxtModsStatus) {
+        if ($n -gt 0) { $ui.TxtModsStatus.Text = ((T 'mods.updatesAvailable') -f $n) }
+        elseif (@($state.PSObject.Properties).Count -gt 0) { $ui.TxtModsStatus.Text = (T 'mods.upToDate') }
+        else { $ui.TxtModsStatus.Text = (T 'mods.desc') }
+    }
+    try { if ($ui.PageMods -and $ui.PageMods.Visibility -eq 'Visible') { Refresh-ModsPage } } catch { }
+    if ($n -gt 0 -and -not $script:modUpdatesNotified) {
+        $script:modUpdatesNotified = $true
+        Show-Notification (T 'app.title') ((T 'mods.updatesAvailable') -f $n) 'info' 10 (T 'mods.open') { Show-Page 'mods' }
+    }
+}
+
+function Open-ModsFolder {
+    $b = Get-Build
+    $dir = Get-ModsDir $b
+    if (-not $dir) { return }
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    Start-Process explorer.exe $dir
+}
+
+function Open-ModTool($mod) {
+    $dir = Join-Path (Get-ModsDir (Get-Build)) $mod.folder
+    $cmd = Join-Path $dir $mod.toolCmd
+    if (Test-Path -LiteralPath $cmd) { Start-Process $cmd }
+    elseif (Test-Path -LiteralPath $dir) { Start-Process explorer.exe $dir }
+}
+
+function Install-Mod($mod) {
+    $b = Get-Build
+    if (-not $b) { return }
+    if (-not (Test-ModsSupported $b)) { Show-Notification (T 'app.title') (T 'mods.notSupported') 'warning' 8; return }
+    $dir = Get-ModsDir $b
+    if (-not $dir) { Show-Notification (T 'app.title') (T 'mods.requiresRuntime') 'warning' 8; return }
+    if (-not (Test-Path -LiteralPath (Get-ExePath $b))) {
+        Show-Notification (T 'app.title') ((T 'msg.exeMissing') -f $b.name) 'warning' 8
+        return
+    }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        Show-Notification (T 'app.title') (T 'mods.closeGame') 'warning' 8
+        return
+    }
+    $wasInstalled = [bool](Get-ModInstalled $b $mod.id)
+    $displayName = T $mod.nameKey
+    $tmp = ''
+    $stage = ''
+    try {
+        if ($ui.TxtModsStatus) { $ui.TxtModsStatus.Text = (T 'mods.checking') }
+        $rel = Get-ModReleaseInfo $mod
+        $ext = [IO.Path]::GetExtension($rel.Name)
+        $tmp = Join-Path $env:TEMP ('spectre-mod-' + [guid]::NewGuid().ToString('N') + $ext)
+        Invoke-DownloadWithProgress $rel.Url $tmp ($displayName + ' ' + $rel.Tag)
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $files = @()
+        if ($mod.install -eq 'dll') {
+            $target = Join-Path $dir ([string]$mod.fileName)
+            Copy-Item -LiteralPath $tmp -Destination $target -Force
+            $files = @([IO.Path]::GetFileName($target))
+        } elseif ($mod.install -eq 'zip-mods-dll' -or $mod.install -eq 'tool-zip') {
+            $stage = Join-Path $env:TEMP ('spectre-mod-stage-' + [guid]::NewGuid().ToString('N'))
+            Expand-Archive -LiteralPath $tmp -DestinationPath $stage -Force
+            if ($mod.install -eq 'zip-mods-dll') {
+                $dlls = @(Get-ChildItem -LiteralPath $stage -Recurse -File -Filter '*.dll' -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -match '(?i)\\mods($|\\)' })
+                if ($dlls.Count -eq 0) { $dlls = @(Get-ChildItem -LiteralPath $stage -Recurse -File -Filter '*.dll' -ErrorAction SilentlyContinue) }
+                foreach ($dll in $dlls) {
+                    $target = Join-Path $dir $dll.Name
+                    Copy-Item -LiteralPath $dll.FullName -Destination $target -Force
+                    $files += $dll.Name
+                }
+            } else {
+                $target = Join-Path $dir ([string]$mod.folder)
+                if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+                New-Item -ItemType Directory -Force -Path $target | Out-Null
+                $root = $stage
+                $sub = @(Get-ChildItem -LiteralPath $stage -Directory -ErrorAction SilentlyContinue)
+                if ($sub.Count -eq 1 -and -not (Get-ChildItem -LiteralPath $stage -File -ErrorAction SilentlyContinue)) { $root = $sub[0].FullName }
+                Get-ChildItem -LiteralPath $root -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force }
+                $files = @(Get-ChildItem -LiteralPath $target -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+            }
+        }
+        if (@($files).Count -eq 0) { throw (T 'mods.noRelease') }
+        $state = Read-ModsState $b
+        $obj = [pscustomobject]@{
+            version = (Convert-ModVersion $rel.Tag)
+            tag = [string]$rel.Tag
+            installedAt = (Get-Date).ToString('o')
+            files = @($files)
+        }
+        $state | Add-Member -NotePropertyName $mod.id -NotePropertyValue $obj -Force
+        Save-ModsState $b $state
+        $script:modLatest[$mod.id] = [string]$rel.Tag
+        $msg = if ($wasInstalled) { (T 'mods.updateDone') -f $displayName, (Convert-ModVersion $rel.Tag) } else { (T 'mods.installDone') -f $displayName, (Convert-ModVersion $rel.Tag) }
+        if ($ui.TxtModsStatus) { $ui.TxtModsStatus.Text = $msg }
+        Refresh-ModsPage
+        Show-Notification (T 'app.title') $msg 'success' 8
+    } catch {
+        $msg = (T 'mods.error') -f $_.Exception.Message
+        if ($ui.TxtModsStatus) { $ui.TxtModsStatus.Text = $msg }
+        Show-Notification (T 'app.title') $msg 'error' 10
+    } finally {
+        if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+        if ($stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Refresh-ModsPage {
+    if (-not $ui.PnlMods) { return }
+    $ui.PnlMods.Children.Clear()
+    $b = Get-Build
+    if (-not $b) { return }
+    if (-not (Test-ModsSupported $b)) {
+        $t = New-Object System.Windows.Controls.TextBlock
+        $t.Text = T 'mods.notSupported'
+        $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+        $t.FontFamily = 'Segoe UI'
+        $t.FontSize = 11
+        $t.TextWrapping = 'Wrap'
+        [void]$ui.PnlMods.Children.Add($t)
+        return
+    }
+    $dir = Get-ModsDir $b
+    if (-not $dir) {
+        $t = New-Object System.Windows.Controls.TextBlock
+        $t.Text = T 'mods.requiresRuntime'
+        $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+        $t.FontSize = 11
+        [void]$ui.PnlMods.Children.Add($t)
+        return
+    }
+    if ($ui.TxtModsStatus -and -not $ui.TxtModsStatus.Text) { $ui.TxtModsStatus.Text = (T 'mods.desc') }
+    foreach ($mod in @(Get-ModCatalog)) {
+        $inst = Get-ModInstalled $b $mod.id
+        $latest = [string]$script:modLatest[$mod.id]
+        $hasUpdate = [bool]($inst -and $latest -and (Test-ModNewer $latest $inst.version))
+        $card = New-Object System.Windows.Controls.Border
+        $card.Width = 300
+        $card.Margin = '0,0,10,10'
+        $card.Padding = '0'
+        $card.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#99110E1F')
+        $card.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#22FFFFFF')
+        $card.BorderThickness = '1'
+        $card.CornerRadius = '10'
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $imgBorder = New-Object System.Windows.Controls.Border
+        $imgBorder.Height = 96
+        $imgBorder.CornerRadius = '9,9,0,0'
+        $imgBorder.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FF2A2445')
+        $imgOk = $false
+        if ($mod.image) {
+            try {
+                $imgPath = Ensure-ModImage $b $mod
+                if ($imgPath) {
+                    $bi = New-Object System.Windows.Media.Imaging.BitmapImage
+                    $bi.BeginInit()
+                    $bi.UriSource = [Uri]$imgPath
+                    $bi.CacheOption = 'OnLoad'
+                    $bi.EndInit()
+                    $img = New-Object System.Windows.Controls.Image
+                    $img.Source = $bi
+                    $img.Stretch = 'UniformToFill'
+                    $imgBorder.Child = $img
+                    $imgOk = $true
+                }
+            } catch { }
+        }
+        if (-not $imgOk) {
+            $ph = New-Object System.Windows.Controls.TextBlock
+            $ph.Text = (T $mod.nameKey).Substring(0, [Math]::Min(2, (T $mod.nameKey).Length)).ToUpperInvariant()
+            $ph.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CFCBE6')
+            $ph.FontFamily = 'Segoe UI'
+            $ph.FontSize = 26
+            $ph.FontWeight = 'Bold'
+            $ph.HorizontalAlignment = 'Center'
+            $ph.VerticalAlignment = 'Center'
+            $imgBorder.Child = $ph
+        }
+        [void]$sp.Children.Add($imgBorder)
+        $body = New-Object System.Windows.Controls.StackPanel
+        $body.Margin = '12,10,12,12'
+        $cat = New-Object System.Windows.Controls.TextBlock
+        $cat.Text = (T $mod.catKey).ToUpperInvariant()
+        $cat.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FFB15C')
+        $cat.FontFamily = 'Segoe UI'
+        $cat.FontSize = 9.5
+        $cat.FontWeight = 'Bold'
+        [void]$body.Children.Add($cat)
+        $name = New-Object System.Windows.Controls.TextBlock
+        $name.Text = T $mod.nameKey
+        $name.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
+        $name.FontFamily = 'Segoe UI'
+        $name.FontSize = 13
+        $name.FontWeight = 'SemiBold'
+        $name.Margin = '0,3,0,0'
+        [void]$body.Children.Add($name)
+        $desc = New-Object System.Windows.Controls.TextBlock
+        $desc.Text = T $mod.descKey
+        $desc.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+        $desc.FontFamily = 'Segoe UI'
+        $desc.FontSize = 10.5
+        $desc.TextWrapping = 'Wrap'
+        $desc.Margin = '0,4,0,0'
+        [void]$body.Children.Add($desc)
+        $status = New-Object System.Windows.Controls.TextBlock
+        $statusText = if ($inst) { (T 'mods.installed') -f $inst.version } else { (T 'mods.notInstalled') }
+        if ($hasUpdate) { $statusText += ' - ' + ((T 'mods.updateAvailable') -f $latest) }
+        $status.Text = $statusText
+        $status.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($hasUpdate) { '#FFB15C' } else { '#A9A4C4' }))
+        $status.FontFamily = 'Segoe UI'
+        $status.FontSize = 10
+        $status.TextWrapping = 'Wrap'
+        $status.Margin = '0,6,0,0'
+        [void]$body.Children.Add($status)
+        $buttons = New-Object System.Windows.Controls.WrapPanel
+        $buttons.Margin = '0,8,0,0'
+        $primary = $null
+        if (-not $inst -or $hasUpdate) {
+            $primary = New-Object System.Windows.Controls.Button
+            $primary.Style = $win.FindResource('Btn')
+            $primary.Content = if ($hasUpdate) { T 'mods.update' } else { T 'mods.install' }
+            $primary.Height = 28
+            $primary.FontSize = 11
+            $primary.Margin = '0,0,6,6'
+            $primary.Add_Click({ param($s, $e) Install-Mod $mod }.GetNewClosure())
+            [void]$buttons.Children.Add($primary)
+        }
+        if ($inst -and $mod.install -eq 'tool-zip') {
+            $openTool = New-Object System.Windows.Controls.Button
+            $openTool.Style = $win.FindResource('Btn')
+            $openTool.Content = T 'mods.openTool'
+            $openTool.Height = 28
+            $openTool.FontSize = 11
+            $openTool.Margin = '0,0,6,6'
+            $openTool.Add_Click({ param($s, $e) Open-ModTool $mod }.GetNewClosure())
+            [void]$buttons.Children.Add($openTool)
+        }
+        $repoBtn = New-Object System.Windows.Controls.Button
+        $repoBtn.Style = $win.FindResource('Btn')
+        $repoBtn.Content = T 'mods.repo'
+        $repoBtn.Height = 28
+        $repoBtn.FontSize = 11
+        $repoBtn.Margin = '0,0,6,6'
+        $repoBtn.Add_Click({ param($s, $e) Start-Process ("https://github.com/" + $mod.repo) }.GetNewClosure())
+        [void]$buttons.Children.Add($repoBtn)
+        [void]$body.Children.Add($buttons)
+        [void]$sp.Children.Add($body)
+        $card.Child = $sp
+        [void]$ui.PnlMods.Children.Add($card)
+    }
+}
+
 function Get-CacheMB($b) {    $homePath = Get-HomePath $b
     if (-not $homePath -or -not (Test-Path -LiteralPath $homePath)) { return 0 }
     $cache = Join-Path $homePath $b.cache
@@ -2310,12 +3172,12 @@ function Update-DefaultBuildList {
         }
         [void]$sp.Children.Add($head)
         $descKey = switch ($p.Name) {
-            'revictory' { 'build.reviDesc' }
             'larp' { 'build.larpDesc' }
             'larpcity' { 'build.larpcityDesc' }
             'bogdy' { 'build.bogdyDesc' }
             'minixs' { 'build.minixsDesc' }
             'vodka' { 'build.vodkaDesc' }
+            'vodkardna' { 'build.vodkardnaDesc' }
             default { '' }
         }
         if ($descKey) {
@@ -2350,13 +3212,15 @@ function Update-BuildButtons {
     }
 }
 function Show-Page([string]$name) {
-    $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; custom = $ui.PageCustom; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launch = $ui.PageLaunch; saves = $ui.PageSaves; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
+    $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; custom = $ui.PageCustom; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launch = $ui.PageLaunch; optimize = $ui.PageOptimize; mods = $ui.PageMods; saves = $ui.PageSaves; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
     foreach ($k in $pages.Keys) { $pages[$k].Visibility = if ($k -eq $name) { 'Visible' } else { 'Collapsed' } }
-    $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; custom = $ui.BtnNavCustom; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launch = $ui.BtnNavLaunch; saves = $ui.BtnNavSaves; launcher = $ui.BtnNavLauncher }
+    $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; custom = $ui.BtnNavCustom; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launch = $ui.BtnNavLaunch; optimize = $ui.BtnNavOptimize; mods = $ui.BtnNavMods; saves = $ui.BtnNavSaves; launcher = $ui.BtnNavLauncher }
     $on = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FF3D8B')
     foreach ($k in $nav.Keys) { $nav[$k].Background = if ($k -eq $name) { $on } else { [System.Windows.Media.Brushes]::Transparent } }
     if ($name -eq 'saves' -or $name -eq 'home') { try { Refresh-SaveSummary } catch { } }
     if ($name -eq 'saves') { try { Refresh-BackupList } catch { } }
+    if ($name -eq 'optimize') { try { Refresh-OptimizePage } catch { } }
+    if ($name -eq 'mods') { try { Refresh-ModsPage } catch { } }
     try {
         $ui.PageScroll.ScrollToVerticalOffset(0)
         $win.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ContextIdle, [Action]{
@@ -2377,6 +3241,8 @@ function Set-Build([string]$id) {
     Reset-CrashWatch
     Update-CrashMonitor
     try { Refresh-LaunchOptions } catch { }
+    try { if ($ui.PageOptimize -and $ui.PageOptimize.Visibility -eq 'Visible') { Refresh-OptimizePage } } catch { }
+    try { if ($ui.PageMods -and $ui.PageMods.Visibility -eq 'Visible') { Refresh-ModsPage } } catch { }
     $b = Get-Build
     if ($b -and $b.custom) {
         try {
@@ -3045,7 +3911,7 @@ function Remove-CustomBuild {
         }
     }
     Add-LogT 'log.customDeleted' @($b.name)
-    if ($script:buildId -eq $id) { Set-Build 'revictory' } else { Update-CustomList; Update-Status }
+    if ($script:buildId -eq $id) { Set-Build 'larpcity' } else { Update-CustomList; Update-Status }
 }
 
 function Test-GameDir([string]$dir) {
@@ -4616,7 +5482,7 @@ function Sync-KestrelRuntimeLibs($b) {
     $exeDir = Split-Path -Parent (Get-ExePath $b)
     if (-not $exeDir -or -not (Test-Path -LiteralPath $exeDir)) { return }
     $donors = @()
-    foreach ($id in @('bogdy', 'vodka', 'larpcity', 'larp')) {
+    foreach ($id in @('bogdy', 'vodka', 'vodkardna', 'larpcity', 'larp')) {
         try {
             $h = Get-HomePath $script:cfg.builds.$id
             if ($h -and (Test-Path -LiteralPath $h)) { $donors += $h }
@@ -5015,6 +5881,10 @@ function Start-SelectedGame {
         }
     }
     Apply-LarpLaunchOptions $b
+    try { Apply-OptimizeUserEnv $b } catch { }
+    foreach ($odef in @(Get-OptimizeOptionDefs $b)) { Remove-Item -Path ("Env:" + [string]$odef.env) -ErrorAction SilentlyContinue }
+    $optimizeEnv = Get-OptimizeEnvMap $b
+    foreach ($oek in $optimizeEnv.Keys) { Set-Item -Path ("Env:" + $oek) -Value ([string]$optimizeEnv[$oek]) }
     $optEnv = Get-LaunchEnvMap $b
     foreach ($ek in $optEnv.Keys) {
         if ($null -eq $optEnv[$ek]) { Remove-Item -Path ("Env:" + $ek) -ErrorAction SilentlyContinue }
@@ -5579,7 +6449,11 @@ function Install-BogdyBuild($b) {
 
 function Test-VodkaRuntimeFiles($b) {
     $repo = Get-RepoPath $b
-    foreach ($f in @('D3D12\D3D12Core.dll', 'dlss\nvngx_dlss.dll', 'streamline\sl.interposer.dll', 'fsr\amd_fidelityfx_loader_dx12.dll', 'SDL3.dll')) {
+    $required = @('D3D12\D3D12Core.dll', 'fsr\amd_fidelityfx_loader_dx12.dll', 'SDL3.dll')
+    $vendor = [string]$b.gpuVendor
+    if (-not $vendor) { $vendor = Get-DetectedGpuVendor }
+    if ($vendor -eq 'nvidia') { $required += @('dlss\nvngx_dlss.dll', 'streamline\sl.interposer.dll') }
+    foreach ($f in $required) {
         if (-not (Test-Path -LiteralPath (Join-Path $repo $f))) { return $false }
     }
     return $true
@@ -5591,7 +6465,15 @@ function Initialize-VodkaRuntime($b, [switch]$Force) {
     if (-not $Force -and (Test-VodkaRuntimeFiles $b)) { return $true }
     if (-not (Test-Path -LiteralPath $script)) { return $false }
     Add-LogT 'log.vodkaRuntimes'
-    $cmd = "& '$script' -Destination '$repo' -Components @('D3D12','DLSS','Streamline','MFG','FSR','XeSS','SDL3')"
+    $vendor = [string]$b.gpuVendor
+    if (-not $vendor) { $vendor = Get-DetectedGpuVendor }
+    $components = if ($vendor -eq 'nvidia') {
+        @('Shaders', 'D3D12', 'DLSS', 'Streamline', 'MFG', 'FSR', 'XeSS', 'SDL3')
+    } else {
+        @('Shaders', 'D3D12', 'FSR', 'SDL3')
+    }
+    $componentList = ($components | ForEach-Object { "'$_'" }) -join ','
+    $cmd = "& '$script' -Destination '$repo' -Components @($componentList)"
     $proc = Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -Command `"$cmd`"" $repo -Wait
     $ok = Test-Path -LiteralPath (Join-Path $repo 'D3D12\D3D12Core.dll')
     if (-not $ok -or ($proc -and $proc.ExitCode -ne 0)) {
@@ -5780,7 +6662,7 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
         $tag = [string]$rel.tag_name
         $asset = $rel.assets | Where-Object { Test-ReleaseAssetName $_.name $b -and $_.name -match '(?i)\.zip$' } | Select-Object -First 1
         if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match '(?i)vodka.*\.zip$' } | Select-Object -First 1 }
-        if (-not $asset) { throw 'vodka-win64.zip non trovato nella release' }
+        if (-not $asset) { throw 'ZIP VODKA non trovato nella release' }
         $zip = Join-Path $env:TEMP ('vodka-' + [guid]::NewGuid().ToString('N') + '.zip')
         $stage = Join-Path $env:TEMP ('vodka-' + [guid]::NewGuid().ToString('N'))
         Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name (Get-AssetSha $asset)
@@ -5794,7 +6676,7 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
         if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'vodka.exe'))) { throw 'vodka.exe non trovato nello zip' }
         $dest = Get-RepoPath $b
         New-Item -ItemType Directory -Force -Path $dest, (Join-Path $dest 'cache'), (Join-Path $dest 'data') | Out-Null
-        $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'user.ps1', 'user.env', 'mods', 'D3D12', 'dlss', 'fsr', 'streamline', 'mfg')
+        $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'user.ps1', 'user.env', 'mods', 'D3D12', 'dlss', 'fsr', 'xess', 'streamline', 'mfg', 'shader-replace', 'ultrawide')
         Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
             if ($preserve -contains $_.Name) { return }
             $target = Join-Path $dest $_.Name
@@ -6553,6 +7435,8 @@ $ui.BtnNavHome.Add_Click({ Show-Page 'home' })
 $ui.BtnNavBuild.Add_Click({ Show-Page 'build' })
 $ui.BtnNavCustom.Add_Click({ Show-Page 'custom'; Update-CustomList })
 $ui.BtnNavLaunch.Add_Click({ Show-Page 'launch'; Refresh-LaunchOptions })
+$ui.BtnNavOptimize.Add_Click({ Show-Page 'optimize'; Refresh-OptimizePage })
+$ui.BtnNavMods.Add_Click({ Show-Page 'mods'; Refresh-ModsPage })
 $ui.BtnNavSaves.Add_Click({ Show-Page 'saves' })
 $ui.BtnNavUpdates.Add_Click({ Show-Page 'updates' })
 $ui.BtnNavPipes.Add_Click({ Show-Page 'pipes' })
@@ -6569,6 +7453,14 @@ $ui.BtnBuildInstall.Add_Click({ Prepare-Selected })
 $ui.BtnManageCustom.Add_Click({ Show-Page 'custom'; Update-CustomList })
 $ui.BtnLaunchOptionsSave.Add_Click({ Save-LaunchOptions })
 $ui.BtnLaunchOptionsReset.Add_Click({ Reset-LaunchOptions })
+$ui.BtnOptimizeSave.Add_Click({ Save-OptimizePage })
+$ui.BtnOptimizeReset.Add_Click({ Reset-OptimizePage })
+$ui.BtnOptimizeRecommended.Add_Click({ Apply-OptimizePreset 'recommended' })
+$ui.BtnOptimizePerformance.Add_Click({ Apply-OptimizePreset 'performance' })
+$ui.BtnOptimizeModsOpen.Add_Click({ Open-LarpModsFolder })
+$ui.BtnOptimizeModsRefresh.Add_Click({ Refresh-OptimizeMods })
+$ui.BtnModsRefresh.Add_Click({ if ($ui.TxtModsStatus) { $ui.TxtModsStatus.Text = (T 'mods.checking') }; Start-ModUpdateCheck })
+$ui.BtnModsFolder.Add_Click({ Open-ModsFolder })
 $ui.BtnPresetStable.Add_Click({ Apply-LaunchPreset 'stable' })
 $ui.BtnPresetPerformance.Add_Click({ Apply-LaunchPreset 'performance' })
 $ui.BtnPresetQuality.Add_Click({ Apply-LaunchPreset 'quality' })
@@ -6669,6 +7561,7 @@ Show-Page 'home'
 Update-Status
 Update-Splash 90 $script:bootText.almost
 try { Refresh-LaunchOptions } catch { }
+try { Start-ModUpdateCheck } catch { }
 Add-LogT 'log.ready'
 Add-LogT 'log.build' @((Get-Build).name)
 Reset-CrashWatch

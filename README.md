@@ -10,12 +10,12 @@ It manages the game folder, per-build settings, channels and versions, shader/pi
 
 | Build | Upstream | GPU | Notes |
 |---|---|---|---|
-| **ReVIctory** | `ReTerryDavis/ReVIctory` | AMD / NVIDIA | Main fork with the Save Pipelines & Quit fix. Source or precompiled. |
 | **LARP (AMD)** | `iceboerg00/larp-amd` | AMD | Community AMD fork, FSR 3.1 forced. |
 | **LarpCity** | `github.com/larpcity/larp` | AMD / NVIDIA / Arc | Stable or pre-release/RC. Separate AMD and NVIDIA assets, convertible from the launcher. |
 | **Victory Bogdy** | `ByBogdy/victory-bogdy` | AMD | Precompiled runtime. |
 | **MiniXS** | `Androtim/MiniXS` | AMD / NVIDIA | Single executable runtime, tuned for low VRAM/RAM. |
 | **VODKA** | `skuza-oss/vodka` | NVIDIA only | Performance-oriented runtime. AMD is not supported upstream. |
+| **VODKA RDNA** | `VGLALALA/vodka-rdna` | AMD RDNA 2/3/4 | AMD fork of VODKA with its list optimizations. Experimental, tested upstream on RX 7900 XTX. |
 | **Kestrel-Next** | `niansi12580/kestrel-next` | AMD / NVIDIA / Intel | Custom `kn-*` engine, recognized automatically: `run "<game>" --execute`, `KN_*` paths, D3D12/upscaler runtimes. |
 
 Custom builds added from a GitHub link, a ZIP or an existing folder are inspected automatically: the launcher recognizes Darner, Victory, LARP and Kestrel-Next (`kn-*`) source trees, picks the real executable from `target\release` (ignoring helpers such as `xtask.exe`), sets the correct launch arguments, `VICTORY_*`/`DARNER_*`/`KN_*` environment, data/cache folders, save family and runtime libraries. The same repair runs whenever the build is selected or launched, so an already installed custom build with the wrong executable, process name or arguments is fixed without touching saves. As a fallback the launcher reads the repository README to infer the documented launch command, the launch script, the environment prefix and requirements (Windows SDK `dxc.exe`, .NET 8 Desktop Runtime, page file); missing prerequisites are reported in the log.
@@ -28,12 +28,13 @@ Custom builds added from a GitHub link, a ZIP or an existing folder are inspecte
 - **Channel + Version** - choose `Stable` or `Pre-release / RC`, then `Auto (latest)` or pin an exact tag (for example `v1.3.0` or `v1.3.1-amd-rc.4`). The choice is saved per build.
 - **GPU variant switch** - for builds that publish both AMD and NVIDIA variants (LarpCity), choose the GPU in the Build page: the launcher switches the runtime and, if the variant is missing, offers to download it while keeping saves, cache and settings.
 - **Build updates** - check stable/pre-release updates (releases) or new upstream commits. Commit installation is available for every build with an upstream source (native and custom) and shows a warning first.
-- **Synced saves** - one shared vault keeps the newest files of every installed build (LARP, LarpCity, MiniXS, VODKA, ReVIctory, Victory Bogdy and custom builds). Switching build always gives you the same saves.
+- **Synced saves** - one shared vault keeps the newest files of every installed build (LARP, LarpCity, MiniXS, VODKA, VODKA RDNA, Victory Bogdy and custom builds). Switching build always gives you the same saves.
 - **Full Italian / English UI** - switch with the `IT` / `EN` buttons in the top-right corner. Every label, button, notification and message has both languages.
 - **First-run setup** - asks for the game folder; the path is stored locally and can be changed later from the gear menu.
-- **Sections instead of a wall of buttons** - Home, Build, Build custom, Launch options, Saves, Updates, Pipelines & Shaders, Patch, Launcher and Settings.
+- **Sections instead of a wall of buttons** - Home, Build, Build custom, Launch options, Build Optimization, Mods, Saves, Updates, Pipelines & Shaders, Patch, Launcher and Settings.
 - **Launch game** - syncs saves, backs them up, checks for updates and starts the selected build with the selected console profile.
 - **Pipelines & shaders** - translate shaders, warm pipelines, rebuild, or clear the cache.
+- **Mods** - curated non-launcher mods from PortWatch, installed and updated in the build's `mods` folder, with update checks at startup and a per-mod **Update** button.
 - **Patch page** - automatic page-file check/raise and security-software exclusions.
 - **Launcher self-update** - checks `launcher-version.json`, verifies the version and SHA-256, then updates the launcher files without touching the game folder or `launcher-config.json`.
 - **Portable paths** - everything is relative to the launcher folder; the game folder is chosen by the user.
@@ -60,7 +61,6 @@ Download the latest **SpectreLauncherVI** installer from the releases page, extr
 The public installer ships the stable preset:
 
 - the launcher;
-- **ReVIctory CP6** (precompiled, with the Save Pipelines & Quit fix and FidelityFX);
 - **LARP 4.5.1** (stable precompiled runtime).
 
 On the first start the launcher asks for the game folder. Other builds can be installed or updated from the **Build** page.
@@ -121,7 +121,7 @@ Before launching a build - and also when the launcher starts or you switch build
 2. merges the vault into **every installed build**, so all builds have the same saves;
 3. makes the usual timestamped backup under the launched build's `backups\`.
 
-The newest file wins, so a save made in LarpCity is immediately available in LARP, MiniXS, VODKA, ReVIctory, Victory Bogdy and custom builds, and vice versa. Settings files are not synced.
+The newest file wins, so a save made in LarpCity is immediately available in LARP, MiniXS, VODKA, VODKA RDNA, Victory Bogdy and custom builds, and vice versa. Settings files are not synced.
 
 ---
 
@@ -132,8 +132,8 @@ The **Updates** page has separate checks:
 - **Check stable updates** - looks for new releases of the selected build, following the selected channel (stable or pre-release/RC).
 - **Check new commits** - looks for commits newer than the installed release/build on the repository's default branch. It works with GitHub and Gitea.
 - **Install new commits** - enabled only when commits are found and the build is source-installable. It asks for confirmation with a warning: *"This kind of update may break the build because it has not been released officially yet. Do you want to proceed?"*
-  - For **source builds** (ReVIctory and custom builds with `Cargo.toml`) it creates a backup branch and patch, checks out the commit, starts a compilation and then translate + warm pipelines.
-  - For **native builds** (LarpCity, LARP, Victory Bogdy, MiniXS, VODKA) it fetches the upstream source into a local source checkout (`sources\<build>`), checks out the selected commit, compiles the matching binary and copies it over the installed build. Game data, saves, cache, runtime libraries and launch options are preserved. If the toolchain is missing, the launcher offers to install it first.
+  - For **source builds** (custom builds with `Cargo.toml`) it creates a backup branch and patch, checks out the commit, starts a compilation and then translate + warm pipelines.
+  - For **native builds** (LarpCity, LARP, Victory Bogdy, MiniXS, VODKA, VODKA RDNA) it fetches the upstream source into a local source checkout (`sources\<build>`), checks out the selected commit, compiles the matching binary and copies it over the installed build. Game data, saves, cache, runtime libraries and launch options are preserved. If the toolchain is missing, the launcher offers to install it first.
   - Commit installs always keep the previous executable in `backup\` so the build can be restored manually.
 - **Update & Prepare** - the existing full source update + compile + shader/pipeline preparation.
 
@@ -145,9 +145,8 @@ Commit checks do not change the release channel and do not install anything unti
 
 The first launch of a build may compile shaders and pipelines. This is expected and is cached:
 
-- **ReVIctory** uses the pipeline library plus its delta and the known-pipelines book; subsequent launches load the cached pipelines.
 - **LARP-family builds** store created shaders/pipelines in `cache\pipelines\created-shaders.bin` and `created-pipelines.bin`.
-- **MiniXS and VODKA** use their own `cache\` folder and compile missing pipelines on demand.
+- **MiniXS, VODKA and VODKA RDNA** use their own `cache\` folder and compile missing pipelines on demand.
 
 Switching console profile does **not** invalidate the cache: existing pipelines are reused and only missing ones are created.
 
@@ -159,6 +158,20 @@ The **Pipelines & Shaders** page provides translate, warm, rebuild and cache-cle
 
 - **Paging patch** - reads the current page file and raises it only when it is below the recommended size. Requires administrator rights and a restart. A `.reg` backup is written before the change.
 - **Defender exclusions** - adds the game folder, launcher data folders and the build executables to security-software exclusions.
+
+---
+
+## Mods
+
+The **Mods** page lists a small curated set of non-launcher mods from [PortWatch](https://portwatch-vi.xyz/mods/). It installs them in the selected build's `mods` folder and records the installed version in `mods\.spectre-mods.json`.
+
+- **Local Achievements** - local achievement notices and an F7 list; one DLL.
+- **fp-drivecam** - dynamic first-person camera for cars, bikes, boats and aircraft; one DLL.
+- **VODKA Simulation Patch** - raises the simulation-step cap at low FPS; a helper tool, not an FPS booster.
+
+At startup the launcher checks the latest GitHub release of every installed mod. If a newer version exists, it shows a notification and the card gets an **Update** button. Installs and updates are blocked while the game is running.
+
+Launchers, menus, multiplayer mods and source-only mods are deliberately excluded: this launcher is itself a launcher, and the catalogue only keeps mods that can be installed safely as files.
 
 ---
 
@@ -211,12 +224,12 @@ SpectreLauncherVI\
   assets\
     avatar-jason.png
     avatar-lucia.png
-  run-revictory\        (ReVIctory data/cache; source under forks-esterni)
   run-larp\             (LARP)
   run-larpcity\         (LarpCity)
   run-bogdy\            (Victory Bogdy)
   run-minixs\           (MiniXS)
   run-vodka\            (VODKA)
+  run-vodka-rdna\       (VODKA RDNA)
   saves-vault\          (shared save vault: shared)
   backup\               (update backups)
   builds\custom\        (custom builds)
@@ -243,9 +256,9 @@ This project contains no game files, assets, keys or other copyrighted content. 
 
 ## Credits
 
-- ReVIctory upstream: `ReTerryDavis/ReVIctory`
 - LARP upstream: `iceboerg00/larp-amd`
 - LarpCity upstream: `larpcity/larp` (`git.larpcity.xyz`)
 - Victory Bogdy upstream: `ByBogdy/victory-bogdy`
 - MiniXS upstream: `Androtim/MiniXS`
 - VODKA upstream: `skuza-oss/vodka`
+- VODKA RDNA upstream: `VGLALALA/vodka-rdna`

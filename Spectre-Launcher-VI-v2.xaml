@@ -383,6 +383,8 @@
             <Button x:Name="BtnNavBuild" Style="{StaticResource Nav}" Tag="nav.build" Content="Build"/>
             <Button x:Name="BtnNavCustom" Style="{StaticResource Nav}" Tag="nav.custom" Content="Build custom"/>
             <Button x:Name="BtnNavLaunch" Style="{StaticResource Nav}" Tag="nav.launch" Content="Launch options"/>
+            <Button x:Name="BtnNavOptimize" Style="{StaticResource Nav}" Tag="nav.optimize" Content="Ottimizzazione Build"/>
+            <Button x:Name="BtnNavMods" Style="{StaticResource Nav}" Tag="nav.mods" Content="Mods"/>
             <Button x:Name="BtnNavSaves" Style="{StaticResource Nav}" Tag="nav.saves" Content="Salvataggi"/>
             <Button x:Name="BtnNavUpdates" Style="{StaticResource Nav}" Tag="nav.updates" Content="Aggiornamenti"/>
             <Button x:Name="BtnNavPipes" Style="{StaticResource Nav}" Tag="nav.pipes" Content="Pipelines e Shader"/>
@@ -521,6 +523,50 @@
                 <Button x:Name="BtnLaunchOptionsReset" Style="{StaticResource Btn}" Tag="launchOptions.reset" Content="Ripristina"/>
               </StackPanel>
               <TextBlock x:Name="TxtLaunchOptionsStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+
+            <StackPanel x:Name="PageOptimize" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Section}" Tag="optimize.title" Text="Ottimizzazione Build"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="optimize.desc" Text=""/>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                <StackPanel>
+                  <TextBlock x:Name="TxtOptimizeBuild" Foreground="#FFB15C" FontFamily="Segoe UI" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="TxtOptimizeSupport" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Button x:Name="BtnOptimizeRecommended" Style="{StaticResource Btn}" Tag="optimize.recommended" Content="Consigliato" Height="32" Margin="0,0,8,0"/>
+                <Button x:Name="BtnOptimizePerformance" Style="{StaticResource Btn}" Tag="optimize.performance" Content="Prestazioni" Height="32" Margin="0,0,8,0"/>
+                <Button x:Name="BtnOptimizeSave" Style="{StaticResource Btn}" Tag="optimize.save" Content="Salva" Height="32" Margin="0,0,8,0"/>
+                <Button x:Name="BtnOptimizeReset" Style="{StaticResource Btn}" Tag="optimize.reset" Content="Ripristina" Height="32"/>
+              </StackPanel>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                <StackPanel x:Name="PnlOptimize"/>
+              </Border>
+              <TextBlock Style="{StaticResource Section}" Tag="optimize.mods.title" Text="Mod native" FontSize="16" Margin="0,8,0,2"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="optimize.mods.desc" Text=""/>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock x:Name="TxtOptimizeMods" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" TextWrapping="Wrap"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="BtnOptimizeModsOpen" Style="{StaticResource Btn}" Tag="optimize.mods.open" Content="Apri cartella mods" Height="32" Margin="0,0,8,0"/>
+                    <Button x:Name="BtnOptimizeModsRefresh" Style="{StaticResource Btn}" Tag="optimize.mods.refresh" Content="Aggiorna elenco" Height="32"/>
+                  </StackPanel>
+                  <TextBlock x:Name="TxtOptimizeModsList" Foreground="#A9A4C4" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                </StackPanel>
+              </Border>
+              <TextBlock x:Name="TxtOptimizeStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+
+            <StackPanel x:Name="PageMods" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Section}" Tag="mods.title" Text="Mods"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="mods.desc" Text=""/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Button x:Name="BtnModsRefresh" Style="{StaticResource Btn}" Tag="mods.refresh" Content="Controlla aggiornamenti" Height="32" Margin="0,0,8,0"/>
+                <Button x:Name="BtnModsFolder" Style="{StaticResource Btn}" Tag="mods.openFolder" Content="Apri cartella mods" Height="32"/>
+              </StackPanel>
+              <WrapPanel x:Name="PnlMods" Margin="0,8,0,0"/>
+              <TextBlock x:Name="TxtModsStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
             </StackPanel>
 
             <StackPanel x:Name="PageSaves" Visibility="Collapsed">
