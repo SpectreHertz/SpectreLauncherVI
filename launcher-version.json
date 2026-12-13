@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "2.10.3",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/8631ac11e8caa8d01451f20c22bf95357639aa29/SpectreLauncherVI-launcher.zip",
-    "sha256":  "D4AD705BDFC7D7AAEFCF5B9B57B225DA655A2F18B80F51EF33C09E490652DFCC",
-    "notes":  "README sanitized: removed game executable and platform references and personal credits; added a generic disclaimer."
+    "notes":  "Build Optimization and Mods sections, VODKA RDNA build, ReVIctory removed, cleaner update checks.",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/c84b7983ca631849242b7e12ba778cadac032c9e/SpectreLauncherVI-launcher.zip",
+    "version":  "2.11.0",
+    "sha256":  "C187B6EEFA84AFED728AEAE5CE42C910E2512C125E6308059C1EA5799B170B55"
 }
