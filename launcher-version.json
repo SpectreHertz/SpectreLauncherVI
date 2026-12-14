@@ -1,6 +1,6 @@
 ﻿{
-    "notes":  "Fix VODKA NVIDIA runtime setup (invalid Shaders component), add runtime log/details and GPU mismatch warning; includes 2.11.1 mod menu, resilient release fallback and custom build exe detection.",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/1987c5488ff788611f1a67f1f4a5528e33cb3d93/SpectreLauncherVI-launcher.zip",
-    "version":  "2.11.2",
-    "sha256":  "D9F2AAFD9C1091C585B14258F31D5B669C5F1C15DAF715F13BDC04E10E0C520F"
+    "notes":  "Fix VODKA shader-replace installation and auto-repair, avoid launcher freeze during runtime setup, and report VODKA launch failures with exit code and logs.",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/bbf47ed7ad566021870e874b6a06db8501942b13/SpectreLauncherVI-launcher.zip",
+    "version":  "2.11.3",
+    "sha256":  "5774D12A4FF910DBF50CCAD359309F207C41AF0E5E22939B6BF34D68E4BB25BB"
 }
