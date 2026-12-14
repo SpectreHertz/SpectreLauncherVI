@@ -1,6 +1,6 @@
 ﻿{
-    "notes":  "Spectre mod menu (default off, VISE single-player), resilient build install fallback, custom build exe detection fix.",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/43bbba04d664f0ba455df2b151613920a5fdf2d5/SpectreLauncherVI-launcher.zip",
-    "version":  "2.11.1",
-    "sha256":  "59C2A058111CFEBAF79DC0214CC7D1D45C75311D94748BEF4566AD04B83012DA"
+    "notes":  "Fix VODKA NVIDIA runtime setup (invalid Shaders component), add runtime log/details and GPU mismatch warning; includes 2.11.1 mod menu, resilient release fallback and custom build exe detection.",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/1987c5488ff788611f1a67f1f4a5528e33cb3d93/SpectreLauncherVI-launcher.zip",
+    "version":  "2.11.2",
+    "sha256":  "D9F2AAFD9C1091C585B14258F31D5B669C5F1C15DAF715F13BDC04E10E0C520F"
 }
