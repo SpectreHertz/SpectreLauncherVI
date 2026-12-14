@@ -669,6 +669,9 @@
                 <TextBlock Tag="settings.telemetryScale" Text="Scala:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="CmbTelemetryScale" Style="{StaticResource Combo}" Width="100"/>
               </StackPanel>
+              <CheckBox x:Name="ChkModMenu" Style="{StaticResource Toggle}" Tag="settings.modMenu" Content="Mod menu (sperimentale)" Margin="0,0,0,4"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="settings.modMenuDesc" Text="" Margin="0,0,0,6"/>
+              <TextBlock x:Name="TxtModMenuStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,12"/>
               <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                 <TextBlock x:Name="TxtSettingsInfo" Foreground="#CFCBE6" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"/>
               </Border>

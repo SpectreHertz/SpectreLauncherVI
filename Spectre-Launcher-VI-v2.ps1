@@ -13,6 +13,7 @@ public static class WinDrag {
 "@
 
 $ErrorActionPreference = 'Continue'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 $root = if ($env:SPECTRE_HOST_ROOT) { $env:SPECTRE_HOST_ROOT } else { $PSScriptRoot }
 if (-not $root) { $root = (Get-Location).Path }
 $configPath = Join-Path $root 'launcher-config.json'
@@ -32,7 +33,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.11.0'
+$script:appVersion = '2.11.1'
 $script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
@@ -384,7 +385,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','ChkModMenu','TxtModMenuStatus','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -618,6 +619,15 @@ $script:i18n = @{
         'settings.bcpackPick'='Scegli il file BCPack tables'; 'settings.bcpackDesc'='File richiesto da Victory Bogdy. Viene passato come VICTORY_BCPACK_TABLES.'
         'settings.telemetry'='Telemetria F8'
         'settings.telemetryPos'='Posizione:'; 'settings.telemetryScale'='Scala:'
+        'settings.modMenu'='Mod menu (sperimentale)'
+        'settings.modMenuDesc'='Installa VISE e il menu Spectre nella build selezionata. Default off. Solo single-player: non usarlo online.'
+        'settings.modMenuOn'='Attivo. Riavvia il gioco, poi premi F6. Cheat: NUMPAD1-5.'
+        'settings.modMenuOff'='Disattivato. Nessun cheat attivo.'
+        'settings.modMenuBusy'='Installazione/rimozione in corso...'
+        'settings.modMenuGame'='Chiudi il gioco prima di attivare o disattivare il mod menu.'
+        'settings.modMenuFail'='Mod menu non attivato: {0}'
+        'settings.modMenuNoBuild'='Seleziona una build LARP/VODKA.'
+        'settings.modMenuMissing'='Script del menu mancante: riattiva il toggle.'
         'telemetry.topCenter'='Alto centro'; 'telemetry.topLeft'='Alto sinistra'; 'telemetry.topRight'='Alto destra'
         'telemetry.bottomCenter'='Basso centro'; 'telemetry.bottomLeft'='Basso sinistra'; 'telemetry.bottomRight'='Basso destra'
         'msg.bcpackMissing'='Victory Bogdy richiede il file BCPack. Impostalo in Impostazioni.'
@@ -993,6 +1003,15 @@ $script:i18n = @{
         'settings.bcpackPick'='Choose the BCPack tables file'; 'settings.bcpackDesc'='File required by Victory Bogdy. Passed as VICTORY_BCPACK_TABLES.'
         'settings.telemetry'='F8 telemetry'
         'settings.telemetryPos'='Position:'; 'settings.telemetryScale'='Scale:'
+        'settings.modMenu'='Mod menu (experimental)'
+        'settings.modMenuDesc'='Installs VISE and the Spectre menu into the selected build. Default off. Single-player only: do not use it online.'
+        'settings.modMenuOn'='Enabled. Restart the game, then press F6. Cheats: NUMPAD1-5.'
+        'settings.modMenuOff'='Disabled. No cheats active.'
+        'settings.modMenuBusy'='Installing/removing...'
+        'settings.modMenuGame'='Close the game before enabling or disabling the mod menu.'
+        'settings.modMenuFail'='Mod menu not enabled: {0}'
+        'settings.modMenuNoBuild'='Select a LARP/VODKA build.'
+        'settings.modMenuMissing'='Menu script missing: toggle it again.'
         'telemetry.topCenter'='Top center'; 'telemetry.topLeft'='Top left'; 'telemetry.topRight'='Top right'
         'telemetry.bottomCenter'='Bottom center'; 'telemetry.bottomLeft'='Bottom left'; 'telemetry.bottomRight'='Bottom right'
         'msg.bcpackMissing'='Victory Bogdy requires the BCPack file. Set it in Settings.'
@@ -1724,6 +1743,7 @@ function Apply-Language([string]$lang) {
     try { Refresh-SaveSummary } catch { }
     try { if ($ui.PageOptimize -and $ui.PageOptimize.Visibility -eq 'Visible') { Refresh-OptimizePage } } catch { }
     try { if ($ui.PageMods -and $ui.PageMods.Visibility -eq 'Visible') { Refresh-ModsPage } } catch { }
+    try { Update-ModMenuState } catch { }
     try { Update-DefaultBuildList } catch { }
     try { Refresh-LaunchOptions } catch { }
 }
@@ -2946,6 +2966,143 @@ function Refresh-ModsPage {
     }
 }
 
+# ----- Spectre Menu (VISE Luau, default off, single-player only) -----
+function Test-ViseInstalled($b) {
+    if (-not $b) { return $false }
+    $exe = Get-ExePath $b
+    if (-not $exe) { return $false }
+    $exeDir = Split-Path -Parent $exe
+    if (-not $exeDir) { return $false }
+    return ((Test-Path -LiteralPath (Join-Path $exeDir 'vise_core.dll')) -and (Test-Path -LiteralPath (Join-Path $exeDir 'plugins\vise-luau.asi')))
+}
+
+function Get-SpectreMenuScriptPath {
+    return (Join-Path $root 'assets\mods\spectre_menu.luau')
+}
+
+function Get-ViseReleaseInfo {
+    return (Get-ModReleaseInfo @{ repo = 'letilav0/VISE'; assetPattern = '^VISE-Runner-Bundle-.*-windows-x64\.zip$' })
+}
+
+function Install-ViseRuntime($b) {
+    if (Test-ViseInstalled $b) { return $true }
+    $rel = Get-ViseReleaseInfo
+    $sumUrl = "https://github.com/letilav0/VISE/releases/download/$($rel.Tag)/SHA256SUMS.txt"
+    $sumContent = (Invoke-WebRequest -Uri $sumUrl -UseBasicParsing -TimeoutSec 25).Content
+    $sums = if ($sumContent -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sumContent) } else { [string]$sumContent }
+    $sha = ''
+    foreach ($line in ($sums -split "`r?`n")) {
+        if ($line -match '^([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$' -and $Matches[2] -ieq $rel.Name) {
+            $sha = $Matches[1]
+            break
+        }
+    }
+    if (-not $sha) { throw 'SHA-256 VISE non trovato nella release' }
+    $zip = Join-Path $env:TEMP ('spectre-vise-' + [guid]::NewGuid().ToString('N') + '.zip')
+    $stage = Join-Path $env:TEMP ('spectre-vise-' + [guid]::NewGuid().ToString('N'))
+    try {
+        Invoke-DownloadWithProgress $rel.Url $zip $rel.Name $sha
+        Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+        $installer = Get-ChildItem -LiteralPath $stage -Recurse -File -Filter 'Install-VISE.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $installer) { throw 'Install-VISE.cmd non trovato' }
+        $exe = Get-ExePath $b
+        $exeDir = Split-Path -Parent $exe
+        if (-not $exeDir -or -not (Test-Path -LiteralPath $exeDir)) { throw 'Cartella runner non trovata' }
+        $arg = '/c ""' + $installer.FullName + '" /install "' + $exeDir + '" --no-trainer"'
+        $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList $arg -WorkingDirectory (Split-Path -Parent $installer.FullName) -WindowStyle Hidden -Wait -PassThru
+        if (-not (Test-ViseInstalled $b)) { throw ('Install-VISE exit ' + $proc.ExitCode) }
+        $disabled = Join-Path $exeDir 'plugins\.disabled'
+        New-Item -ItemType Directory -Force -Path $disabled | Out-Null
+        foreach ($name in @('vise-mnk.asi', 'vise-vfs.asi')) {
+            $plugin = Join-Path $exeDir ('plugins\' + $name)
+            if (Test-Path -LiteralPath $plugin) { Move-Item -LiteralPath $plugin -Destination (Join-Path $disabled $name) -Force }
+        }
+        $viceHook = Join-Path $exeDir 'ViceHook.dll'
+        if (Test-Path -LiteralPath $viceHook) { Move-Item -LiteralPath $viceHook -Destination (Join-Path $exeDir 'ViceHook.dll.spectre-disabled') -Force }
+        return $true
+    } finally {
+        if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Set-ModMenuEnabled($b, [bool]$enable) {
+    if (-not $b) { return }
+    if (-not (Test-ModsSupported $b)) {
+        Show-Notification (T 'app.title') (T 'settings.modMenuNoBuild') 'warning' 8
+        Update-ModMenuState
+        return
+    }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+        Show-Notification (T 'app.title') (T 'settings.modMenuGame') 'warning' 8
+        Update-ModMenuState
+        return
+    }
+    $exe = Get-ExePath $b
+    if (-not (Test-Path -LiteralPath $exe)) {
+        Show-Notification (T 'app.title') ((T 'msg.exeMissing') -f $b.name) 'warning' 8
+        Update-ModMenuState
+        return
+    }
+    $exeDir = Split-Path -Parent $exe
+    $scriptDir = Join-Path $exeDir 'scripts'
+    $dest = Join-Path $scriptDir 'spectre_menu.luau'
+    if ($ui.ChkModMenu) { $ui.ChkModMenu.IsEnabled = $false }
+    if ($ui.TxtModMenuStatus) { $ui.TxtModMenuStatus.Text = (T 'settings.modMenuBusy') }
+    try {
+        if ($enable) {
+            $src = Get-SpectreMenuScriptPath
+            if (-not (Test-Path -LiteralPath $src)) { throw 'assets\mods\spectre_menu.luau mancante' }
+            if (-not (Test-ViseInstalled $b)) { $null = Install-ViseRuntime $b }
+            New-Item -ItemType Directory -Force -Path $scriptDir | Out-Null
+            Copy-Item -LiteralPath $src -Destination $dest -Force
+            $b | Add-Member -NotePropertyName modMenu -NotePropertyValue $true -Force
+            Save-Config
+            Show-Notification (T 'app.title') (T 'settings.modMenuOn') 'success' 8
+        } else {
+            if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
+            $b | Add-Member -NotePropertyName modMenu -NotePropertyValue $false -Force
+            Save-Config
+            Show-Notification (T 'app.title') (T 'settings.modMenuOff') 'info' 8
+        }
+    } catch {
+        if ($enable) {
+            $b | Add-Member -NotePropertyName modMenu -NotePropertyValue $false -Force
+            Save-Config
+        }
+        Show-Notification (T 'app.title') ((T 'settings.modMenuFail') -f $_.Exception.Message) 'error' 10
+    } finally {
+        if ($ui.ChkModMenu) { $ui.ChkModMenu.IsEnabled = $true }
+        Update-ModMenuState
+    }
+}
+
+function Update-ModMenuState {
+    if (-not $ui.ChkModMenu) { return }
+    $b = Get-Build
+    if (-not $b) {
+        $ui.ChkModMenu.IsChecked = $false
+        $ui.ChkModMenu.IsEnabled = $false
+        if ($ui.TxtModMenuStatus) { $ui.TxtModMenuStatus.Text = '' }
+        return
+    }
+    $supported = Test-ModsSupported $b
+    $enabled = [bool]$b.modMenu
+    $ui.ChkModMenu.IsEnabled = $supported
+    $ui.ChkModMenu.IsChecked = $enabled
+    if ($ui.TxtModMenuStatus) {
+        if (-not $supported) {
+            $ui.TxtModMenuStatus.Text = (T 'settings.modMenuNoBuild')
+        } elseif ($enabled) {
+            $exeDir = Split-Path -Parent (Get-ExePath $b)
+            $dest = Join-Path $exeDir 'scripts\spectre_menu.luau'
+            $ui.TxtModMenuStatus.Text = if (Test-Path -LiteralPath $dest) { (T 'settings.modMenuOn') } else { (T 'settings.modMenuMissing') }
+        } else {
+            $ui.TxtModMenuStatus.Text = (T 'settings.modMenuOff')
+        }
+    }
+}
+
 function Get-CacheMB($b) {    $homePath = Get-HomePath $b
     if (-not $homePath -or -not (Test-Path -LiteralPath $homePath)) { return 0 }
     $cache = Join-Path $homePath $b.cache
@@ -3033,7 +3190,8 @@ function Update-Status {
     $pre = [bool]$b.precompiled
     $manifestPath = Get-ManifestPath $b
     $manifestExists = if ($manifestPath) { Test-Path -LiteralPath $manifestPath } else { $false }
-    if ($ui.BtnBuildCompile) { $ui.BtnBuildCompile.IsEnabled = (-not $pre) -and $manifestExists }
+    $canCompileCustom = [bool]$b.custom -and $manifestExists
+    if ($ui.BtnBuildCompile) { $ui.BtnBuildCompile.IsEnabled = ((-not $pre) -or $canCompileCustom) -and $manifestExists }
     if ($ui.BtnBuildCheck) { $ui.BtnBuildCheck.IsEnabled = [bool]$b.updateRepo -or [bool]$b.custom -or [bool]$b.installer }
     if ($ui.BtnUpdateAll) { $ui.BtnUpdateAll.IsEnabled = ((-not $pre) -and $manifestExists) -or [bool]$b.installer -or [bool]$b.custom }
 
@@ -3221,6 +3379,7 @@ function Show-Page([string]$name) {
     if ($name -eq 'saves') { try { Refresh-BackupList } catch { } }
     if ($name -eq 'optimize') { try { Refresh-OptimizePage } catch { } }
     if ($name -eq 'mods') { try { Refresh-ModsPage } catch { } }
+    if ($name -eq 'settings') { try { Update-ModMenuState } catch { } }
     try {
         $ui.PageScroll.ScrollToVerticalOffset(0)
         $win.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ContextIdle, [Action]{
@@ -3243,6 +3402,7 @@ function Set-Build([string]$id) {
     try { Refresh-LaunchOptions } catch { }
     try { if ($ui.PageOptimize -and $ui.PageOptimize.Visibility -eq 'Visible') { Refresh-OptimizePage } } catch { }
     try { if ($ui.PageMods -and $ui.PageMods.Visibility -eq 'Visible') { Refresh-ModsPage } } catch { }
+    try { Update-ModMenuState } catch { }
     $b = Get-Build
     if ($b -and $b.custom) {
         try {
@@ -3569,6 +3729,41 @@ function Import-Dlls {
     }
 }
 
+function Find-CustomExistingExe($dest, $manifestRel, $fallbackName) {
+    if (-not $dest -or -not (Test-Path -LiteralPath $dest)) { return '' }
+    $helper = '(?i)^(xtask|build|setup|unins|update|install|crash|report|helper|launcher|dxc|7z|ffmpeg|python|git|cargo|rustc|vcredist|dotnet|node)'
+    $preferred = New-Object System.Collections.Generic.List[string]
+    if ($fallbackName) { $preferred.Add([string]$fallbackName) }
+    if ($manifestRel) {
+        try {
+            $mt = Get-Content -LiteralPath (Join-Path $dest $manifestRel) -Raw -ErrorAction SilentlyContinue
+            if ($mt -match '(?m)^\s*name\s*=\s*"([^"]+)"') { $preferred.Add($Matches[1]) }
+        } catch { }
+    }
+    foreach ($n in @('larp', 'victory', 'vodka', 'darner', 'minixs')) { $preferred.Add($n) }
+    $dirs = @('target\release', 'target\x86_64-pc-windows-msvc\release', 'bin', '')
+    $cands = @()
+    foreach ($rel in $dirs) {
+        $d = if ($rel) { Join-Path $dest $rel } else { $dest }
+        if (-not (Test-Path -LiteralPath $d)) { continue }
+        $cands += @(Get-ChildItem -LiteralPath $d -File -Filter '*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch $helper })
+    }
+    if ($cands.Count -eq 0) {
+        $cands = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '(?i)\\target\\debug\\|\\node_modules\\|\\.git\\' -and $_.Name -notmatch $helper })
+    }
+    if ($cands.Count -eq 0) { return '' }
+    foreach ($name in $preferred) {
+        if (-not $name) { continue }
+        $hit = $cands | Where-Object { $_.BaseName -ieq $name } | Sort-Object @{Expression={ -$_.Length }} | Select-Object -First 1
+        if (-not $hit) { $hit = $cands | Where-Object { $_.BaseName -like ($name + '*') } | Sort-Object @{Expression={ -$_.Length }} | Select-Object -First 1 }
+        if ($hit) { return $hit.FullName.Substring($dest.Length).TrimStart('\') }
+    }
+    $pick = $cands | Sort-Object @{Expression={ if ($_.Name -match '(?i)larp|victory|vodka|darner|minixs') { 0 } else { 1 } }}, @{Expression={ -$_.Length }} | Select-Object -First 1
+    if ($pick) { return $pick.FullName.Substring($dest.Length).TrimStart('\') }
+    return ''
+}
+
 function Add-CustomBuild {
     $url = ([string]$ui.TxtCustomUrl.Text).Trim()
     if ($url -notmatch '^https://github\.com/([^/]+)/([^/#?]+?)(?:\.git)?/?$') {
@@ -3607,31 +3802,22 @@ function Add-CustomBuild {
     foreach ($rel in @('apps\victory\Cargo.toml', 'apps\larp\Cargo.toml', 'Cargo.toml')) {
         if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $manifestRel = $rel; break }
     }
-    $exeRel = ''
     $scriptProbe = ''
-    foreach ($rel in @('target\release\victory.exe', 'target\release\larp.exe', 'bin\larp.exe')) {
-        if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $exeRel = $rel; break }
-    }
     $pkgName = ''
     if ($manifestRel) {
         try {
             $mt = Get-Content -LiteralPath (Join-Path $dest $manifestRel) -Raw
             if ($mt -match '(?m)^\s*name\s*=\s*"([^"]+)"') { $pkgName = $Matches[1] }
         } catch { }
-        if (-not $exeRel -and $pkgName) { $exeRel = "target\release\$pkgName.exe" }
     }
+    $existingExe = Find-CustomExistingExe $dest $manifestRel $pkgName
+    $exeRel = $existingExe
     if ($manifestRel -and -not $exeRel) {
         # Binario atteso dopo la compilazione: non chiedere un file che non esiste ancora.
         $fallbackName = if ($pkgName) { $pkgName } else { $repoName }
         $exeRel = "target\release\$fallbackName.exe"
     }
-    if (-not $exeRel) {
-        $cand = Get-ChildItem -LiteralPath (Join-Path $dest 'target\release') -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-        if (-not $cand) { $cand = Get-ChildItem -LiteralPath (Join-Path $dest 'bin') -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1 }
-        if (-not $cand) { $cand = Get-ChildItem -LiteralPath $dest -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1 }
-        if ($cand) { $exeRel = $cand.FullName.Substring($dest.Length).TrimStart('\') }
-    }
-    if ($manifestRel) {
+    if ($manifestRel -and -not $existingExe) {
         $tc = Test-CargoToolchain
         if (-not $tc.Ok) {
             if (-not (Install-Toolchain $tc.Why)) {
@@ -3696,7 +3882,7 @@ function Add-CustomBuild {
         cargoPackage = $manifestRel
         translate = $scriptMode
         warm = $scriptMode
-        precompiled = (-not [bool]$manifestRel)
+        precompiled = ([bool]$existingExe -or (-not [bool]$manifestRel))
         channel = 'stable'
         gpuVendor = (Get-DetectedGpuVendor)
         gpuSwitch = $true
@@ -3714,7 +3900,7 @@ function Add-CustomBuild {
     Add-LogT 'log.customAdded' @($repoName)
     $ui.TxtCustomUrl.Text = ''
     $ui.TxtCustomStatus.Text = (T 'msg.customAdded')
-    if ($manifestRel) {
+    if ($manifestRel -and -not $existingExe) {
         Compile-Selected
         Add-LogT 'msg.customCompile'
     } else {
@@ -3770,24 +3956,21 @@ function Add-CustomZip {
     foreach ($rel in @('apps\victory\Cargo.toml', 'apps\larp\Cargo.toml', 'Cargo.toml')) {
         if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $manifestRel = $rel; break }
     }
-    $exeRel = ''
-    foreach ($rel in @('target\release\victory.exe', 'target\release\larp.exe', 'bin\larp.exe')) {
-        if (Test-Path -LiteralPath (Join-Path $dest $rel)) { $exeRel = $rel; break }
-    }
     $pkgName = ''
     if ($manifestRel) {
         try {
             $mt = Get-Content -LiteralPath (Join-Path $dest $manifestRel) -Raw
             if ($mt -match '(?m)^\s*name\s*=\s*"([^"]+)"') { $pkgName = $Matches[1] }
         } catch { }
-        if (-not $exeRel -and $pkgName) { $exeRel = "target\release\$pkgName.exe" }
     }
-    if (-not $exeRel) {
-        $cand = Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($cand) { $exeRel = $cand.FullName.Substring($dest.Length).TrimStart('\') }
+    $existingExe = Find-CustomExistingExe $dest $manifestRel $friendly
+    $exeRel = $existingExe
+    if ($manifestRel -and -not $exeRel) {
+        $fallbackName = if ($pkgName) { $pkgName } else { $friendly }
+        $exeRel = "target\release\$fallbackName.exe"
     }
     $scriptRel = ''
-    if (-not $manifestRel -and -not $exeRel) {
+    if (-not $manifestRel -and -not $existingExe) {
         $scriptRel = Find-CustomLaunchScript ([pscustomobject]@{ repo = "builds\custom\$slug"; custom = $true })
         if (-not $scriptRel) {
             Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
@@ -3795,7 +3978,7 @@ function Add-CustomZip {
             return
         }
     }
-    if ($manifestRel) {
+    if ($manifestRel -and -not $existingExe) {
         $tc = Test-CargoToolchain
         if (-not $tc.Ok) {
             if (-not (Install-Toolchain $tc.Why)) {
@@ -3829,7 +4012,7 @@ function Add-CustomZip {
         cargoPackage = $manifestRel
         translate = $scriptMode
         warm = $scriptMode
-        precompiled = (-not [bool]$manifestRel)
+        precompiled = ([bool]$existingExe -or (-not [bool]$manifestRel))
         channel = 'stable'
         gpuVendor = (Get-DetectedGpuVendor)
         gpuSwitch = $true
@@ -3847,7 +4030,7 @@ function Add-CustomZip {
     Add-LogT 'log.customAdded' @("$friendly (ZIP)")
     $ui.TxtCustomStatus.Text = (T 'msg.customAdded')
     if ($process -eq 'larp') { Sync-LarpRuntimeLibs $obj }
-    if ($manifestRel) {
+    if ($manifestRel -and -not $existingExe) {
         Compile-Selected
         Add-LogT 'msg.customCompile'
     } else {
@@ -4618,12 +4801,47 @@ function Get-ReleasesUrl($b, [int]$limit = 50) {
 function Get-ReleaseTagUrl($b, [string]$tag) {
     return "$(Get-ReleaseApiBase $b)/repos/$([string]$b.updateRepo)/releases/tags/$tag"
 }
+function Get-GitHubReleaseFallback($b, [string]$tag = '') {
+    $repo = [string]$b.updateRepo
+    if (-not $repo) { return $null }
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        if (-not $tag) { $tag = Get-ModLatestTag $repo }
+        if (-not $tag) { return $null }
+        $url = "https://github.com/$repo/releases/expanded_assets/$tag"
+        $html = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 20).Content
+        $assets = @()
+        foreach ($m in [regex]::Matches($html, 'href="([^"]*?/releases/download/[^"]+)"')) {
+            $full = $m.Groups[1].Value
+            if ($full -notmatch '^https?://') { $full = 'https://github.com' + $full }
+            $name = [IO.Path]::GetFileName($full)
+            if ($name) { $assets += [pscustomobject]@{ name = $name; browser_download_url = $full; size = 0; digest = '' } }
+        }
+        if ($assets.Count -eq 0) { return $null }
+        return [pscustomobject]@{
+            tag_name = $tag
+            prerelease = $false
+            draft = $false
+            published_at = (Get-Date).ToString('o')
+            html_url = "https://github.com/$repo/releases/tag/$tag"
+            assets = $assets
+        }
+    } catch { return $null }
+}
+
 function Get-LatestRelease($b) {
     $repo = [string]$b.updateRepo
     if (-not $repo) { return $null }
     $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
     $filter = [string]$b.assetFilter
-    $rels = Invoke-RestMethod -Uri (Get-ReleasesUrl $b 50) -Headers $headers -TimeoutSec 20
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $rels = Invoke-RestMethod -Uri (Get-ReleasesUrl $b 50) -Headers $headers -TimeoutSec 20
+    } catch {
+        $fb = Get-GitHubReleaseFallback $b
+        if ($fb) { return $fb }
+        throw
+    }
     $cands = @($rels | Where-Object {
         if (-not $_ -or $_.draft) { return $false }
         $isLinux = [string]$_.tag_name -match '(?i)linux|proton'
@@ -4683,7 +4901,14 @@ function Get-ReleaseList($b) {
 function Get-ReleaseByTag($b, [string]$tag) {
     if (-not $tag -or -not $b.updateRepo) { return $null }
     $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
-    return (Invoke-RestMethod -Uri (Get-ReleaseTagUrl $b $tag) -Headers $headers -TimeoutSec 20)
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        return (Invoke-RestMethod -Uri (Get-ReleaseTagUrl $b $tag) -Headers $headers -TimeoutSec 20)
+    } catch {
+        $fb = Get-GitHubReleaseFallback $b $tag
+        if ($fb) { return $fb }
+        throw
+    }
 }
 
 function Get-TargetRelease($b) {
@@ -6069,11 +6294,12 @@ function Start-PostCompilePrepare($b) {
 
 function Compile-Selected {
     $b = Get-Build
-    if ($b.precompiled) { Add-LogT 'msg.precompiled'; return }
+    $manifest = Get-ManifestPath $b
+    $customCanCompile = [bool]$b.custom -and $manifest -and (Test-Path -LiteralPath $manifest)
+    if ($b.precompiled -and -not $customCanCompile) { Add-LogT 'msg.precompiled'; return }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { Show-Notification (T 'app.title') (T 'msg.closeGameFirst') 'warning' 8; return }
     if ($script:buildProc -and -not $script:buildProc.HasExited) { Add-LogT 'log.compileRunning'; return }
-    $manifest = Get-ManifestPath $b
-    if (-not (Test-Path -LiteralPath $manifest)) { Add-LogT 'log.manifestMissing'; return }
+    if (-not $manifest -or -not (Test-Path -LiteralPath $manifest)) { Add-LogT 'log.manifestMissing'; return }
     $homePath = Get-HomePath $b
     if (-not $homePath) { $homePath = $root }
     $logFile = Join-Path $homePath ('build-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
@@ -7518,6 +7744,7 @@ $ui.BtnBrowseGame.Add_Click({ Select-GameDir | Out-Null })
 $ui.BtnBrowseBcpack.Add_Click({ Select-BcpackPath })
 $ui.BtnClearBcpack.Add_Click({ $script:cfg | Add-Member -NotePropertyName bcpackPath -NotePropertyValue '' -Force; Save-Config; Update-Status })
 $ui.BtnSaveSettings.Add_Click({ Save-GameSettings })
+$ui.ChkModMenu.Add_Click({ $b = Get-Build; if ($b) { Set-ModMenuEnabled $b ([bool]$ui.ChkModMenu.IsChecked) } })
 $ui.BtnSettingsUpdate.Add_Click({ Check-LauncherUpdate })
 $ui.BtnLangIt.Add_Click({ Apply-Language 'it' })
 $ui.BtnLangEn.Add_Click({ Apply-Language 'en' })
@@ -7559,6 +7786,7 @@ Apply-Language $script:lang
 Update-Splash 75 $script:bootText.settings
 Show-Page 'home'
 Update-Status
+try { Update-ModMenuState } catch { }
 Update-Splash 90 $script:bootText.almost
 try { Refresh-LaunchOptions } catch { }
 try { Start-ModUpdateCheck } catch { }
