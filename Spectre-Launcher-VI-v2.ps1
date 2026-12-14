@@ -33,7 +33,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.11.1'
+$script:appVersion = '2.11.2'
 $script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
@@ -644,6 +644,9 @@ $script:i18n = @{
         'msg.closeForUpdate'='Chiudi {0} prima di aggiornare.'
         'msg.convertNoAssets'='Questa build non pubblica varianti AMD e NVIDIA separate.'
         'msg.gpuOnly'='Questa build supporta solo {0}: non esiste una variante {1}.'
+        'msg.gpuMismatch'='Questa build richiede hardware {0}, ma la GPU rilevata e'' {1}. Continuare comunque? Per AMD usa VODKA RDNA.'
+        'msg.runtimeInitFailMissing'='Inizializzazione runtime di {0} non riuscita. File mancanti: {1}. Dettagli in {2}.'
+        'msg.runtimeInitFailLog'='Inizializzazione runtime di {0} non riuscita (exit {1}). Dettagli in {2}.'
         'confirm.installGpuVariant'='La variante {1} di {0} non è installata. Scaricarla ora? Salvataggi, cache e impostazioni restano.'
         'confirm.convertGpu'='Convertire {0} a {1} (attuale {2})? Verranno mantenuti salvataggi, cache e impostazioni.'
         'log.convertGpu'='Conversione GPU di {0} verso {1}...'
@@ -1028,6 +1031,9 @@ $script:i18n = @{
         'msg.closeForUpdate'='Close {0} before updating.'
         'msg.convertNoAssets'='This build does not publish separate AMD and NVIDIA variants.'
         'msg.gpuOnly'='This build supports {0} only: no {1} variant exists.'
+        'msg.gpuMismatch'='This build requires {0} hardware, but the detected GPU is {1}. Continue anyway? On AMD use VODKA RDNA.'
+        'msg.runtimeInitFailMissing'='Could not initialize the {0} runtime. Missing files: {1}. Details in {2}.'
+        'msg.runtimeInitFailLog'='Could not initialize the {0} runtime (exit {1}). Details in {2}.'
         'confirm.installGpuVariant'='The {1} variant of {0} is not installed. Download it now? Saves, cache and settings stay.'
         'confirm.convertGpu'='Convert {0} to {1} (current {2})? Saves, cache and settings are kept.'
         'log.convertGpu'='Converting {0} GPU runtime to {1}...'
@@ -5958,6 +5964,14 @@ function Resolve-CustomExe($b) {
 
 function Start-SelectedGame {
     $b = Get-Build
+    if ($b -and $b.requiresGpu) {
+        $needGpu = ([string]$b.requiresGpu).ToLowerInvariant()
+        $detectedGpu = Get-DetectedGpuVendor
+        if ($detectedGpu -and $needGpu -and $detectedGpu -ne $needGpu) {
+            $ans = Show-Confirm (T 'app.title') ((T 'msg.gpuMismatch') -f $needGpu.ToUpperInvariant(), $detectedGpu.ToUpperInvariant())
+            if ($ans -ne 'Yes') { return }
+        }
+    }
     if ($b -and $b.custom) {
         try { Initialize-CustomBuild $b } catch { }
     }
@@ -6673,16 +6687,21 @@ function Install-BogdyBuild($b) {
 }
 
 
-function Test-VodkaRuntimeFiles($b) {
+function Get-VodkaRuntimeMissingFiles($b) {
     $repo = Get-RepoPath $b
     $required = @('D3D12\D3D12Core.dll', 'fsr\amd_fidelityfx_loader_dx12.dll', 'SDL3.dll')
     $vendor = [string]$b.gpuVendor
     if (-not $vendor) { $vendor = Get-DetectedGpuVendor }
     if ($vendor -eq 'nvidia') { $required += @('dlss\nvngx_dlss.dll', 'streamline\sl.interposer.dll') }
+    $missing = @()
     foreach ($f in $required) {
-        if (-not (Test-Path -LiteralPath (Join-Path $repo $f))) { return $false }
+        if (-not (Test-Path -LiteralPath (Join-Path $repo $f))) { $missing += $f }
     }
-    return $true
+    return $missing
+}
+
+function Test-VodkaRuntimeFiles($b) {
+    return (@(Get-VodkaRuntimeMissingFiles $b).Count -eq 0)
 }
 
 function Initialize-VodkaRuntime($b, [switch]$Force) {
@@ -6694,17 +6713,54 @@ function Initialize-VodkaRuntime($b, [switch]$Force) {
     $vendor = [string]$b.gpuVendor
     if (-not $vendor) { $vendor = Get-DetectedGpuVendor }
     $components = if ($vendor -eq 'nvidia') {
-        @('Shaders', 'D3D12', 'DLSS', 'Streamline', 'MFG', 'FSR', 'XeSS', 'SDL3')
+        @('D3D12', 'DLSS', 'Streamline', 'MFG', 'FSR', 'XeSS', 'SDL3')
     } else {
         @('Shaders', 'D3D12', 'FSR', 'SDL3')
     }
+    # La build NVIDIA non ha il componente Shaders: passarlo fa fallire subito lo script.
+    $scriptText = Get-Content -LiteralPath $script -Raw -ErrorAction SilentlyContinue
+    if (($components -contains 'Shaders') -and ($scriptText -notmatch '(?im)^\s*[''"]?Shaders[''"]?\s*=\s*@\{')) {
+        $components = @($components | Where-Object { $_ -ne 'Shaders' })
+    }
     $componentList = ($components | ForEach-Object { "'$_'" }) -join ','
-    $cmd = "& '$script' -Destination '$repo' -Components @($componentList)"
-    $proc = Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -Command `"$cmd`"" $repo -Wait
-    $ok = Test-Path -LiteralPath (Join-Path $repo 'D3D12\D3D12Core.dll')
-    if (-not $ok -or ($proc -and $proc.ExitCode -ne 0)) {
-        Add-LogT 'log.vodkaRuntimesFail' @($(if ($proc) { $proc.ExitCode } else { '?' }))
-        Show-Notification (T 'app.title') ((T 'msg.runtimeInitFail') -f $b.name) 'warning' 12
+    $logsDir = Join-Path $repo 'logs'
+    New-Item -ItemType Directory -Force -Path $logsDir | Out-Null
+    $logFile = Join-Path $logsDir 'vodka-runtimes.log'
+    $wrapper = Join-Path $env:TEMP ('spectre-vodka-runtimes-' + [guid]::NewGuid().ToString('N') + '.ps1')
+    $sc = $script.Replace("'", "''")
+    $rp = $repo.Replace("'", "''")
+    $lf = $logFile.Replace("'", "''")
+    $wrapperText = @"
+`$ErrorActionPreference = 'Stop'
+try {
+    & '$sc' -Destination '$rp' -Components @($componentList) *>&1 | ForEach-Object { `$_.ToString() } | Out-File -LiteralPath '$lf' -Encoding UTF8
+} catch {
+    (`$_ | Out-String) | Out-File -LiteralPath '$lf' -Encoding UTF8 -Append
+    exit 1
+}
+exit 0
+"@
+    Set-Content -LiteralPath $wrapper -Value $wrapperText -Encoding UTF8
+    $proc = Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -File `"$wrapper`"" $repo -Wait
+    Remove-Item -LiteralPath $wrapper -Force -ErrorAction SilentlyContinue
+    $missing = @(Get-VodkaRuntimeMissingFiles $b)
+    $exitCode = if ($proc) { $proc.ExitCode } else { '?' }
+    if ($missing.Count -gt 0 -or ($proc -and $proc.ExitCode -ne 0)) {
+        $detail = ''
+        try {
+            if (Test-Path -LiteralPath $logFile) {
+                $lines = @(Get-Content -LiteralPath $logFile -ErrorAction SilentlyContinue | Where-Object { $_.Trim() })
+                if ($lines.Count -gt 0) { $detail = ($lines | Select-Object -Last 4) -join ' | ' }
+            }
+        } catch { }
+        if ($detail) { Add-Log ("VODKA runtime: " + $detail) }
+        Add-LogT 'log.vodkaRuntimesFail' @($exitCode)
+        $relLog = 'logs\vodka-runtimes.log'
+        if ($missing.Count -gt 0) {
+            Show-Notification (T 'app.title') ((T 'msg.runtimeInitFailMissing') -f $b.name, ($missing -join ', '), $relLog) 'warning' 14
+        } else {
+            Show-Notification (T 'app.title') ((T 'msg.runtimeInitFailLog') -f $b.name, $exitCode, $relLog) 'warning' 14
+        }
         return $false
     }
     return $true
