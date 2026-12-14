@@ -1,6 +1,6 @@
 ﻿{
-    "notes":  "Build Optimization and Mods sections, VODKA RDNA build, ReVIctory removed, cleaner update checks.",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/c84b7983ca631849242b7e12ba778cadac032c9e/SpectreLauncherVI-launcher.zip",
-    "version":  "2.11.0",
-    "sha256":  "C187B6EEFA84AFED728AEAE5CE42C910E2512C125E6308059C1EA5799B170B55"
+    "notes":  "Spectre mod menu (default off, VISE single-player), resilient build install fallback, custom build exe detection fix.",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/43bbba04d664f0ba455df2b151613920a5fdf2d5/SpectreLauncherVI-launcher.zip",
+    "version":  "2.11.1",
+    "sha256":  "59C2A058111CFEBAF79DC0214CC7D1D45C75311D94748BEF4566AD04B83012DA"
 }
