@@ -33,7 +33,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.11.2'
+$script:appVersion = '2.11.3'
 $script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
@@ -647,6 +647,10 @@ $script:i18n = @{
         'msg.gpuMismatch'='Questa build richiede hardware {0}, ma la GPU rilevata e'' {1}. Continuare comunque? Per AMD usa VODKA RDNA.'
         'msg.runtimeInitFailMissing'='Inizializzazione runtime di {0} non riuscita. File mancanti: {1}. Dettagli in {2}.'
         'msg.runtimeInitFailLog'='Inizializzazione runtime di {0} non riuscita (exit {1}). Dettagli in {2}.'
+        'msg.vodkaShadersMissing'='VODKA non puo'' avviarsi: manca la cartella shader-replace. Usa Installa nella pagina Build per riparare.'
+        'msg.vodkaLaunchFail'='VODKA non si e'' avviato (exit {0}). Controlla {1}.'
+        'log.vodkaShadersMissing'='VODKA: cartella shader-replace mancante, avvio bloccato.'
+        'log.vodkaLaunchFail'='VODKA non si avvia (exit {0}). Dettagli in {1}.'
         'confirm.installGpuVariant'='La variante {1} di {0} non è installata. Scaricarla ora? Salvataggi, cache e impostazioni restano.'
         'confirm.convertGpu'='Convertire {0} a {1} (attuale {2})? Verranno mantenuti salvataggi, cache e impostazioni.'
         'log.convertGpu'='Conversione GPU di {0} verso {1}...'
@@ -1034,6 +1038,10 @@ $script:i18n = @{
         'msg.gpuMismatch'='This build requires {0} hardware, but the detected GPU is {1}. Continue anyway? On AMD use VODKA RDNA.'
         'msg.runtimeInitFailMissing'='Could not initialize the {0} runtime. Missing files: {1}. Details in {2}.'
         'msg.runtimeInitFailLog'='Could not initialize the {0} runtime (exit {1}). Details in {2}.'
+        'msg.vodkaShadersMissing'='VODKA cannot start: the shader-replace folder is missing. Use Install on the Build page to repair.'
+        'msg.vodkaLaunchFail'='VODKA failed to start (exit {0}). Check {1}.'
+        'log.vodkaShadersMissing'='VODKA: shader-replace folder missing, launch blocked.'
+        'log.vodkaLaunchFail'='VODKA failed to start (exit {0}). Details in {1}.'
         'confirm.installGpuVariant'='The {1} variant of {0} is not installed. Download it now? Saves, cache and settings stay.'
         'confirm.convertGpu'='Convert {0} to {1} (current {2})? Saves, cache and settings are kept.'
         'log.convertGpu'='Converting {0} GPU runtime to {1}...'
@@ -6216,11 +6224,40 @@ function Start-SelectedGame {
     } elseif ($b.launchMode -eq 'vodka') {
         $exe = Get-ExePath $b
         if (-not (Test-Path -LiteralPath $exe)) { Add-LogT 'log.exeMissing' @($exe); return }
+        if (-not (Test-VodkaShaderReplace $b)) {
+            Add-LogT 'log.vodkaShadersMissing'
+            Show-Notification (T 'app.title') (T 'msg.vodkaShadersMissing') 'warning' 14
+            return
+        }
         $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
         $args = @('run', ('"' + $gameExe + '"'), '--execute', '--console', $console)
         $extra = Get-ExtraLaunchArgs $b
         if ($extra) { $args += @($extra -split '\s+' | Where-Object { $_ }) }
-        Start-HiddenProcess $exe ($args -join ' ') (Get-RepoPath $b) | Out-Null
+        $vodkaLogs = Join-Path (Get-RepoPath $b) 'logs'
+        New-Item -ItemType Directory -Force -Path $vodkaLogs | Out-Null
+        $launchOut = Join-Path $vodkaLogs 'launch-out.log'
+        $launchErr = Join-Path $vodkaLogs 'launch-err.log'
+        $proc = Start-Process -FilePath $exe -ArgumentList ($args -join ' ') -WorkingDirectory (Get-RepoPath $b) -RedirectStandardOutput $launchOut -RedirectStandardError $launchErr -PassThru -WindowStyle Hidden
+        $until = (Get-Date).AddMilliseconds(1500)
+        while ((Get-Date) -lt $until) {
+            if ($proc.HasExited) { break }
+            Start-Sleep -Milliseconds 100
+            Pump
+        }
+        if ($proc.HasExited) {
+            $code = $proc.ExitCode
+            $detail = ''
+            try {
+                if (Test-Path -LiteralPath $launchErr) {
+                    $lines = @(Get-Content -LiteralPath $launchErr -ErrorAction SilentlyContinue | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[A-Za-z]', '').Trim() } | Where-Object { $_ })
+                    if ($lines.Count -gt 0) { $detail = ($lines | Select-Object -Last 3) -join ' | ' }
+                }
+            } catch { }
+            if ($detail) { Add-Log ("VODKA: " + $detail) }
+            Add-LogT 'log.vodkaLaunchFail' @($code, 'logs\launch-err.log')
+            Show-Notification (T 'app.title') ((T 'msg.vodkaLaunchFail') -f $code, 'logs\launch-err.log') 'error' 14
+            return
+        }
         Add-LogT 'log.launching' @($b.name, $console)
     } else {
         $rt = Get-RuntimePath $b
@@ -6704,10 +6741,18 @@ function Test-VodkaRuntimeFiles($b) {
     return (@(Get-VodkaRuntimeMissingFiles $b).Count -eq 0)
 }
 
+function Test-VodkaShaderReplace($b) {
+    $repo = Get-RepoPath $b
+    $sr = Join-Path $repo 'shader-replace'
+    if (-not (Test-Path -LiteralPath $sr)) { return $false }
+    return [bool](Get-ChildItem -LiteralPath $sr -File -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+
 function Initialize-VodkaRuntime($b, [switch]$Force) {
     $repo = Get-RepoPath $b
     $script = Join-Path $repo 'scripts\get-runtimes.ps1'
     if (-not $Force -and (Test-VodkaRuntimeFiles $b)) { return $true }
+    if ($script:vodkaRuntimeInstalling) { return $false }
     if (-not (Test-Path -LiteralPath $script)) { return $false }
     Add-LogT 'log.vodkaRuntimes'
     $vendor = [string]$b.gpuVendor
@@ -6741,8 +6786,19 @@ try {
 exit 0
 "@
     Set-Content -LiteralPath $wrapper -Value $wrapperText -Encoding UTF8
-    $proc = Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -File `"$wrapper`"" $repo -Wait
-    Remove-Item -LiteralPath $wrapper -Force -ErrorAction SilentlyContinue
+    $script:vodkaRuntimeInstalling = $true
+    $proc = $null
+    try {
+        $proc = Start-HiddenPowerShell "-NoProfile -ExecutionPolicy Bypass -File `"$wrapper`"" $repo
+        while ($proc -and -not $proc.HasExited) {
+            # Pump the UI while the runtime installer runs so the launcher does not freeze.
+            if ($proc.WaitForExit(120)) { break }
+            Pump
+        }
+    } finally {
+        $script:vodkaRuntimeInstalling = $false
+        Remove-Item -LiteralPath $wrapper -Force -ErrorAction SilentlyContinue
+    }
     $missing = @(Get-VodkaRuntimeMissingFiles $b)
     $exitCode = if ($proc) { $proc.ExitCode } else { '?' }
     if ($missing.Count -gt 0 -or ($proc -and $proc.ExitCode -ne 0)) {
@@ -6830,7 +6886,18 @@ function Sync-VictoryRuntimeLibs($b) {
 
 function Initialize-BuildRuntime($b) {
     if (-not $b) { return $true }
-    if ([string]$b.installer -eq 'vodka') { return (Initialize-VodkaRuntime $b) }
+    if ([string]$b.installer -eq 'vodka') {
+        if (-not (Test-VodkaShaderReplace $b)) {
+            Add-LogT 'log.runtimeRepair' @($b.name)
+            Install-VodkaRuntime $b
+        }
+        if (-not (Test-VodkaShaderReplace $b)) {
+            Add-LogT 'log.vodkaShadersMissing'
+            Show-Notification (T 'app.title') (T 'msg.vodkaShadersMissing') 'warning' 14
+            return $false
+        }
+        return (Initialize-VodkaRuntime $b)
+    }
     if ([string]$b.installer -eq 'minixs') { return (Initialize-MiniXSRuntime $b) }
     if ($b.custom -and $b.precompiled -and $b.updateRepo) {
         if (-not (Test-CustomReleaseFiles $b)) {
@@ -6958,11 +7025,17 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
         if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'vodka.exe'))) { throw 'vodka.exe non trovato nello zip' }
         $dest = Get-RepoPath $b
         New-Item -ItemType Directory -Force -Path $dest, (Join-Path $dest 'cache'), (Join-Path $dest 'data') | Out-Null
-        $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'user.ps1', 'user.env', 'mods', 'D3D12', 'dlss', 'fsr', 'xess', 'streamline', 'mfg', 'shader-replace', 'ultrawide')
+        $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'user.ps1', 'user.env', 'mods', 'D3D12', 'dlss', 'fsr', 'xess', 'streamline', 'mfg', 'ultrawide')
         Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
             if ($preserve -contains $_.Name) { return }
             $target = Join-Path $dest $_.Name
             if ($_.PSIsContainer) {
+                if ($_.Name -eq 'shader-replace') {
+                    # Aggiunge/aggiorna i ricambi shader inclusi nel pacchetto senza cancellare file esistenti.
+                    New-Item -ItemType Directory -Force -Path $target | Out-Null
+                    Copy-Item -Path (Join-Path $_.FullName '*') -Destination $target -Recurse -Force
+                    return
+                }
                 if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
                 Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force
             } else {
@@ -6970,8 +7043,9 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
             }
         }
         $runScript = Join-Path $dest 'scripts\get-runtimes.ps1'
+        $rtOk = $true
         if (Test-Path -LiteralPath $runScript) {
-            $null = Initialize-VodkaRuntime $b -Force
+            $rtOk = Initialize-VodkaRuntime $b -Force
         }
         $ver = ($tag -replace '^v', '')
         $bi = Get-BuildInfoPath $b
@@ -6980,9 +7054,11 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
         Set-Bar 100; Pump
         $script:buildUpdateTags.Remove($script:buildId)
         try { Update-DefaultBuildList } catch { }
-        Add-LogT 'log.updated' @($b.name, $tag)
         Update-Status
-        Show-Notification (T 'app.title') ((T 'msg.runtimeUpdated') -f $b.name, $tag) 'info' 8
+        if ($rtOk) {
+            Add-LogT 'log.updated' @($b.name, $tag)
+            Show-Notification (T 'app.title') ((T 'msg.runtimeUpdated') -f $b.name, $tag) 'info' 8
+        }
     } catch {
         Add-Log ("$($b.name): " + $_.Exception.Message)
         Show-Notification (T 'app.title') (((T 'msg.updateFail') -f $b.name) + $_.Exception.Message) 'error' 10
