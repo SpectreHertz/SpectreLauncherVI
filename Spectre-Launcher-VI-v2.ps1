@@ -33,7 +33,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.11.3'
+$script:appVersion = '2.11.4'
 $script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
@@ -92,6 +92,20 @@ $script:logFilter = 'all'
 $script:lastUnhandledLog = [DateTime]::MinValue
 $script:unhandledCount = 0
 $script:lastTimer = ''
+$script:searchMatches = @()
+$script:repoCheckClient = $null
+$script:repoCheckTasks = @()
+$script:repoCheckStarted = $null
+$script:repoCheckTimer = $null
+$script:portwatchByRepo = @{}
+$script:pwClient = $null
+$script:pwStage = 0
+$script:pwStarted = $null
+$script:pwTasks = @()
+$script:pwChecks = @()
+$script:pwTimer = $null
+$script:filterGpus = @()
+$script:filterOs = @()
 
 function Save-Config {
     try { $script:cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8 } catch { }
@@ -109,6 +123,7 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
         telemetryEnabled = $true
         telemetryPosition = 'top-center'
         telemetryScale = 1.0
+        removedBuilds = [pscustomobject]@{}
         builds = [pscustomobject]@{
             larp = [pscustomobject]@{
                 name='LARP'; repoUrl='https://github.com/iceboerg00/larp-amd'; repo='builds\larp'
@@ -169,12 +184,17 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
     }
     Save-Config
 }
-if (-not $script:cfg.builds.larp) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
-if (-not $script:cfg.builds.larpcity) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repoUrl='https://github.com/larpcity/larp'; repoHost='github.com'; releaseHost='github.com'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp' }) -Force }
-if (-not $script:cfg.builds.bogdy) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory' }) -Force }
-if (-not $script:cfg.builds.minixs) { $script:cfg.builds | Add-Member -NotePropertyName minixs -NotePropertyValue ([pscustomobject]@{ name='MiniXS'; repoUrl='https://github.com/Androtim/MiniXS'; repo='run-minixs'; manifest=''; exe='MiniXS.exe'; process='MiniXS'; runtime='run-minixs'; home='run-minixs'; cache='cache'; data='data'; buildInfo='build-info-minixs.txt'; launchMode='minixs'; launchScript=''; closeScript=''; updateRepo='Androtim/MiniXS'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='minixs'; assetFilter='MiniXS.exe'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp' }) -Force }
-if (-not $script:cfg.builds.vodka) { $script:cfg.builds | Add-Member -NotePropertyName vodka -NotePropertyValue ([pscustomobject]@{ name='VODKA'; repoUrl='https://github.com/skuza-oss/vodka'; repo='run-vodka'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'; home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza-oss/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia' }) -Force }
-if (-not $script:cfg.builds.vodkardna) { $script:cfg.builds | Add-Member -NotePropertyName vodkardna -NotePropertyValue ([pscustomobject]@{ name='VODKA RDNA'; repoUrl='https://github.com/VGLALALA/vodka-rdna'; repo='run-vodka-rdna'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka-rdna'; home='run-vodka-rdna'; cache='cache'; data='data'; buildInfo='build-info-vodka-rdna.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='VGLALALA/vodka-rdna'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp' }) -Force }
+if (-not $script:cfg.PSObject.Properties['removedBuilds'] -or $null -eq $script:cfg.removedBuilds) {
+    $script:cfg | Add-Member -NotePropertyName removedBuilds -NotePropertyValue ([pscustomobject]@{}) -Force
+}
+$removedIdsInit = @()
+try { $removedIdsInit = @($script:cfg.removedBuilds.PSObject.Properties.Name) } catch { }
+if (-not $script:cfg.builds.larp -and ($removedIdsInit -notcontains 'larp')) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
+if (-not $script:cfg.builds.larpcity -and ($removedIdsInit -notcontains 'larpcity')) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repoUrl='https://github.com/larpcity/larp'; repoHost='github.com'; releaseHost='github.com'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp' }) -Force }
+if (-not $script:cfg.builds.bogdy -and ($removedIdsInit -notcontains 'bogdy')) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory' }) -Force }
+if (-not $script:cfg.builds.minixs -and ($removedIdsInit -notcontains 'minixs')) { $script:cfg.builds | Add-Member -NotePropertyName minixs -NotePropertyValue ([pscustomobject]@{ name='MiniXS'; repoUrl='https://github.com/Androtim/MiniXS'; repo='run-minixs'; manifest=''; exe='MiniXS.exe'; process='MiniXS'; runtime='run-minixs'; home='run-minixs'; cache='cache'; data='data'; buildInfo='build-info-minixs.txt'; launchMode='minixs'; launchScript=''; closeScript=''; updateRepo='Androtim/MiniXS'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='minixs'; assetFilter='MiniXS.exe'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp' }) -Force }
+if (-not $script:cfg.builds.vodka -and ($removedIdsInit -notcontains 'vodka')) { $script:cfg.builds | Add-Member -NotePropertyName vodka -NotePropertyValue ([pscustomobject]@{ name='VODKA'; repoUrl='https://github.com/skuza-oss/vodka'; repo='run-vodka'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'; home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza-oss/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia' }) -Force }
+if (-not $script:cfg.builds.vodkardna -and ($removedIdsInit -notcontains 'vodkardna')) { $script:cfg.builds | Add-Member -NotePropertyName vodkardna -NotePropertyValue ([pscustomobject]@{ name='VODKA RDNA'; repoUrl='https://github.com/VGLALALA/vodka-rdna'; repo='run-vodka-rdna'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka-rdna'; home='run-vodka-rdna'; cache='cache'; data='data'; buildInfo='build-info-vodka-rdna.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='VGLALALA/vodka-rdna'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp' }) -Force }
 # LarpCity is back on GitHub (releases and commits); migrate old Gitea configs.
 $lc = $script:cfg.builds.larpcity
 if ($lc) {
@@ -233,8 +253,12 @@ if ($script:lang -notin @('it','en')) { $script:lang = 'it' }
 $script:buildId = [string]$script:cfg.selectedBuild
 $names = @($script:cfg.builds.PSObject.Properties.Name)
 if ($names -notcontains $script:buildId) {
-    if ($names -contains 'larpcity') { $script:buildId = 'larpcity' }
-    elseif ($names.Count -gt 0) { $script:buildId = [string]$names[0] }
+    $prefIds = @('vodkardna', 'vodka', 'larpcity', 'larp', 'bogdy', 'minixs')
+    $picked = ''
+    foreach ($pid in $prefIds) { if ($names -contains $pid) { $picked = $pid; break } }
+    if (-not $picked -and $names.Count -gt 0) { $picked = [string]$names[0] }
+    $script:buildId = $picked
+    $script:cfg.selectedBuild = $picked
 }
 
 # Il codice e' la fonte della versione: allinea un config rimasto indietro dopo un update.
@@ -385,7 +409,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','ChkModMenu','TxtModMenuStatus','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','BtnHomeBuild','BtnHomeLaunch','BtnGuide','TxtSearch','TxtSearchHint','BtnSearchClear','PnlSearchResults','PnlSearchList','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildFilterCount','BtnFilterAmd','BtnFilterNvidia','BtnFilterIntel','BtnFilterWindows','BtnFilterLinux','BtnFilterAll','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','ChkModMenu','TxtModMenuStatus','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','PnlLaunchPresets','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -1174,6 +1198,130 @@ $script:i18n = @{
     }
 }
 
+# ----- Additional strings and friendlier UI labels (2.11.4) -----
+$itExtra = @{
+    'nav.home'='Home'; 'nav.build'='Scegli build'; 'nav.custom'='Build custom'; 'nav.launch'='Opzioni avvio'; 'nav.optimize'='Ottimizzazione'; 'nav.mods'='Mods'; 'nav.saves'='Salvataggi'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Shader e cache'; 'nav.patch'='Patch sistema'; 'nav.launcher'='Launcher e log'
+    'nav.group.game'='GIOCO'; 'nav.group.content'='CONTENUTI'; 'nav.group.advanced'='AVANZATE'
+    'build.subtitle'='Scegli la versione da usare. Se non sai quale scegliere, premi "Setup consigliato" nella Home: seleziona automaticamente la build adatta alla tua GPU.'
+    'build.console'='Console:'
+    'home.quickSetupDesc'='Rileva la GPU, seleziona la build consigliata (VODKA RDNA per AMD, VODKA per NVIDIA) e prepara la configurazione.'
+    'home.stepsTitle'='Come si usa'
+    'home.step1'='1. Scegli la build adatta alla tua GPU (es. VODKA RDNA per AMD, VODKA per NVIDIA).'
+    'home.step2'='2. Controlla le Opzioni avvio e l''Ottimizzazione: se non sai cosa scegliere, lascia tutto su Auto.'
+    'home.step3'='3. Premi AVVIA GIOCO. Usa la ricerca in alto a sinistra per trovare subito una funzione.'
+    'home.goBuild'='Scegli build'; 'home.goLaunch'='Opzioni avvio'; 'home.guide'='Guida rapida'
+    'search.placeholder'='Cerca funzione...'; 'search.tooltip'='Cerca funzioni (Ctrl+F)'
+    'search.noResults'='Nessun risultato. Prova con: build, salvataggi, mod, shader, aggiornamenti.'
+    'search.hintPage'='Pagina: {0}'; 'search.resultsTitle'='Funzioni trovate'
+    'guide.title'='Guida rapida'
+    'guide.body'="Come usare Spectre Launcher VI:`n`n1) Scegli la build nella pagina Build. Il pulsante Setup consigliato in Home rileva la GPU e seleziona quella adatta.`n2) Le Opzioni avvio regolano video e prestazioni; l'Ottimizzazione regola i flag della build. Se non sai cosa cambiare, lascia tutto su Auto o usa i preset.`n3) Premi AVVIA GIOCO: il launcher controlla runtime, salvataggi e crash automaticamente.`n4) Usa la ricerca in alto a sinistra (Ctrl+F) per trovare subito una funzione (es. stream budget, salvataggi, cache, mod menu).`n5) Se qualcosa non parte, apri Launcher e log > Esporta diagnostica e condividi lo ZIP.`n`nNota: il mod menu e' solo per giocatore singolo e si attiva dalle Impostazioni."
+    'launchOptions.desc'='Queste opzioni vengono applicate solo alla build selezionata. Lascia la casella spenta per usare il valore automatico; attivala solo se vuoi cambiare quella voce.'
+    'launchOptions.streamBudgetInvalid'='Stream budget non valido: inserisci un numero intero in MB maggiore di zero (es. 2000) oppure disattiva la voce.'
+    'launchOptions.unsupported'='Non supportato da questa build'
+    'opt.streamBudget'='Stream budget (MB)'; 'opt.antiLag'='Anti-Lag 2 (AMD)'
+    'opt.desc.frameRate'='Limite di frame al secondo. Lascia spento per usare il valore del gioco o della build.'
+    'opt.desc.streamBudget'='Limite massimo in MB per lo streaming delle texture. Lascia spento per il valore automatico; abbassalo (es. 2000) se la GPU esaurisce la VRAM.'
+    'opt.desc.streamBudgetUnsupported'='Questa build non espone uno stream budget: la voce resta disattivata.'
+    'opt.desc.displayMode'='Borderless: schermo intero senza bordi (consigliato). Windowed: finestra classica.'
+    'opt.desc.resolution'='Risoluzione video, es. 1920x1080. Lascia vuoto per quella automatica.'
+    'opt.desc.upscaler'='Tecnica di upscaling: FSR (AMD), DLSS (NVIDIA), XeSS o off. Lascia spento per il default della build.'
+    'opt.desc.upscalerMode'='Qualita dell''upscaler: valori piu bassi danno piu FPS ma immagine meno nitida (es. 0.67 = Qualita).'
+    'opt.desc.frameGeneration'='Genera frame intermedi per aumentare gli FPS. Metti off se hai problemi di stabilita.'
+    'opt.desc.frameGenerator'='Chi genera i frame intermedi: DLSS (NVIDIA), FSR (AMD) o XeSS.'
+    'opt.desc.reflex'='NVIDIA Reflex: riduce la latenza di input su schede NVIDIA. Metti off se noti crash.'
+    'opt.desc.antiLag'='Anti-Lag 2 di AMD: riduce la latenza su Radeon. Metti off se noti crash o blocchi.'
+    'opt.desc.hdr'='Output HDR10: attivalo solo se monitor e Windows HDR sono configurati.'
+    'opt.desc.pipelineWorkers'='Numero di thread che preparano le pipeline. Lascia vuoto per il valore automatico.'
+    'opt.desc.intro'='Mostra il video introduttivo all''avvio del gioco.'
+    'opt.desc.borderless'='Avvia il gioco in finestra senza bordi (Alt+Tab piu rapido).'
+    'opt.desc.waveLanes'='Wave lanes degli shader: lascia default salvo indicazioni specifiche.'
+    'opt.desc.fsrFgVersion'='Versione FSR Frame Generation: default usa quella della build.'
+    'settings.modMenuMissing'='Script del menu mancante: verra'' ripristinato al prossimo avvio del gioco oppure riattiva il toggle.'
+    'log.modMenuRepaired'='Script del mod menu ripristinato per {0}.'
+    'log.repoCheckStart'='Controllo disponibilita build native...'
+    'log.buildRemovedInactive'='Build nativa rimossa: {0} ({1}).'
+    'log.buildRemovedReasonNotFound'='repository non trovato (404)'
+    'log.buildRemovedReasonBlocked'='accesso bloccato (DMCA/451)'
+    'log.buildRemovedReasonDisabled'='repository disabilitato'
+    'log.buildRemovedReasonRemoved'='repository rimosso (410)'
+    'msg.buildRemovedInactive'='Build non piu disponibili rimosse dal launcher: {0}.'
+    'msg.noBuildsAvailable'='Nessuna build disponibile. Aggiungi una build custom dalla pagina Build custom.'
+    'msg.noBuildsStatus'='Nessuna build selezionabile'
+    'build.filterGpu'='GPU:'; 'build.filterOs'='Sistema:'; 'build.filterAll'='Tutte'
+    'build.filterAmd'='AMD'; 'build.filterNvidia'='NVIDIA'; 'build.filterIntel'='Intel'; 'build.filterWindows'='Windows'; 'build.filterLinux'='Linux'
+    'build.filterCount'='{0} build visualizzate su {1}.'; 'build.filterNone'='Nessuna build corrisponde ai filtri selezionati.'
+    'build.playablePct'='Giocabile {0}%'; 'build.portwatchPct'='PortWatch {0}%'
+    'build.portwatchTip'='PortWatch VI: {0}% - {1} ({2} tester, posizione #{3})'
+    'build.portwatchDesc'='Build dalla classifica PortWatch VI'
+    'log.portwatchStart'='Controllo la classifica PortWatch e le build GitHub disponibili...'
+    'log.portwatchAdded'='Build aggiunte da PortWatch: {0}.'
+    'msg.portwatchAdded'='Aggiunte {0} build dalla classifica PortWatch: {1}.'
+    'log.portwatchFail'='Classifica PortWatch non disponibile: {0}'
+    'build.reachedPlayable'='Giocabile'; 'build.reachedComplete'='Completata'; 'build.reachedWorld'='Nel mondo'; 'build.reachedMenu'='Menu'; 'build.reachedBoots'='Primo frame'; 'build.reachedLoads'='Exe'; 'build.reachedGroundwork'='Base'
+}
+$enExtra = @{
+    'nav.home'='Home'; 'nav.build'='Choose build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.optimize'='Optimization'; 'nav.mods'='Mods'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Shaders & cache'; 'nav.patch'='System patch'; 'nav.launcher'='Launcher & logs'
+    'nav.group.game'='GAME'; 'nav.group.content'='CONTENT'; 'nav.group.advanced'='ADVANCED'
+    'build.subtitle'='Choose which version to use. If unsure, press "Recommended setup" on Home: it selects the build that fits your GPU automatically.'
+    'build.console'='Console:'
+    'home.quickSetupDesc'='Detects the GPU, selects the recommended build (VODKA RDNA for AMD, VODKA for NVIDIA) and prepares the setup.'
+    'home.stepsTitle'='How to use'
+    'home.step1'='1. Choose the build for your GPU (e.g. VODKA RDNA for AMD, VODKA for NVIDIA).'
+    'home.step2'='2. Check Launch options and Optimization: if unsure, leave everything on Auto.'
+    'home.step3'='3. Press LAUNCH GAME. Use the search box on the top left to find any feature quickly.'
+    'home.goBuild'='Choose build'; 'home.goLaunch'='Launch options'; 'home.guide'='Quick guide'
+    'search.placeholder'='Search features...'; 'search.tooltip'='Search features (Ctrl+F)'
+    'search.noResults'='No results. Try: build, saves, mod, shader, updates.'
+    'search.hintPage'='Page: {0}'; 'search.resultsTitle'='Matching features'
+    'guide.title'='Quick guide'
+    'guide.body'="How to use Spectre Launcher VI:`n`n1) Choose a build on the Build page. The Recommended setup button on Home detects your GPU and picks the right one.`n2) Launch options control video and performance; Optimization controls build flags. If unsure, leave everything on Auto or use the presets.`n3) Press LAUNCH GAME: the launcher handles runtime, saves and crash checks automatically.`n4) Use the search box on the top left (Ctrl+F) to find any feature quickly (e.g. stream budget, saves, cache, mod menu).`n5) If something fails, open Launcher & logs > Export diagnostics and share the ZIP.`n`nNote: the mod menu is single-player only and is enabled from Settings."
+    'launchOptions.desc'='These options apply to the selected build only. Leave the checkbox off to use the automatic/default value; turn it on only to change that option.'
+    'launchOptions.streamBudgetInvalid'='Invalid stream budget: enter a whole number in MB greater than zero (e.g. 2000) or turn the option off.'
+    'launchOptions.unsupported'='Not supported by this build'
+    'opt.streamBudget'='Stream budget (MB)'; 'opt.antiLag'='Anti-Lag 2 (AMD)'
+    'opt.desc.frameRate'='Frame rate cap. Leave off to use the game or build default.'
+    'opt.desc.streamBudget'='Maximum MB for texture streaming. Leave off for the automatic value; lower it (e.g. 2000) if the GPU runs out of VRAM.'
+    'opt.desc.streamBudgetUnsupported'='This build does not expose a stream budget: the option stays disabled.'
+    'opt.desc.displayMode'='Borderless: fullscreen without borders (recommended). Windowed: classic window.'
+    'opt.desc.resolution'='Video resolution, e.g. 1920x1080. Leave empty for automatic.'
+    'opt.desc.upscaler'='Upscaling method: FSR (AMD), DLSS (NVIDIA), XeSS or off. Leave off for the build default.'
+    'opt.desc.upscalerMode'='Upscaler quality: lower values give more FPS but a softer image (0.67 = Quality).'
+    'opt.desc.frameGeneration'='Generates intermediate frames for higher FPS. Turn off if you see instability.'
+    'opt.desc.frameGenerator'='Who generates intermediate frames: DLSS (NVIDIA), FSR (AMD) or XeSS.'
+    'opt.desc.reflex'='NVIDIA Reflex: lowers input latency on NVIDIA cards. Turn off if you see crashes.'
+    'opt.desc.antiLag'='AMD Anti-Lag 2: lowers latency on Radeon cards. Turn off if you see crashes or freezes.'
+    'opt.desc.hdr'='HDR10 output: enable only if monitor and Windows HDR are configured.'
+    'opt.desc.pipelineWorkers'='Number of threads preparing pipelines. Leave empty for automatic.'
+    'opt.desc.intro'='Shows the intro video at game start.'
+    'opt.desc.borderless'='Starts the game in a borderless window (faster Alt+Tab).'
+    'opt.desc.waveLanes'='Shader wave lanes: leave default unless you have specific instructions.'
+    'opt.desc.fsrFgVersion'='FSR Frame Generation version: default uses the build default.'
+    'settings.modMenuMissing'='Menu script missing: it will be restored on next game launch, or toggle the switch again.'
+    'log.modMenuRepaired'='Mod menu script restored for {0}.'
+    'log.repoCheckStart'='Checking native build availability...'
+    'log.buildRemovedInactive'='Native build removed: {0} ({1}).'
+    'log.buildRemovedReasonNotFound'='repository not found (404)'
+    'log.buildRemovedReasonBlocked'='access blocked (DMCA/451)'
+    'log.buildRemovedReasonDisabled'='repository disabled'
+    'log.buildRemovedReasonRemoved'='repository removed (410)'
+    'msg.buildRemovedInactive'='Unavailable builds were removed from the launcher: {0}.'
+    'msg.noBuildsAvailable'='No builds available. Add a custom build from the Custom builds page.'
+    'msg.noBuildsStatus'='No build selectable'
+    'build.filterGpu'='GPU:'; 'build.filterOs'='System:'; 'build.filterAll'='All'
+    'build.filterAmd'='AMD'; 'build.filterNvidia'='NVIDIA'; 'build.filterIntel'='Intel'; 'build.filterWindows'='Windows'; 'build.filterLinux'='Linux'
+    'build.filterCount'='{0} of {1} builds shown.'; 'build.filterNone'='No builds match the selected filters.'
+    'build.playablePct'='Playable {0}%'; 'build.portwatchPct'='PortWatch {0}%'
+    'build.portwatchTip'='PortWatch VI: {0}% - {1} ({2} testers, rank #{3})'
+    'build.portwatchDesc'='Build from the PortWatch VI leaderboard'
+    'log.portwatchStart'='Checking the PortWatch leaderboard and available GitHub builds...'
+    'log.portwatchAdded'='Builds added from PortWatch: {0}.'
+    'msg.portwatchAdded'='Added {0} builds from the PortWatch leaderboard: {1}.'
+    'log.portwatchFail'='PortWatch leaderboard unavailable: {0}'
+    'build.reachedPlayable'='Playable'; 'build.reachedComplete'='Complete'; 'build.reachedWorld'='In the world'; 'build.reachedMenu'='Menu'; 'build.reachedBoots'='First frame'; 'build.reachedLoads'='Exe'; 'build.reachedGroundwork'='Groundwork'
+}
+foreach ($k in $itExtra.Keys) { $script:i18n.it[$k] = $itExtra[$k] }
+foreach ($k in $enExtra.Keys) { $script:i18n.en[$k] = $enExtra[$k] }
+
 function T([string]$key) {
     $d = $script:i18n[$script:lang]
     if ($d -and $d.ContainsKey($key)) { return $d[$key] }
@@ -1454,6 +1602,55 @@ function Show-Confirm([string]$title, [string]$message, [string]$yesText = '', [
         $ui.ModalHost.Visibility = 'Collapsed'
     }
     return [string]$script:modalState.Result
+}
+
+function Show-Info([string]$title, [string]$message, [string]$okText = '') {
+    if (-not $ui.ModalHost) { return }
+    if (-not $okText) { $okText = T 'common.ok' }
+    $ui.ModalContent.Children.Clear()
+    $t = New-Object System.Windows.Controls.TextBlock
+    $t.Text = $title
+    $t.FontWeight = 'Bold'
+    $t.FontSize = 17
+    $t.Foreground = [System.Windows.Media.Brushes]::White
+    $t.TextWrapping = 'Wrap'
+    [void]$ui.ModalContent.Children.Add($t)
+    $sv = New-Object System.Windows.Controls.ScrollViewer
+    $sv.MaxHeight = 430
+    $sv.VerticalScrollBarVisibility = 'Auto'
+    $sv.Margin = '0,10,0,0'
+    $m = New-Object System.Windows.Controls.TextBlock
+    $m.Text = $message
+    $m.FontSize = 12
+    $m.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CFCBE6')
+    $m.TextWrapping = 'Wrap'
+    $sv.Content = $m
+    [void]$ui.ModalContent.Children.Add($sv)
+    $buttons = New-Object System.Windows.Controls.StackPanel
+    $buttons.Orientation = 'Horizontal'
+    $buttons.HorizontalAlignment = 'Right'
+    $buttons.Margin = '0,16,0,0'
+    $ok = New-Object System.Windows.Controls.Button
+    $ok.Style = $win.FindResource('Primary')
+    $ok.Content = $okText
+    $ok.Width = 120
+    $ok.Height = 36
+    $ok.FontSize = 12
+    $ok.HorizontalContentAlignment = 'Center'
+    [void]$buttons.Children.Add($ok)
+    [void]$ui.ModalContent.Children.Add($buttons)
+    $script:modalState.Result = 'OK'
+    $script:modalFrame = New-Object System.Windows.Threading.DispatcherFrame
+    $modalState = $script:modalState
+    $modalFrame = $script:modalFrame
+    $uiRef = $ui
+    $ok.Add_Click({ $modalState.Result = 'OK'; $uiRef.ModalHost.Visibility = 'Collapsed'; $modalFrame.Continue = $false }.GetNewClosure())
+    $ui.ModalHost.Visibility = 'Visible'
+    try { [System.Windows.Threading.Dispatcher]::PushFrame($script:modalFrame) } finally { $ui.ModalHost.Visibility = 'Collapsed' }
+}
+
+function Show-Guide {
+    Show-Info (T 'guide.title') (T 'guide.body')
 }
 
 function Invoke-DownloadWithProgress([string]$url, [string]$outFile, [string]$label, [string]$expectedSha = '') {
@@ -1760,6 +1957,9 @@ function Apply-Language([string]$lang) {
     try { Update-ModMenuState } catch { }
     try { Update-DefaultBuildList } catch { }
     try { Refresh-LaunchOptions } catch { }
+    if ($ui.TxtSearch) { $ui.TxtSearch.ToolTip = $dict['search.tooltip'] }
+    if ($ui.BtnSettings) { $ui.BtnSettings.ToolTip = $dict['settings.title'] }
+    try { if ($ui.TxtSearch -and ([string]$ui.TxtSearch.Text).Trim()) { Update-SearchResults } } catch { }
 }
 
 function Get-Build { return $script:cfg.builds.$($script:buildId) }
@@ -1847,30 +2047,67 @@ function Read-IniMap([string]$path) {
     return $map
 }
 
+function Get-StreamBudgetDef($b) {
+    if (-not $b) { return $null }
+    $isLarpFamily = ([string]$b.launchMode -eq 'cmd') -or ($b.installer -in @('larpamd', 'larpcity'))
+    $mode = ''
+    $envVar = ''
+    if ($isLarpFamily) {
+        $mode = 'ini'
+    } elseif ([string]$b.launchMode -in @('vodka', 'minixs') -or [string]$b.installer -in @('vodka', 'minixs')) {
+        $mode = 'arg'
+    } elseif ([string]$b.launchMode -ne 'script') {
+        $isDarner = ([string]$b.engine -eq 'darner' -or [string]$b.process -eq 'darner' -or [string]$b.exe -match '(?i)darner')
+        if ($isDarner) {
+            $mode = 'env'; $envVar = 'DARNER_STREAM_BUDGET_MB'
+        } else {
+            $exe = Get-ExePath $b
+            if ($exe -and (Test-Path -LiteralPath $exe)) {
+                try {
+                    $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
+                    if ($text.IndexOf('--stream-budget', [StringComparison]::Ordinal) -ge 0) { $mode = 'arg' }
+                    elseif ($text.IndexOf('DARNER_STREAM_BUDGET_MB', [StringComparison]::Ordinal) -ge 0) { $mode = 'env'; $envVar = 'DARNER_STREAM_BUDGET_MB' }
+                    elseif ($text.IndexOf('VICTORY_STREAM_BUDGET', [StringComparison]::Ordinal) -ge 0) { $mode = 'env'; $envVar = 'VICTORY_STREAM_BUDGET_MB' }
+                } catch { }
+            } else {
+                $looksLarp = ([string]$b.engine -eq 'larp' -or [string]$b.process -eq 'larp' -or [string]$b.exe -match '(?i)larp')
+                $looksVictory = ([string]$b.installer -eq 'bogdy' -or [string]$b.engine -eq 'victory' -or [string]$b.process -like 'victory*' -or [string]$b.exe -match '(?i)victory')
+                if ($looksLarp -or $looksVictory -or [string]$b.launchArgs -match '^\s*run\b') { $mode = 'arg' }
+            }
+        }
+    }
+    if (-not $mode) {
+        return @{ id='stream_budget'; label=(T 'opt.streamBudget'); kind='text'; default=''; defaultEnabled=$false; target='none'; supported=$false; descKey='opt.desc.streamBudgetUnsupported' }
+    }
+    $d = @{ id='stream_budget'; label=(T 'opt.streamBudget'); kind='text'; default=''; defaultEnabled=$false; target=$mode; supported=$true; descKey='opt.desc.streamBudget' }
+    if ($mode -eq 'arg') { $d.arg = '--stream-budget' }
+    if ($mode -eq 'env') { $d.env = if ($envVar) { $envVar } else { 'DARNER_STREAM_BUDGET_MB' } }
+    return $d
+}
+
 function Get-LaunchOptionDefs($b) {
     if (-not $b) { return @() }
     $it = ($script:lang -ne 'en')
     $isLarpFamily = ([string]$b.launchMode -eq 'cmd') -or ($b.installer -in @('larpamd', 'larpcity'))
+    $defs = @()
     if ($isLarpFamily) {
-        return @(
-            @{ id='frame_rate'; label='Frame rate'; kind='choice'; choices=@('default', '30', '40', '60'); default='default'; defaultEnabled=$false; target='ini' },
-            @{ id='stream_budget'; label=$(if ($it) { 'Stream budget (MB)' } else { 'Stream budget (MB)' }); kind='text'; default=''; defaultEnabled=$false; target='ini' },
-            @{ id='wave_lanes'; label='Wave lanes'; kind='choice'; choices=@('default', '32', '64'); default='default'; defaultEnabled=$false; target='ini' },
-            @{ id='fsr_fg_version'; label='FSR FG version'; kind='choice'; choices=@('default', '3.1', '4.0'); default='default'; defaultEnabled=$false; target='ini' },
+        $defs = @(
+            @{ id='frame_rate'; label=(T 'opt.frameRate'); kind='choice'; choices=@('default', '30', '40', '60'); default='default'; defaultEnabled=$false; target='ini'; descKey='opt.desc.frameRate' },
+            @{ id='wave_lanes'; label='Wave lanes'; kind='choice'; choices=@('default', '32', '64'); default='default'; defaultEnabled=$false; target='ini'; descKey='opt.desc.waveLanes' },
+            @{ id='fsr_fg_version'; label='FSR FG version'; kind='choice'; choices=@('default', '3.1', '4.0'); default='default'; defaultEnabled=$false; target='ini'; descKey='opt.desc.fsrFgVersion' },
             @{ id='fg_proxy'; label='FG proxy'; kind='choice'; choices=@('off', 'on'); default='on'; defaultEnabled=$false; target='ini' },
             @{ id='gpu_debug'; label='GPU debug'; kind='choice'; choices=@('off', 'on'); default='on'; defaultEnabled=$false; target='ini' },
             @{ id='pipeline_wait'; label='Pipeline wait'; kind='text'; default='full'; defaultEnabled=$false; target='ini' },
             @{ id='cpu_cores'; label='CPU cores'; kind='choice'; choices=@('fast', 'free', 'title'); default='fast'; defaultEnabled=$false; target='ini' },
             @{ id='compile_threads'; label='Compile threads'; kind='text'; default='max'; defaultEnabled=$false; target='ini' },
-            @{ id='antilag2'; label='AntiLag2'; kind='choice'; choices=@('menu', 'off', 'on'); default='menu'; defaultEnabled=$false; target='ini' },
+            @{ id='antilag2'; label='AntiLag2'; kind='choice'; choices=@('menu', 'off', 'on'); default='menu'; defaultEnabled=$false; target='ini'; descKey='opt.desc.antiLag' },
             @{ id='xess_fg'; label='XeSS FG'; kind='choice'; choices=@('off', '2', '3', '4'); default='off'; defaultEnabled=$false; target='ini' },
             @{ id='game_taa'; label='Game TAA'; kind='choice'; choices=@('auto', 'keep'); default='auto'; defaultEnabled=$false; target='ini' },
             @{ id='prompts'; label='Prompts'; kind='choice'; choices=@('auto', 'keys', 'playstation', 'xbox'); default='auto'; defaultEnabled=$false; target='ini' },
-            @{ id='intro'; label=$(if ($it) { 'Intro video' } else { 'Intro video' }); kind='switch'; default='off'; defaultEnabled=$false; target='arg'; arg='-Intro' },
-            @{ id='borderless'; label='Borderless'; kind='switch'; default='on'; defaultEnabled=$true; target='env'; env='LARP_BORDERLESS'; on='1'; off='0' }
+            @{ id='intro'; label=$(if ($it) { 'Video introduttivo' } else { 'Intro video' }); kind='switch'; default='off'; defaultEnabled=$false; target='arg'; arg='-Intro'; descKey='opt.desc.intro' },
+            @{ id='borderless'; label='Borderless'; kind='switch'; default='on'; defaultEnabled=$true; target='env'; env='LARP_BORDERLESS'; on='1'; off='0'; descKey='opt.desc.borderless' }
         )
-    }
-    if ($b.installer -in @('minixs', 'vodka')) {
+    } elseif ($b.installer -in @('minixs', 'vodka')) {
         $isVodka = ([string]$b.installer -eq 'vodka')
         $vendor = [string]$b.gpuVendor
         if (-not $vendor) { $vendor = Get-DetectedGpuVendor }
@@ -1878,29 +2115,28 @@ function Get-LaunchOptionDefs($b) {
         $upscalers = if ($isVodka) { @('off', 'dlss', 'fsr', 'xess') } else { @('off', 'dlss', 'fsr', 'dittosr') }
         $generators = if ($isVodka) { @('dlss', 'fsr', 'xess') } else { @('dlss', 'fsr', 'mvfg', 'ditto') }
         $defGenerator = if ($vendor -eq 'amd') { 'fsr' } else { 'dlss' }
-        return @(
-            @{ id='display_mode'; label=(T 'opt.windowMode'); kind='choice'; choices=@('borderless', 'windowed'); default='borderless'; defaultEnabled=$false; target='env'; env='LARP_DISPLAY_MODE' },
-            @{ id='resolution'; label=(T 'opt.resolution'); kind='text'; default=''; defaultEnabled=$false; target='env'; env='LARP_RESOLUTION' },
-            @{ id='frame_rate'; label=(T 'opt.frameRate'); kind='choice'; choices=@('30', '40', '60'); default='60'; defaultEnabled=$false; target='env'; env='LARP_FRAME_RATE' },
-            @{ id='upscaler'; label=(T 'opt.upscaler'); kind='choice'; choices=$upscalers; default=$defUpscaler; defaultEnabled=$false; target='env'; env='LARP_UPSCALER' },
-            @{ id='upscaler_scale'; label=(T 'opt.upscalerMode'); kind='choice'; choices=@('1', '0.77', '0.67', '0.58', '0.5', '0.33'); default='0.67'; defaultEnabled=$false; target='env'; env='LARP_UPSCALER_SCALE' },
-            @{ id='frame_generation'; label=(T 'opt.frameGeneration'); kind='choice'; choices=@('off', '2x', '3x', '4x'); default='2x'; defaultEnabled=$false; target='env'; env='LARP_FRAME_GENERATION' },
-            @{ id='frame_generator'; label=(T 'opt.frameGenerator'); kind='choice'; choices=$generators; default=$defGenerator; defaultEnabled=$false; target='env'; env='LARP_FRAME_GENERATOR' },
-            @{ id='reflex'; label=(T 'opt.reflex'); kind='choice'; choices=@('off', 'on', 'boost'); default='on'; defaultEnabled=$false; target='env'; env='LARP_REFLEX' },
-            @{ id='hdr'; label=(T 'opt.hdr'); kind='choice'; choices=@('off', 'on'); default='on'; defaultEnabled=$false; target='env'; env='LARP_HDR' },
-            @{ id='pipeline_workers'; label=(T 'opt.pipelineWorkers'); kind='text'; default=''; defaultEnabled=$false; target='env'; env='LARP_PIPELINE_WORKERS' }
+        $defs = @(
+            @{ id='display_mode'; label=(T 'opt.windowMode'); kind='choice'; choices=@('borderless', 'windowed'); default='borderless'; defaultEnabled=$false; target='env'; env='LARP_DISPLAY_MODE'; descKey='opt.desc.displayMode' },
+            @{ id='resolution'; label=(T 'opt.resolution'); kind='text'; default=''; defaultEnabled=$false; target='env'; env='LARP_RESOLUTION'; descKey='opt.desc.resolution' },
+            @{ id='frame_rate'; label=(T 'opt.frameRate'); kind='choice'; choices=@('30', '40', '60'); default='60'; defaultEnabled=$false; target='env'; env='LARP_FRAME_RATE'; descKey='opt.desc.frameRate' },
+            @{ id='upscaler'; label=(T 'opt.upscaler'); kind='choice'; choices=$upscalers; default=$defUpscaler; defaultEnabled=$false; target='env'; env='LARP_UPSCALER'; descKey='opt.desc.upscaler' },
+            @{ id='upscaler_scale'; label=(T 'opt.upscalerMode'); kind='choice'; choices=@('1', '0.77', '0.67', '0.58', '0.5', '0.33'); default='0.67'; defaultEnabled=$false; target='env'; env='LARP_UPSCALER_SCALE'; descKey='opt.desc.upscalerMode' },
+            @{ id='frame_generation'; label=(T 'opt.frameGeneration'); kind='choice'; choices=@('off', '2x', '3x', '4x'); default='2x'; defaultEnabled=$false; target='env'; env='LARP_FRAME_GENERATION'; descKey='opt.desc.frameGeneration' },
+            @{ id='frame_generator'; label=(T 'opt.frameGenerator'); kind='choice'; choices=$generators; default=$defGenerator; defaultEnabled=$false; target='env'; env='LARP_FRAME_GENERATOR'; descKey='opt.desc.frameGenerator' },
+            @{ id='reflex'; label=(T 'opt.reflex'); kind='choice'; choices=@('off', 'on', 'boost'); default='on'; defaultEnabled=$false; target='env'; env='LARP_REFLEX'; descKey='opt.desc.reflex' },
+            @{ id='anti_lag'; label=(T 'opt.antiLag'); kind='choice'; choices=@('off', 'on'); default='on'; defaultEnabled=$false; target='env'; env='LARP_ANTI_LAG'; descKey='opt.desc.antiLag' },
+            @{ id='hdr'; label=(T 'opt.hdr'); kind='choice'; choices=@('off', 'on'); default='on'; defaultEnabled=$false; target='env'; env='LARP_HDR'; descKey='opt.desc.hdr' },
+            @{ id='pipeline_workers'; label=(T 'opt.pipelineWorkers'); kind='text'; default=''; defaultEnabled=$false; target='env'; env='LARP_PIPELINE_WORKERS'; descKey='opt.desc.pipelineWorkers' }
         )
-    }
-    if ([string]$b.installer -eq 'bogdy') {
-        return @(
+    } elseif ([string]$b.installer -eq 'bogdy') {
+        $defs = @(
             @{ id='borderless'; label='Borderless'; kind='switch'; default='on'; defaultEnabled=$true; target='env'; env='VICTORY_BORDERLESS'; on='1'; off='0' },
             @{ id='frameGen'; label='Frame generation'; kind='switch'; default='on'; defaultEnabled=$true; target='env'; env='VICTORY_FSR_FRAMEGEN'; on='1'; off='0' },
             @{ id='rayTracing'; label=$(if ($it) { 'Ray tracing' } else { 'Ray tracing' }); kind='switch'; default='off'; defaultEnabled=$false; target='env'; env='VICTORY_RAY_TRACING'; on='1'; off='0' },
             @{ id='fsrVersion'; label='FSR version'; kind='choice'; choices=@('3', '4'); default='4'; defaultEnabled=$false; target='env'; env='VICTORY_FSR_VERSION' }
         )
-    }
-    if ([string]$b.process -eq 'victory' -and [string]$b.launchMode -eq 'script') {
-        return @(
+    } elseif ([string]$b.process -eq 'victory' -and [string]$b.launchMode -eq 'script') {
+        $defs = @(
             @{ id='borderless'; label='Borderless'; kind='switch'; default='on'; defaultEnabled=$true; target='avvia'; arg='-Borderless' },
             @{ id='dualsense'; label='DualSense'; kind='switch'; default='on'; defaultEnabled=$true; target='avvia'; arg='-DualSense' },
             @{ id='log'; label='Log'; kind='switch'; default='on'; defaultEnabled=$true; target='avvia'; arg='-Log' },
@@ -1911,7 +2147,24 @@ function Get-LaunchOptionDefs($b) {
             @{ id='fsrVersion'; label='FSR version'; kind='choice'; choices=@('3', '4'); default='4'; defaultEnabled=$false; target='avvia'; arg='-FsrVersion' }
         )
     }
-    return @()
+    $sb = Get-StreamBudgetDef $b
+    if ($sb) { $defs = @($defs) + @($sb) }
+    return $defs
+}
+
+function Get-LaunchOptionCliArgs($b) {
+    $out = @()
+    foreach ($def in @(Get-LaunchOptionDefs $b)) {
+        if ([string]$def.target -ne 'arg' -or [string]$def.id -eq 'intro') { continue }
+        if ($def.ContainsKey('supported') -and -not $def.supported) { continue }
+        if (-not $def.arg) { continue }
+        $st = Get-LaunchOptionState $b $def
+        if ($st.Enabled -and [string]$st.Value) {
+            $out += [string]$def.arg
+            $out += [string]$st.Value
+        }
+    }
+    return $out
 }
 
 function Get-LaunchOptionState($b, $def, $iniMap = $null) {
@@ -1986,6 +2239,30 @@ function Get-LaunchEnvMap($b) {
     return $map
 }
 
+function Import-BuildUserEnv($b) {
+    $applied = @()
+    if (-not $b) { return $applied }
+    $repo = Get-RepoPath $b
+    if (-not $repo) { return $applied }
+    $path = Join-Path $repo 'user.env'
+    if (-not (Test-Path -LiteralPath $path)) { return $applied }
+    foreach ($raw in @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue)) {
+        $line = ([string]$raw).Trim()
+        if (-not $line -or $line.StartsWith('#') -or $line.StartsWith(';')) { continue }
+        $line = $line -replace '^(?i)set\s+', ''
+        if ($line -match '^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+            $key = $Matches[1]
+            $val = $Matches[2].Trim()
+            if ($val.Length -ge 2 -and (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'")))) {
+                $val = $val.Substring(1, $val.Length - 2)
+            }
+            Set-Item -Path ('Env:' + $key) -Value $val
+            if ($applied -notcontains $key) { $applied += $key }
+        }
+    }
+    return $applied
+}
+
 function Get-ExtraLaunchArgs($b) {
     if (-not $b -or -not $b.launchOptions) { return '' }
     $p = $b.launchOptions.PSObject.Properties['extraArgs']
@@ -2038,8 +2315,10 @@ function Refresh-LaunchOptions {
         [void]$ui.PnlLaunchOptions.Children.Add($t)
     }
     $isLarpFamily = ([string]$b.launchMode -eq 'cmd') -or ($b.installer -in @('larpamd', 'larpcity'))
+    $presetOk = $isLarpFamily -or ([string]$b.installer -eq 'bogdy') -or ([string]$b.process -eq 'victory' -and [string]$b.launchMode -eq 'script')
+    if ($ui.PnlLaunchPresets) { $ui.PnlLaunchPresets.Visibility = if ($presetOk) { 'Visible' } else { 'Collapsed' } }
     foreach ($btn in @($ui.BtnPresetStable, $ui.BtnPresetPerformance, $ui.BtnPresetQuality)) {
-        if ($btn) { $btn.IsEnabled = $isLarpFamily }
+        if ($btn) { $btn.IsEnabled = $presetOk }
     }
     $lastGroup = ''
     foreach ($d in $defs) {
@@ -2065,6 +2344,7 @@ function Refresh-LaunchOptions {
             $lastGroup = $groupLabel
         }
         $st = Get-LaunchOptionState $b $def $iniMap
+        $supported = -not ($def.ContainsKey('supported') -and -not $def.supported)
         $row = New-Object System.Windows.Controls.Border
         $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#99110E1F')
         $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#22FFFFFF')
@@ -2072,6 +2352,8 @@ function Refresh-LaunchOptions {
         $row.CornerRadius = '8'
         $row.Padding = '12,8'
         $row.Margin = '0,0,0,6'
+        if (-not $supported) { $row.Opacity = 0.6 }
+        $rowStack = New-Object System.Windows.Controls.StackPanel
         $grid = New-Object System.Windows.Controls.Grid
         $c1 = New-Object System.Windows.Controls.ColumnDefinition
         $c2 = New-Object System.Windows.Controls.ColumnDefinition
@@ -2081,7 +2363,8 @@ function Refresh-LaunchOptions {
         $chk = New-Object System.Windows.Controls.CheckBox
         $chk.Style = $win.FindResource('Toggle')
         $chk.Content = [string]$def.label
-        $chk.IsChecked = [bool]$st.Enabled
+        $chk.IsChecked = ($supported -and [bool]$st.Enabled)
+        $chk.IsEnabled = $supported
         $chk.HorizontalAlignment = 'Left'
         $chk.VerticalAlignment = 'Center'
         [System.Windows.Controls.Grid]::SetColumn($chk, 0)
@@ -2093,7 +2376,7 @@ function Refresh-LaunchOptions {
             $inp.Width = 180
             foreach ($c in @($def.choices)) { [void]$inp.Items.Add($c) }
             if ($inp.Items.Contains([string]$st.Value)) { $inp.SelectedItem = [string]$st.Value } elseif ($inp.Items.Count -gt 0) { $inp.SelectedIndex = 0 }
-            $inp.IsEnabled = [bool]$st.Enabled
+            $inp.IsEnabled = ($supported -and [bool]$st.Enabled)
             $inp.VerticalAlignment = 'Center'
             [System.Windows.Controls.Grid]::SetColumn($inp, 1)
             [void]$grid.Children.Add($inp)
@@ -2101,8 +2384,9 @@ function Refresh-LaunchOptions {
             $inp = New-Object System.Windows.Controls.TextBox
             $inp.Style = $win.FindResource('Input')
             $inp.Width = 180
+            if ([string]$def.id -eq 'stream_budget') { $inp.ToolTip = T 'opt.desc.streamBudget' }
             $inp.Text = [string]$st.Value
-            $inp.IsEnabled = [bool]$st.Enabled
+            $inp.IsEnabled = ($supported -and [bool]$st.Enabled)
             $inp.VerticalAlignment = 'Center'
             [System.Windows.Controls.Grid]::SetColumn($inp, 1)
             [void]$grid.Children.Add($inp)
@@ -2111,7 +2395,20 @@ function Refresh-LaunchOptions {
             $handler = { $inp.IsEnabled = [bool]$chk.IsChecked }.GetNewClosure()
             $chk.Add_Click($handler)
         }
-        $row.Child = $grid
+        [void]$rowStack.Children.Add($grid)
+        $desc = ''
+        if ($def.ContainsKey('descKey') -and $def.descKey) { $desc = T ([string]$def.descKey) }
+        if ($desc) {
+            $dt = New-Object System.Windows.Controls.TextBlock
+            $dt.Text = $desc
+            $dt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+            $dt.FontFamily = 'Segoe UI'
+            $dt.FontSize = 10.5
+            $dt.TextWrapping = 'Wrap'
+            $dt.Margin = '52,3,0,0'
+            [void]$rowStack.Children.Add($dt)
+        }
+        $row.Child = $rowStack
         [void]$ui.PnlLaunchOptions.Children.Add($row)
         $script:launchRows += @{ Def = $def; Check = $chk; Input = $inp }
     }
@@ -2125,13 +2422,18 @@ function Save-LaunchOptions {
     if (-not $script:launchRows -or $script:launchRows.Count -eq 0) { Refresh-LaunchOptions }
     foreach ($row in @($script:launchRows)) {
         $def = $row.Def
+        if ($def.ContainsKey('supported') -and -not $def.supported) { continue }
         $enabled = [bool]$row.Check.IsChecked
         $value = ''
         if ($row.Input) {
             if ($row.Input -is [System.Windows.Controls.ComboBox]) { $value = [string]$row.Input.SelectedItem }
-            else { $value = [string]$row.Input.Text }
+            else { $value = ([string]$row.Input.Text).Trim() }
         }
         if ([string]$def.kind -eq 'switch') { $value = if ($enabled) { 'on' } else { 'off' } }
+        if ([string]$def.id -eq 'stream_budget' -and $enabled -and $value -notmatch '^[1-9][0-9]{0,6}$') {
+            Show-Notification (T 'app.title') (T 'launchOptions.streamBudgetInvalid') 'warning' 8
+            return
+        }
         Set-LaunchOptionState $b $def $enabled $value
     }
     $extra = ''
@@ -3117,6 +3419,25 @@ function Update-ModMenuState {
     }
 }
 
+function Repair-ModMenuIfNeeded($b) {
+    if (-not $b -or -not [bool]$b.modMenu) { return }
+    if (-not (Test-ModsSupported $b)) { return }
+    if (-not (Test-ViseInstalled $b)) { return }
+    $src = Get-SpectreMenuScriptPath
+    if (-not (Test-Path -LiteralPath $src)) { return }
+    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    if (-not $exeDir) { return }
+    $scriptDir = Join-Path $exeDir 'scripts'
+    $dest = Join-Path $scriptDir 'spectre_menu.luau'
+    if (Test-Path -LiteralPath $dest) { return }
+    try {
+        New-Item -ItemType Directory -Force -Path $scriptDir | Out-Null
+        Copy-Item -LiteralPath $src -Destination $dest -Force
+        Add-LogT 'log.modMenuRepaired' @($b.name)
+        Update-ModMenuState
+    } catch { }
+}
+
 function Get-CacheMB($b) {    $homePath = Get-HomePath $b
     if (-not $homePath -or -not (Test-Path -LiteralPath $homePath)) { return 0 }
     $cache = Join-Path $homePath $b.cache
@@ -3156,6 +3477,18 @@ function Test-Runtime($b) {
 
 function Update-Status {
     $b = Get-Build
+    if (-not $b) {
+        if ($ui.TxtBuildName) { $ui.TxtBuildName.Text = T 'msg.noBuildsStatus' }
+        if ($ui.TxtBuildState) { $ui.TxtBuildState.Text = T 'msg.noBuildsAvailable' }
+        if ($ui.TxtGame) { $ui.TxtGame.Text = '' }
+        if ($ui.TxtHomeBuild) { $ui.TxtHomeBuild.Text = T 'msg.noBuildsAvailable' }
+        if ($ui.TxtHomeGame) { $ui.TxtHomeGame.Text = '' }
+        if ($ui.TxtHomeCache) { $ui.TxtHomeCache.Text = '' }
+        if ($ui.TxtHomeBackup) { $ui.TxtHomeBackup.Text = '' }
+        if ($ui.BtnPlay) { $ui.BtnPlay.IsEnabled = $false }
+        if ($ui.BtnClose) { $ui.BtnClose.IsEnabled = $false }
+        return
+    }
     $ver = Get-BuildVersion $b
     $commit = Get-BuildCommit $b
     $exe = Get-ExePath $b
@@ -3291,12 +3624,17 @@ function Update-Status {
 function Update-DefaultBuildList {
     if (-not $ui.LstDefaultBuilds) { return }
     $ui.LstDefaultBuilds.Items.Clear()
-    $defaults = @($script:cfg.builds.PSObject.Properties | Where-Object { -not $_.Value.custom })
+    $defaults = @($script:cfg.builds.PSObject.Properties | Where-Object { (-not $_.Value.custom) -or [bool]$_.Value.showInNative })
+    $total = 0
+    $shown = 0
     foreach ($p in $defaults) {
+        $total++
+        if (-not (Test-BuildMatchesFilters $p.Value)) { continue }
+        $shown++
         $li = New-Object System.Windows.Controls.ListBoxItem
         $li.Tag = $p.Name
         $sp = New-Object System.Windows.Controls.StackPanel
-        $head = New-Object System.Windows.Controls.StackPanel
+        $head = New-Object System.Windows.Controls.WrapPanel
         $head.Orientation = 'Horizontal'
         $t1 = New-Object System.Windows.Controls.TextBlock
         $t1.Text = [string]$p.Value.name
@@ -3326,6 +3664,38 @@ function Update-DefaultBuildList {
             $badge.Child = $bt
             [void]$head.Children.Add($badge)
         }
+        $pw = Get-PortWatchEntryForBuild $p.Value
+        if ($pw) {
+            $scNum = $null
+            try { $scNum = [double]$pw.Score } catch { }
+            if ($null -ne $scNum) {
+                $scText = $scNum.ToString('0.#', [Globalization.CultureInfo]::InvariantCulture)
+                $reached = [string]$pw.Reached
+                $isPlayable = ($reached -in @('playable', 'complete'))
+                $badgeText = if ($isPlayable) { (T 'build.playablePct') -f $scText } else { (T 'build.portwatchPct') -f $scText }
+                $pb = New-Object System.Windows.Controls.Border
+                $pb.CornerRadius = '4'
+                $pb.Padding = '6,1'
+                $pb.Margin = '8,0,0,0'
+                $pb.VerticalAlignment = 'Center'
+                $pt = New-Object System.Windows.Controls.TextBlock
+                $pt.FontFamily = 'Segoe UI'
+                $pt.FontSize = 9
+                $pt.FontWeight = 'Bold'
+                if ($isPlayable) {
+                    $pb.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FFB15C')
+                    $pt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#0B0A14')
+                } else {
+                    $pb.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#2A2445')
+                    $pt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CFCBE6')
+                }
+                $pt.Text = $badgeText
+                $pb.Child = $pt
+                $rk = if ($pw.Rank) { [string]$pw.Rank } else { '-' }
+                $pb.ToolTip = ((T 'build.portwatchTip') -f $scText, (Get-PortWatchReachedLabel $reached), [string]$pw.Testers, $rk)
+                [void]$head.Children.Add($pb)
+            }
+        }
         if ($script:buildUpdateTags.ContainsKey([string]$p.Name)) {
             $ub = New-Object System.Windows.Controls.Border
             $ub.CornerRadius = '4'
@@ -3343,7 +3713,7 @@ function Update-DefaultBuildList {
             [void]$head.Children.Add($ub)
         }
         [void]$sp.Children.Add($head)
-        $descKey = switch ($p.Name) {
+        $descKey = switch ([string]$p.Name) {
             'larp' { 'build.larpDesc' }
             'larpcity' { 'build.larpcityDesc' }
             'bogdy' { 'build.bogdyDesc' }
@@ -3352,9 +3722,12 @@ function Update-DefaultBuildList {
             'vodkardna' { 'build.vodkardnaDesc' }
             default { '' }
         }
-        if ($descKey) {
+        $descText = ''
+        if ($descKey) { $descText = T $descKey }
+        elseif ($p.Value.PSObject.Properties['description'] -and $p.Value.description) { $descText = [string]$p.Value.description }
+        if ($descText) {
             $t2 = New-Object System.Windows.Controls.TextBlock
-            $t2.Text = T $descKey
+            $t2.Text = $descText
             $t2.FontSize = 11
             $t2.TextWrapping = 'Wrap'
             $t2.Margin = '0,2,0,0'
@@ -3365,6 +3738,13 @@ function Update-DefaultBuildList {
         [void]$ui.LstDefaultBuilds.Items.Add($li)
         if ($p.Name -eq $script:buildId) { $li.IsSelected = $true }
     }
+    if ($shown -eq 0 -and $total -gt 0) {
+        $empty = New-Object System.Windows.Controls.ListBoxItem
+        $empty.IsEnabled = $false
+        $empty.Content = T 'build.filterNone'
+        [void]$ui.LstDefaultBuilds.Items.Add($empty)
+    }
+    if ($ui.TxtBuildFilterCount) { $ui.TxtBuildFilterCount.Text = ((T 'build.filterCount') -f $shown, $total) }
 }
 
 function Update-BuildButtons {
@@ -3383,7 +3763,141 @@ function Update-BuildButtons {
         }
     }
 }
+function Get-SearchEntries {
+    return @(
+        [pscustomobject]@{ Title=(T 'nav.home'); Hint=(T 'home.subtitle'); Keywords='home inizia start avvio principale'; Page='home'; Control='BtnPlay' },
+        [pscustomobject]@{ Title=(T 'home.play'); Hint=(T 'home.playDesc'); Keywords='avvia gioco play start launch giocare'; Page='home'; Control='BtnPlay' },
+        [pscustomobject]@{ Title=(T 'home.close'); Hint=(T 'home.closeDesc'); Keywords='chiudi gioco close game'; Page='home'; Control='BtnClose' },
+        [pscustomobject]@{ Title=(T 'home.quickSetup'); Hint=(T 'home.quickSetupDesc'); Keywords='setup consigliato gpu automatico auto detect'; Page='home'; Control='BtnQuickSetup' },
+        [pscustomobject]@{ Title=(T 'home.guide'); Hint=(T 'home.stepsTitle'); Keywords='guida aiuto help tutorial come si usa'; Page='home'; Control='BtnGuide' },
+        [pscustomobject]@{ Title=(T 'nav.build'); Hint=(T 'build.subtitle'); Keywords='build scegli cambiare selezione gpu amd nvidia versione canale console'; Page='build'; Control='LstDefaultBuilds' },
+        [pscustomobject]@{ Title=(T 'build.filterGpu') + ' / ' + (T 'build.filterOs'); Hint=(T 'build.portwatchDesc'); Keywords='filtro filtra gpu amd nvidia intel windows linux portwatch classifica giocabile percentuale'; Page='build'; Control='LstDefaultBuilds' },
+        [pscustomobject]@{ Title=(T 'nav.launch'); Hint=(T 'launchOptions.desc'); Keywords='opzioni avvio launch options video prestazioni fps grafica'; Page='launch'; Control='PnlLaunchOptions' },
+        [pscustomobject]@{ Title=(T 'opt.streamBudget'); Hint=(T 'opt.desc.streamBudget'); Keywords='stream budget memoria vram texture streaming mb'; Page='launch'; Control='PnlLaunchOptions' },
+        [pscustomobject]@{ Title=(T 'opt.frameRate'); Hint=(T 'opt.desc.frameRate'); Keywords='frame rate fps limite'; Page='launch'; Control='PnlLaunchOptions' },
+        [pscustomobject]@{ Title=(T 'opt.upscaler'); Hint=(T 'opt.desc.upscaler'); Keywords='upscaler dlss fsr xess qualita'; Page='launch'; Control='PnlLaunchOptions' },
+        [pscustomobject]@{ Title=(T 'opt.antiLag'); Hint=(T 'opt.desc.antiLag'); Keywords='anti lag reflex latenza input'; Page='launch'; Control='PnlLaunchOptions' },
+        [pscustomobject]@{ Title=(T 'nav.optimize'); Hint=(T 'optimize.desc'); Keywords='ottimizzazione prestazioni performance flag cpu gpu'; Page='optimize'; Control='PnlOptimize' },
+        [pscustomobject]@{ Title=(T 'nav.mods'); Hint=(T 'mods.desc'); Keywords='mods mod installa aggiorna local achievements fp drivecam simulation'; Page='mods'; Control='PnlMods' },
+        [pscustomobject]@{ Title=(T 'nav.saves'); Hint=(T 'saves.desc'); Keywords='salvataggi backup save importa esporta ripristina'; Page='saves'; Control='CmbBackup' },
+        [pscustomobject]@{ Title=(T 'updates.backup'); Hint=(T 'updates.backupDesc'); Keywords='backup salvataggi copia'; Page='updates'; Control='BtnBackup' },
+        [pscustomobject]@{ Title=(T 'nav.updates'); Hint=(T 'updates.checkDesc'); Keywords='aggiornamenti update commit release prepare'; Page='updates'; Control='BtnCheckUpdates' },
+        [pscustomobject]@{ Title=(T 'nav.custom'); Hint=(T 'build.customDesc'); Keywords='build custom github zip compila eseguibile aggiungi'; Page='custom'; Control='TxtCustomUrl' },
+        [pscustomobject]@{ Title=(T 'nav.pipes'); Hint=(T 'pipes.clearDesc'); Keywords='shader pipeline cache traduci warm pulisci'; Page='pipes'; Control='BtnClear' },
+        [pscustomobject]@{ Title=(T 'nav.patch'); Hint=(T 'patch.pagingDesc'); Keywords='paging pagefile defender esclusioni patch sistema'; Page='patch'; Control='BtnPaging' },
+        [pscustomobject]@{ Title=(T 'nav.launcher'); Hint=(T 'launcher.updateDesc'); Keywords='launcher aggiorna diagnostica log cartella zip'; Page='launcher'; Control='BtnLauncherUpdate' },
+        [pscustomobject]@{ Title=(T 'launcher.diagnostics'); Hint=(T 'launcher.diagnosticsDesc'); Keywords='diagnostica export zip log supporto'; Page='launcher'; Control='BtnExportDiagnostics' },
+        [pscustomobject]@{ Title=(T 'settings.title'); Hint=(T 'settings.subtitle'); Keywords='impostazioni settings cartella gioco bcpack telemetria lingua'; Page='settings'; Control='TxtGamePath' },
+        [pscustomobject]@{ Title=(T 'settings.modMenu'); Hint=(T 'settings.modMenuDesc'); Keywords='mod menu cheat vise f6 spectre single player'; Page='settings'; Control='ChkModMenu' },
+        [pscustomobject]@{ Title=(T 'settings.telemetry'); Hint=(T 'settings.telemetryPos'); Keywords='telemetria f8 fps overlay'; Page='settings'; Control='ChkTelemetry' },
+        [pscustomobject]@{ Title=(T 'settings.bcpackLabel'); Hint=(T 'settings.bcpackDesc'); Keywords='bcpack tables victory bogdy'; Page='settings'; Control='TxtBcpackPath' }
+    )
+}
+
+function Find-SearchEntries([string]$query) {
+    $q = ([string]$query).ToLowerInvariant() -replace '\s+', ' '
+    $q = $q.Trim()
+    if (-not $q) { return @() }
+    $tokens = @($q -split ' ' | Where-Object { $_ })
+    $out = @()
+    foreach ($entry in @(Get-SearchEntries)) {
+        $hay = (([string]$entry.Title) + ' ' + ([string]$entry.Hint) + ' ' + ([string]$entry.Keywords)).ToLowerInvariant()
+        $ok = $true
+        foreach ($tok in $tokens) {
+            if ($hay.IndexOf($tok) -lt 0) { $ok = $false; break }
+        }
+        if ($ok) { $out += $entry }
+    }
+    return $out
+}
+
+function New-SearchResultButton($item) {
+    $btn = New-Object System.Windows.Controls.Button
+    $btn.Style = $win.FindResource('Btn')
+    $btn.Height = 46
+    $btn.Margin = '0,0,0,4'
+    $btn.HorizontalContentAlignment = 'Left'
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $t = New-Object System.Windows.Controls.TextBlock
+    $t.Text = [string]$item.Title
+    $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
+    $t.FontFamily = 'Segoe UI'
+    $t.FontSize = 12.5
+    $t.FontWeight = 'SemiBold'
+    [void]$sp.Children.Add($t)
+    $h = New-Object System.Windows.Controls.TextBlock
+    $h.Text = (([string]$item.Hint) -replace '\s+', ' ')
+    $h.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+    $h.FontFamily = 'Segoe UI'
+    $h.FontSize = 10.5
+    $h.TextTrimming = 'CharacterEllipsis'
+    [void]$sp.Children.Add($h)
+    $btn.Content = $sp
+    $btn.Add_Click({ param($s, $e) Invoke-SearchResult $item }.GetNewClosure())
+    return $btn
+}
+
+function Invoke-SearchResult($item) {
+    if (-not $item) { return }
+    if ($ui.PnlSearchResults) { $ui.PnlSearchResults.Visibility = 'Collapsed' }
+    try { $ui.TxtSearch.Text = '' } catch { }
+    Show-Page ([string]$item.Page)
+    if ([string]$item.Page -eq 'launch') { try { Refresh-LaunchOptions } catch { } }
+    if ([string]$item.Control) {
+        try {
+            $ctrl = $win.FindName([string]$item.Control)
+            if ($ctrl) {
+                try { $ctrl.BringIntoView() } catch { }
+                try { if ($ctrl -is [System.Windows.Controls.TextBox]) { $null = $ctrl.Focus() } } catch { }
+            }
+        } catch { }
+    }
+}
+
+function Update-SearchResults {
+    if (-not $ui.TxtSearch) { return }
+    $q = ([string]$ui.TxtSearch.Text).Trim()
+    if ($ui.TxtSearchHint) { $ui.TxtSearchHint.Visibility = if ($q) { 'Collapsed' } else { 'Visible' } }
+    if ($ui.BtnSearchClear) { $ui.BtnSearchClear.Visibility = if ($q) { 'Visible' } else { 'Collapsed' } }
+    if (-not $ui.PnlSearchResults -or -not $ui.PnlSearchList) { return }
+    $ui.PnlSearchList.Children.Clear()
+    if (-not $q) {
+        $script:searchMatches = @()
+        $ui.PnlSearchResults.Visibility = 'Collapsed'
+        return
+    }
+    $found = @(Find-SearchEntries $q)
+    $script:searchMatches = $found
+    if ($found.Count -eq 0) {
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.Text = T 'search.noResults'
+        $tb.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CFCBE6')
+        $tb.FontFamily = 'Segoe UI'
+        $tb.FontSize = 11.5
+        $tb.TextWrapping = 'Wrap'
+        $tb.Margin = '6,6,6,6'
+        [void]$ui.PnlSearchList.Children.Add($tb)
+    } else {
+        $hd = New-Object System.Windows.Controls.TextBlock
+        $hd.Text = "$(T 'search.resultsTitle') ($($found.Count))"
+        $hd.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FFB15C')
+        $hd.FontFamily = 'Segoe UI'
+        $hd.FontSize = 10.5
+        $hd.FontWeight = 'Bold'
+        $hd.Margin = '6,2,0,6'
+        [void]$ui.PnlSearchList.Children.Add($hd)
+        $shown = 0
+        foreach ($m in $found) {
+            if ($shown -ge 12) { break }
+            [void]$ui.PnlSearchList.Children.Add((New-SearchResultButton $m))
+            $shown++
+        }
+    }
+    $ui.PnlSearchResults.Visibility = 'Visible'
+}
+
 function Show-Page([string]$name) {
+    if ($ui.PnlSearchResults) { $ui.PnlSearchResults.Visibility = 'Collapsed' }
     $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; custom = $ui.PageCustom; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launch = $ui.PageLaunch; optimize = $ui.PageOptimize; mods = $ui.PageMods; saves = $ui.PageSaves; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
     foreach ($k in $pages.Keys) { $pages[$k].Visibility = if ($k -eq $name) { 'Visible' } else { 'Collapsed' } }
     $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; custom = $ui.BtnNavCustom; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launch = $ui.BtnNavLaunch; optimize = $ui.BtnNavOptimize; mods = $ui.BtnNavMods; saves = $ui.BtnNavSaves; launcher = $ui.BtnNavLauncher }
@@ -3587,10 +4101,19 @@ function Install-Toolchain([string]$why) {
 function Update-CustomList {
     if (-not $ui.LstCustomBuilds) { return }
     $ui.LstCustomBuilds.Items.Clear()
-    $customs = @($script:cfg.builds.PSObject.Properties | Where-Object { $_.Value.custom })
+    $customs = @($script:cfg.builds.PSObject.Properties | Where-Object { $_.Value.custom -and -not $_.Value.showInNative })
     foreach ($p in $customs) {
         $li = New-Object System.Windows.Controls.ListBoxItem
-        $li.Content = [string]$p.Value.name
+        $nameText = [string]$p.Value.name
+        $pw = Get-PortWatchEntryForBuild $p.Value
+        if ($pw) {
+            try {
+                $scText = ([double]$pw.Score).ToString('0.#', [Globalization.CultureInfo]::InvariantCulture)
+                $label = if ([string]$pw.Reached -in @('playable', 'complete')) { (T 'build.playablePct') -f $scText } else { (T 'build.portwatchPct') -f $scText }
+                $nameText = "$nameText  -  $label"
+            } catch { }
+        }
+        $li.Content = $nameText
         $li.Tag = $p.Name
         $li.ToolTip = [string]$p.Value.repoUrl
         [void]$ui.LstCustomBuilds.Items.Add($li)
@@ -4530,8 +5053,26 @@ function Start-QuickSetup {
             elseif ($gpuName -match '(?i)AMD|Radeon') { $vendor = 'amd' }
         }
     } catch { }
-    $b = $script:cfg.builds.larpcity
-    if ($b -and $vendor) {
+    $wantIds = if ($vendor -eq 'nvidia') { @('vodka', 'larpcity', 'vodkardna', 'larp', 'bogdy') }
+               elseif ($vendor -eq 'amd') { @('vodkardna', 'larpcity', 'larp', 'vodka', 'bogdy') }
+               else { @('larpcity', 'vodkardna', 'vodka', 'larp', 'bogdy') }
+    $chosenId = ''
+    foreach ($id in $wantIds) {
+        $cand = $script:cfg.builds.PSObject.Properties[$id]
+        if ($cand -and $cand.Value -and -not $cand.Value.custom) { $chosenId = $id; break }
+    }
+    if (-not $chosenId) {
+        foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
+            if ($prop.Value -and -not $prop.Value.custom) { $chosenId = [string]$prop.Name; break }
+        }
+    }
+    if (-not $chosenId) {
+        foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
+            if ($prop.Value) { $chosenId = [string]$prop.Name; break }
+        }
+    }
+    $b = if ($chosenId) { $script:cfg.builds.$chosenId } else { $null }
+    if ($b -and $chosenId -eq 'larpcity' -and $vendor) {
         $b | Add-Member -NotePropertyName gpuVendor -NotePropertyValue $vendor -Force
         if ($vendor -eq 'nvidia') {
             $b.repo = 'run-larpcity-nvidia'; $b.runtime = 'run-larpcity-nvidia'; $b.home = 'run-larpcity-nvidia'
@@ -4541,6 +5082,10 @@ function Start-QuickSetup {
             $b.buildInfo = 'build-info-larpcity.txt'; $b.assetFilter = 'windows-amd'
         }
         Save-Config
+    }
+    if (-not $b) {
+        Show-Notification (T 'app.title') (T 'msg.noBuildsAvailable') 'warning' 10
+        return
     }
     $bc = [string]$script:cfg.bcpackPath
     if (-not $bc) {
@@ -4564,7 +5109,7 @@ function Start-QuickSetup {
             } catch { }
         }
     }
-    if ($b) { Set-Build 'larpcity' }
+    if ($b) { Set-Build $chosenId }
     Update-DefaultBuildList
     Update-Status
     try { Refresh-LaunchOptions } catch { }
@@ -4815,6 +5360,622 @@ function Get-ReleasesUrl($b, [int]$limit = 50) {
 function Get-ReleaseTagUrl($b, [string]$tag) {
     return "$(Get-ReleaseApiBase $b)/repos/$([string]$b.updateRepo)/releases/tags/$tag"
 }
+function Get-BuildGitHubRepo($b) {
+    if (-not $b) { return $null }
+    foreach ($c in @([string]$b.updateRepo, [string]$b.repoUrl, [string]$b.sourceRepo)) {
+        $s = $c.Trim()
+        if (-not $s) { continue }
+        if ($s -match '^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$') {
+            $repo = $Matches[2] -replace '\.git$', ''
+            return [pscustomobject]@{ Owner = $Matches[1]; Repo = $repo }
+        }
+        if ($s -match 'github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)') {
+            $repo = $Matches[2] -replace '\.git$', ''
+            return [pscustomobject]@{ Owner = $Matches[1]; Repo = $repo }
+        }
+    }
+    return $null
+}
+
+function Get-RepoStatusVerdict([int]$status, [string]$body) {
+    $text = if ($body) { [string]$body } else { '' }
+    if ($status -eq 200) {
+        if ($text -match '"disabled"\s*:\s*true') { return [pscustomobject]@{ Active = $false; Reason = 'disabled' } }
+        return [pscustomobject]@{ Active = $true; Reason = 'ok' }
+    }
+    if ($status -eq 404) { return [pscustomobject]@{ Active = $false; Reason = 'not_found' } }
+    if ($status -eq 410) { return [pscustomobject]@{ Active = $false; Reason = 'removed' } }
+    if ($status -eq 451) { return [pscustomobject]@{ Active = $false; Reason = 'blocked' } }
+    if ($status -eq 403) {
+        if ($text -match '(?i)Repository access blocked|DMCA|takedown|repository (?:has been )?disabled') {
+            return [pscustomobject]@{ Active = $false; Reason = 'blocked' }
+        }
+        return [pscustomobject]@{ Active = $true; Reason = 'unknown' }
+    }
+    return [pscustomobject]@{ Active = $true; Reason = 'unknown' }
+}
+
+function Get-BuildRemovedReasonText([string]$reason) {
+    switch ([string]$reason) {
+        'not_found' { return (T 'log.buildRemovedReasonNotFound') }
+        'blocked' { return (T 'log.buildRemovedReasonBlocked') }
+        'disabled' { return (T 'log.buildRemovedReasonDisabled') }
+        'removed' { return (T 'log.buildRemovedReasonRemoved') }
+        default { return (T 'log.buildRemovedReasonNotFound') }
+    }
+}
+
+function Get-RepoCheckResult($item) {
+    $status = 0
+    $body = ''
+    try {
+        $resp = $item.Task.Result
+        $status = [int]$resp.StatusCode
+        try { $body = [string]$resp.Content.ReadAsStringAsync().Result } catch { }
+        try { $resp.Dispose() } catch { }
+    } catch {
+        return [pscustomobject]@{ Id = $item.Id; Name = $item.Name; Owner = $item.Owner; Repo = $item.Repo; Accessible = $true; Reason = 'network'; Status = 0 }
+    }
+    if ($body.Length -gt 4000) { $body = $body.Substring(0, 4000) }
+    $v = Get-RepoStatusVerdict $status $body
+    return [pscustomobject]@{ Id = $item.Id; Name = $item.Name; Owner = $item.Owner; Repo = $item.Repo; Accessible = [bool]$v.Active; Reason = [string]$v.Reason; Status = $status }
+}
+
+function Start-NativeBuildAvailabilityCheck {
+    if ($script:repoCheckTasks -and @($script:repoCheckTasks).Count -gt 0) { return }
+    $checks = @()
+    foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
+        $b = $prop.Value
+        if (-not $b -or ($b.custom -and -not $b.autoNative)) { continue }
+        $repo = Get-BuildGitHubRepo $b
+        if ($repo) {
+            $checks += [pscustomobject]@{ Id = [string]$prop.Name; Name = [string]$b.name; Owner = $repo.Owner; Repo = $repo.Repo; Url = "https://api.github.com/repos/$($repo.Owner)/$($repo.Repo)"; Task = $null }
+        }
+    }
+    if ($checks.Count -eq 0) { return }
+    $client = $null
+    try {
+        Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue
+        $client = New-Object System.Net.Http.HttpClient
+        $client.Timeout = [TimeSpan]::FromSeconds(10)
+        $client.DefaultRequestHeaders.UserAgent.ParseAdd('Spectre-Launcher-VI')
+        $client.DefaultRequestHeaders.Accept.ParseAdd('application/vnd.github+json')
+        $tasks = @()
+        foreach ($c in $checks) {
+            try {
+                $c.Task = $client.GetAsync($c.Url)
+                $tasks += $c
+            } catch { }
+        }
+        if ($tasks.Count -eq 0) { try { $client.Dispose() } catch { }; return }
+        $script:repoCheckClient = $client
+        $script:repoCheckTasks = $tasks
+        $script:repoCheckStarted = Get-Date
+        Add-LogT 'log.repoCheckStart'
+        if ($script:repoCheckTimer) { $script:repoCheckTimer.Start() }
+    } catch {
+        try { if ($client) { $client.Dispose() } } catch { }
+        $script:repoCheckTasks = @()
+        $script:repoCheckClient = $null
+    }
+}
+
+function Apply-InactiveBuildRemovals($results) {
+    $removedNames = @()
+    $changed = $false
+    if (-not $script:cfg.PSObject.Properties['removedBuilds'] -or $null -eq $script:cfg.removedBuilds) {
+        $script:cfg | Add-Member -NotePropertyName removedBuilds -NotePropertyValue ([pscustomobject]@{}) -Force
+    }
+    foreach ($r in @($results)) {
+        if (-not $r -or $r.Accessible) { continue }
+        $prop = $script:cfg.builds.PSObject.Properties[[string]$r.Id]
+        if (-not $prop) { continue }
+        $b = $prop.Value
+        if ($b.custom -and -not $b.autoNative) { continue }
+        $cur = Get-BuildGitHubRepo $b
+        if ($cur -and ($cur.Owner -ne $r.Owner -or $cur.Repo -ne $r.Repo)) { continue }
+        $reasonText = Get-BuildRemovedReasonText ([string]$r.Reason)
+        $removedNames += "$($b.name) ($reasonText)"
+        $script:cfg.removedBuilds | Add-Member -NotePropertyName ([string]$r.Id) -NotePropertyValue ([pscustomobject]@{
+            name = [string]$b.name
+            repo = "$($r.Owner)/$($r.Repo)"
+            reason = [string]$r.Reason
+            status = [int]$r.Status
+            at = (Get-Date).ToString('o')
+        }) -Force
+        $script:cfg.builds.PSObject.Properties.Remove([string]$r.Id)
+        Add-LogT 'log.buildRemovedInactive' @($b.name, $reasonText)
+        $changed = $true
+    }
+    if (-not $changed) { return }
+    if (@($script:cfg.builds.PSObject.Properties).Count -eq 0) {
+        $script:cfg.selectedBuild = ''
+        $script:buildId = ''
+    } elseif (-not $script:cfg.builds.PSObject.Properties[[string]$script:buildId]) {
+        $names = @($script:cfg.builds.PSObject.Properties.Name)
+        $vendor = ''
+        try { $vendor = Get-DetectedGpuVendor } catch { }
+        $pref = if ($vendor -eq 'nvidia') { @('vodka', 'vodkardna') } elseif ($vendor -eq 'amd') { @('vodkardna', 'vodka') } else { @('vodkardna', 'vodka') }
+        $next = ''
+        foreach ($id in $pref) { if ($names -contains $id) { $next = $id; break } }
+        if (-not $next -and $names.Count -gt 0) { $next = [string]$names[0] }
+        $script:buildId = $next
+        $script:cfg.selectedBuild = $next
+    }
+    Save-Config
+    try { Update-DefaultBuildList } catch { }
+    try { Update-CustomList } catch { }
+    try { Update-BuildButtons } catch { }
+    try { Update-Status } catch { }
+    try { Refresh-LaunchOptions } catch { }
+    try { Update-ModMenuState } catch { }
+    if ($removedNames.Count -gt 0) {
+        Show-Notification (T 'app.title') ((T 'msg.buildRemovedInactive') -f ($removedNames -join ', ')) 'warning' 14
+    }
+}
+
+function Update-NativeBuildAvailabilityCheck {
+    if (-not $script:repoCheckTasks -or @($script:repoCheckTasks).Count -eq 0) {
+        if ($script:repoCheckTimer) { $script:repoCheckTimer.Stop() }
+        return
+    }
+    $elapsed = if ($script:repoCheckStarted) { ((Get-Date) - $script:repoCheckStarted).TotalSeconds } else { 99 }
+    $allDone = $true
+    foreach ($t in @($script:repoCheckTasks)) {
+        if (-not $t.Task -or -not $t.Task.IsCompleted) { $allDone = $false; break }
+    }
+    if (-not $allDone -and $elapsed -lt 12) { return }
+    $results = @()
+    foreach ($t in @($script:repoCheckTasks)) {
+        if ($t.Task -and $t.Task.IsCompleted) {
+            try { $results += Get-RepoCheckResult $t } catch { }
+        }
+    }
+    $script:repoCheckTasks = @()
+    if ($script:repoCheckTimer) { $script:repoCheckTimer.Stop() }
+    try {
+        if ($script:repoCheckClient) {
+            $script:repoCheckClient.CancelPendingRequests()
+            $script:repoCheckClient.Dispose()
+        }
+    } catch { }
+    $script:repoCheckClient = $null
+    if ($results.Count -gt 0) { Apply-InactiveBuildRemovals $results }
+}
+
+function Convert-PortWatchNumber($v) {
+    if ($null -eq $v -or "$v" -eq '') { return $null }
+    try { return [double]::Parse(([string]$v).Replace(',', '.'), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture) } catch { }
+    try { return [double]$v } catch { return $null }
+}
+
+function Get-PortWatchReachedLabel([string]$reached) {
+    switch ([string]$reached) {
+        'playable' { return (T 'build.reachedPlayable') }
+        'complete' { return (T 'build.reachedComplete') }
+        'world' { return (T 'build.reachedWorld') }
+        'menu' { return (T 'build.reachedMenu') }
+        'boots' { return (T 'build.reachedBoots') }
+        'loads' { return (T 'build.reachedLoads') }
+        default { return (T 'build.reachedGroundwork') }
+    }
+}
+
+function Get-PortWatchSupportTags($v, $eff, [string]$repo) {
+    $gpus = @()
+    $os = @()
+    if ($eff) {
+        foreach ($g in @($eff.gpu)) {
+            if ($g) { $gpus += ([string]$g).Trim().ToUpperInvariant() }
+        }
+    }
+    if ($v.byVendor) {
+        foreach ($p in @($v.byVendor.PSObject.Properties)) {
+            $rep = 0
+            try { $rep = [int]$p.Value.reports } catch { }
+            if ($rep -gt 0) { $gpus += ([string]$p.Name).Trim().ToUpperInvariant() }
+        }
+    }
+    $desc = ''
+    if ($eff) {
+        $desc = ([string]$eff.summary + ' ' + (@($eff.highlights) -join ' ') + ' ' + [string]$eff.target)
+    }
+    $hintAll = ([string]$v.name + ' ' + $repo + ' ' + $desc)
+    if ($hintAll -match '(?i)\bIntel\b|Intel Arc') { $gpus += 'INTEL' }
+    $gpus = @($gpus | Where-Object { $_ -in @('AMD', 'NVIDIA', 'INTEL') } | Sort-Object -Unique)
+    if ($gpus.Count -eq 0) {
+        if ($hintAll -match '(?i)amd|radeon|rdna|\brx\s*[0-9]') { $gpus += 'AMD' }
+        if ($hintAll -match '(?i)nvidia|geforce|\brtx\b|\bgtx\b|cuda|dlss') { $gpus += 'NVIDIA' }
+        if ($gpus.Count -eq 0) { $gpus = @('AMD', 'NVIDIA') }
+    }
+    if ($v.byOs) {
+        foreach ($p in @($v.byOs.PSObject.Properties)) {
+            $rep = 0
+            try { $rep = [int]$p.Value.reports } catch { }
+            if ($rep -gt 0) {
+                $nm = [string]$p.Name
+                if ($nm -match '(?i)windows') { $os += 'Windows' }
+                elseif ($nm -match '(?i)linux') { $os += 'Linux' }
+                elseif ($nm -match '(?i)mac') { $os += 'macOS' }
+            }
+        }
+    }
+    $os = @($os | Sort-Object -Unique)
+    if ($os.Count -eq 0) { $os = @('Windows') }
+    if (($hintAll -match '(?i)\blinux\b') -and ($os -notcontains 'Linux')) { $os += 'Linux' }
+    return @{ Gpus = @($gpus); Os = @($os) }
+}
+
+function Get-PortWatchEntryForBuild($b) {
+    if (-not $b) { return $null }
+    $ri = Get-BuildGitHubRepo $b
+    if ($ri) {
+        $key = ($ri.Owner + '/' + $ri.Repo).ToLowerInvariant()
+        if ($script:portwatchByRepo.ContainsKey($key)) { return $script:portwatchByRepo[$key] }
+    }
+    if ($b.PSObject.Properties['portwatchScore'] -and $null -ne $b.portwatchScore) {
+        return [pscustomobject]@{
+            Id = [string]$b.portwatchId
+            Name = [string]$b.name
+            Repo = [string]$b.portwatchRepo
+            Score = $b.portwatchScore
+            Reached = [string]$b.portwatchReached
+            Testers = if ($b.PSObject.Properties['portwatchTesters']) { [int]$b.portwatchTesters } else { 0 }
+            Rank = if ($b.PSObject.Properties['portwatchRank']) { [int]$b.portwatchRank } else { 0 }
+            Gpus = if ($b.PSObject.Properties['gpuSupports']) { @($b.gpuSupports) } else { @() }
+            Os = if ($b.PSObject.Properties['osSupports']) { @($b.osSupports) } else { @() }
+            Description = if ($b.PSObject.Properties['description']) { [string]$b.description } else { '' }
+        }
+    }
+    return $null
+}
+
+function Get-BuildSupportTags($b) {
+    if (-not $b) { return @{ Gpus = @(); Os = @() } }
+    if ($b.PSObject.Properties['gpuSupports'] -and $b.gpuSupports) {
+        $g = @($b.gpuSupports | ForEach-Object { ([string]$_).ToUpperInvariant() })
+        $o = if ($b.PSObject.Properties['osSupports'] -and $b.osSupports) { @($b.osSupports | ForEach-Object { [string]$_ }) } else { @('Windows') }
+        return @{ Gpus = @($g); Os = @($o) }
+    }
+    $pw = Get-PortWatchEntryForBuild $b
+    if ($pw -and @($pw.Gpus).Count -gt 0) {
+        $g = @($pw.Gpus | ForEach-Object { ([string]$_).ToUpperInvariant() })
+        $o = @($pw.Os | ForEach-Object { [string]$_ })
+        if ($o.Count -eq 0) { $o = @('Windows') }
+        return @{ Gpus = @($g); Os = @($o) }
+    }
+    $gpus = @()
+    if ($b.gpuAssets) { $gpus = @('AMD', 'NVIDIA') }
+    elseif ([string]$b.installer -eq 'minixs') { $gpus = @('AMD', 'NVIDIA') }
+    elseif ([string]$b.requiresGpu -eq 'nvidia' -or [string]$b.gpuVendor -eq 'nvidia') { $gpus = @('NVIDIA') }
+    elseif ([string]$b.requiresGpu -eq 'amd' -or [string]$b.gpuVendor -eq 'amd') { $gpus = @('AMD') }
+    elseif ($b.gpuSwitch) { $gpus = @('AMD', 'NVIDIA') }
+    else { $gpus = @('AMD', 'NVIDIA') }
+    return @{ Gpus = @($gpus | Sort-Object -Unique); Os = @('Windows') }
+}
+
+function Test-BuildMatchesFilters($b) {
+    $tags = Get-BuildSupportTags $b
+    if ($script:filterGpus.Count -gt 0) {
+        $ok = $false
+        foreach ($g in @($tags.Gpus)) { if ($script:filterGpus -contains ([string]$g).ToUpperInvariant()) { $ok = $true; break } }
+        if (-not $ok) { return $false }
+    }
+    if ($script:filterOs.Count -gt 0) {
+        $ok = $false
+        foreach ($o in @($tags.Os)) { if ($script:filterOs -contains [string]$o) { $ok = $true; break } }
+        if (-not $ok) { return $false }
+    }
+    return $true
+}
+
+function Update-BuildFilterButtons {
+    $on = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FF3D8B')
+    $off = [System.Windows.Media.Brushes]::Transparent
+    $pairs = @(
+        @('BtnFilterAmd', 'AMD'), @('BtnFilterNvidia', 'NVIDIA'), @('BtnFilterIntel', 'INTEL'),
+        @('BtnFilterWindows', 'Windows'), @('BtnFilterLinux', 'Linux')
+    )
+    foreach ($p in $pairs) {
+        $btn = $ui[$p[0]]
+        if (-not $btn) { continue }
+        $v = $p[1]
+        $active = if ($p[1] -in @('AMD', 'NVIDIA', 'INTEL')) { $script:filterGpus -contains $v } else { $script:filterOs -contains $v }
+        $btn.Background = if ($active) { $on } else { $off }
+        $btn.Foreground = if ($active) { [System.Windows.Media.Brushes]::White } else { [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CFCBE6') }
+    }
+    if ($ui.BtnFilterAll) {
+        $none = ($script:filterGpus.Count -eq 0 -and $script:filterOs.Count -eq 0)
+        $ui.BtnFilterAll.Background = if ($none) { $on } else { $off }
+        $ui.BtnFilterAll.Foreground = if ($none) { [System.Windows.Media.Brushes]::White } else { [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CFCBE6') }
+    }
+}
+
+function Toggle-BuildFilter([string]$kind, [string]$value) {
+    if ($kind -eq 'gpu') {
+        if ($script:filterGpus -contains $value) { $script:filterGpus = @($script:filterGpus | Where-Object { $_ -ne $value }) }
+        else { $script:filterGpus = @($script:filterGpus + $value) }
+    } else {
+        if ($script:filterOs -contains $value) { $script:filterOs = @($script:filterOs | Where-Object { $_ -ne $value }) }
+        else { $script:filterOs = @($script:filterOs + $value) }
+    }
+    Update-BuildFilterButtons
+    Update-DefaultBuildList
+}
+
+function Add-PortWatchBuild($cand) {
+    if (-not $cand) { return $false }
+    $repoLower = ([string]$cand.Repo).ToLowerInvariant()
+    foreach ($p in @($script:cfg.builds.PSObject.Properties)) {
+        $ri = Get-BuildGitHubRepo $p.Value
+        if ($ri -and (($ri.Owner + '/' + $ri.Repo).ToLowerInvariant() -eq $repoLower)) { return $false }
+    }
+    if ($script:cfg.PSObject.Properties['removedBuilds'] -and $script:cfg.removedBuilds) {
+        foreach ($rp in @($script:cfg.removedBuilds.PSObject.Properties)) {
+            if ($rp.Value -and ([string]$rp.Value.repo).ToLowerInvariant() -eq $repoLower) { return $false }
+        }
+    }
+    $raw = [string]$cand.Id
+    $slug = 'pw-' + (($raw.ToLowerInvariant() -replace '[^a-z0-9]+', '-').Trim('-'))
+    if ($slug -eq 'pw-') { $slug = 'pw-build' }
+    if ($slug.Length -gt 42) { $slug = $slug.Substring(0, 42).TrimEnd('-') }
+    $key = $slug
+    $n = 2
+    while ($script:cfg.builds.PSObject.Properties[$key]) { $key = "$slug-$n"; $n++ }
+    $vendor = 'amd'
+    try {
+        $det = Get-DetectedGpuVendor
+        if ($det) { $vendor = $det }
+        if (@($cand.Gpus).Count -gt 0 -and @($cand.Gpus) -notcontains ([string]$vendor).ToUpperInvariant()) {
+            if (@($cand.Gpus) -contains 'AMD') { $vendor = 'amd' }
+            elseif (@($cand.Gpus) -contains 'NVIDIA') { $vendor = 'nvidia' }
+            else { $vendor = ([string]@($cand.Gpus)[0]).ToLowerInvariant() }
+        }
+    } catch { }
+    $procName = (($cand.Repo -split '/') | Select-Object -Last 1)
+    $obj = [pscustomobject]@{
+        name = [string]$cand.Name
+        custom = $true
+        showInNative = $true
+        autoNative = $true
+        portwatchId = [string]$cand.Id
+        portwatchRepo = [string]$cand.Repo
+        portwatchScore = [double]$cand.Score
+        portwatchReached = [string]$cand.Reached
+        portwatchTesters = [int]$cand.Testers
+        portwatchRank = [int]$cand.Rank
+        description = [string]$cand.Description
+        gpuSupports = @($cand.Gpus)
+        osSupports = @($cand.Os)
+        repoUrl = "https://github.com/$($cand.Repo)"
+        repo = "builds\portwatch\$key"
+        manifest = ''
+        exe = ''
+        process = [string]$procName
+        home = "data\portwatch\$key"
+        cache = 'cache'
+        data = 'data'
+        buildInfo = "builds\portwatch\$key\build-info.txt"
+        launchMode = 'exe'
+        launchScript = ''
+        closeScript = ''
+        launchArgs = ''
+        updateRepo = [string]$cand.Repo
+        cargoPackage = ''
+        translate = $false
+        warm = $false
+        precompiled = $true
+        channel = 'stable'
+        gpuVendor = $vendor
+        gpuSwitch = $false
+        saveFamily = 'victory'
+        console = 'series-s'
+        assetFilter = ''
+        envData = $true
+        telemetry = $true
+        version = ''
+    }
+    $script:cfg.builds | Add-Member -NotePropertyName $key -NotePropertyValue $obj -Force
+    return $true
+}
+
+function Start-PortWatchSync {
+    if ($script:pwStage -ne 0) { return }
+    try {
+        Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue
+        $client = New-Object System.Net.Http.HttpClient
+        $client.Timeout = [TimeSpan]::FromSeconds(12)
+        $client.DefaultRequestHeaders.UserAgent.ParseAdd('Spectre-Launcher-VI')
+        $t1 = $client.GetAsync('https://portwatch-vi.xyz/data/community.json')
+        $t2 = $client.GetAsync('https://portwatch-vi.xyz/data/tracker.json')
+        $script:pwClient = $client
+        $script:pwTasks = @($t1, $t2)
+        $script:pwStage = 1
+        $script:pwStarted = Get-Date
+        Add-LogT 'log.portwatchStart'
+        if ($script:pwTimer) { $script:pwTimer.Start() }
+    } catch {
+        try { if ($client) { $client.Dispose() } } catch { }
+        $script:pwStage = 0
+        $script:pwTasks = @()
+        $script:pwClient = $null
+    }
+}
+
+function Update-PortWatchSync {
+    if ($script:pwStage -eq 0) {
+        if ($script:pwTimer) { $script:pwTimer.Stop() }
+        return
+    }
+    if ($script:pwStage -eq 1) {
+        $elapsed = if ($script:pwStarted) { ((Get-Date) - $script:pwStarted).TotalSeconds } else { 99 }
+        $done = $true
+        foreach ($t in @($script:pwTasks)) { if (-not $t -or -not $t.IsCompleted) { $done = $false; break } }
+        if (-not $done -and $elapsed -lt 12) { return }
+        $communityJson = ''
+        $trackerJson = ''
+        if (@($script:pwTasks).Count -ge 2) {
+            try { if ($script:pwTasks[0].IsCompleted -and $script:pwTasks[0].Result.IsSuccessStatusCode) { $communityJson = [string]$script:pwTasks[0].Result.Content.ReadAsStringAsync().Result } } catch { }
+            try { if ($script:pwTasks[1].IsCompleted -and $script:pwTasks[1].Result.IsSuccessStatusCode) { $trackerJson = [string]$script:pwTasks[1].Result.Content.ReadAsStringAsync().Result } } catch { }
+        }
+        if (-not $communityJson) {
+            Add-LogT 'log.portwatchFail' @('community.json')
+            if ($script:pwTimer) { $script:pwTimer.Stop() }
+            try { if ($script:pwClient) { $script:pwClient.Dispose() } } catch { }
+            $script:pwClient = $null; $script:pwTasks = @(); $script:pwStage = 0
+            return
+        }
+        $comm = $null; $trk = $null
+        try { $comm = $communityJson | ConvertFrom-Json } catch { Add-LogT 'log.portwatchFail' @($_.Exception.Message); $script:pwStage = 0; try { if ($script:pwClient) { $script:pwClient.Dispose() } } catch { }; $script:pwClient = $null; $script:pwTasks = @(); return }
+        if ($trackerJson) { try { $trk = $trackerJson | ConvertFrom-Json } catch { } }
+        $nukedSet = @{}
+        $efforts = @{}
+        if ($trk) {
+            foreach ($n in @($trk.nukedBuilds)) {
+                if ($n.lab) { $nukedSet[[string]$n.lab] = $true }
+                if ($n.effort) { $nukedSet[[string]$n.effort] = $true }
+            }
+            foreach ($e in @($trk.efforts)) {
+                if ($e.id) { $efforts[[string]$e.id] = $e }
+            }
+        }
+        $allEntries = @()
+        $script:portwatchByRepo = @{}
+        foreach ($prop in @($comm.builds.PSObject.Properties)) {
+            $id = [string]$prop.Name
+            $v = $prop.Value
+            $repoStr = [string]$v.repo
+            if ($repoStr -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { continue }
+            $eff = $null
+            $eid = if ($v.effortId) { [string]$v.effortId } else { $id }
+            if ($efforts.ContainsKey($eid)) { $eff = $efforts[$eid] }
+            $tags = Get-PortWatchSupportTags $v $eff $repoStr
+            $score = $null
+            if ($v.lab -and $null -ne $v.lab.score) { $score = Convert-PortWatchNumber $v.lab.score }
+            if ($null -eq $score) { $score = Convert-PortWatchNumber $v.siteScore }
+            if ($null -eq $score) { $score = 0.0 }
+            $reached = if ($v.lab) { [string]$v.lab.reached } else { '' }
+            $desc = ''
+            if ($eff) { $desc = [string]$eff.summary }
+            if (-not $desc) { $desc = T 'build.portwatchDesc' }
+            $desc = (($desc -replace '\s+', ' ').Trim())
+            if ($desc.Length -gt 220) { $desc = $desc.Substring(0, 217) + '...' }
+            $testers = 0
+            try { $testers = [int]$v.testers } catch { }
+            $entryObj = [pscustomobject]@{
+                Id = $id
+                EffortId = $eid
+                Name = if ($v.name) { [string]$v.name } else { $id }
+                Repo = $repoStr
+                Status = if ($v.status) { [string]$v.status } else { 'testing' }
+                Score = [double]$score
+                Reached = $reached
+                Testers = $testers
+                Rank = 0
+                Gpus = @($tags.Gpus)
+                Os = @($tags.Os)
+                Description = $desc
+            }
+            $script:portwatchByRepo[$repoStr.ToLowerInvariant()] = $entryObj
+            $allEntries += $entryObj
+        }
+        $ranked = @($allEntries | Where-Object { $_.Status -eq 'testing' -and -not $nukedSet.ContainsKey($_.Id) } | Sort-Object @{Expression={ -$_.Score }}, @{Expression={ -$_.Testers }})
+        $rank = 1
+        foreach ($r in $ranked) { $r.Rank = $rank; $rank++ }
+        try { Update-DefaultBuildList } catch { }
+        try { Update-CustomList } catch { }
+        try { Update-BuildFilterButtons } catch { }
+        $candidates = @()
+        foreach ($r in $ranked) {
+            if ($r.Testers -lt 25) { continue }
+            if ($nukedSet.ContainsKey($r.Id)) { continue }
+            $eff = $null
+            if ($efforts.ContainsKey([string]$r.EffortId)) { $eff = $efforts[[string]$r.EffortId] }
+            if ($eff) {
+                if ($eff.nuked) { continue }
+                $missing = $false
+                try { $missing = [bool]$eff.stats.missing } catch { }
+                if ($missing) { continue }
+            }
+            $repoLower = ([string]$r.Repo).ToLowerInvariant()
+            $exists = $false
+            foreach ($p in @($script:cfg.builds.PSObject.Properties)) {
+                $ri = Get-BuildGitHubRepo $p.Value
+                if ($ri -and (($ri.Owner + '/' + $ri.Repo).ToLowerInvariant() -eq $repoLower)) { $exists = $true; break }
+            }
+            if ($exists) { continue }
+            if ($script:cfg.PSObject.Properties['removedBuilds'] -and $script:cfg.removedBuilds) {
+                foreach ($rp in @($script:cfg.removedBuilds.PSObject.Properties)) {
+                    if ($rp.Value -and ([string]$rp.Value.repo).ToLowerInvariant() -eq $repoLower) { $exists = $true; break }
+                }
+            }
+            if ($exists) { continue }
+            $candidates += $r
+        }
+        $script:pwChecks = @()
+        if ($candidates.Count -eq 0) {
+            if ($script:pwTimer) { $script:pwTimer.Stop() }
+            try { if ($script:pwClient) { $script:pwClient.Dispose() } } catch { }
+            $script:pwClient = $null; $script:pwTasks = @(); $script:pwStage = 0
+            return
+        }
+        $client2 = $null
+        try {
+            $client2 = New-Object System.Net.Http.HttpClient
+            $client2.Timeout = [TimeSpan]::FromSeconds(10)
+            $client2.DefaultRequestHeaders.UserAgent.ParseAdd('Spectre-Launcher-VI')
+            $checks = @()
+            foreach ($c in $candidates) {
+                try {
+                    $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Head, "https://github.com/$($c.Repo)")
+                    $task = $client2.SendAsync($req)
+                    $checks += [pscustomobject]@{ Candidate = $c; Task = $task }
+                } catch { }
+            }
+            try { if ($script:pwClient) { $script:pwClient.Dispose() } } catch { }
+            $script:pwClient = $client2
+            $script:pwChecks = $checks
+            $script:pwTasks = @()
+            $script:pwStage = 2
+            $script:pwStarted = Get-Date
+        } catch {
+            try { if ($client2) { $client2.Dispose() } } catch { }
+            $script:pwClient = $null; $script:pwChecks = @(); $script:pwStage = 0
+        }
+        return
+    }
+    if ($script:pwStage -eq 2) {
+        $elapsed = if ($script:pwStarted) { ((Get-Date) - $script:pwStarted).TotalSeconds } else { 99 }
+        $done = $true
+        foreach ($chk in @($script:pwChecks)) { if ($chk.Task -and -not $chk.Task.IsCompleted) { $done = $false; break } }
+        if (-not $done -and $elapsed -lt 10) { return }
+        $added = @()
+        foreach ($chk in @($script:pwChecks)) {
+            if (-not $chk.Task -or -not $chk.Task.IsCompleted) { continue }
+            $status = 0; $ok = $false
+            try {
+                $resp = $chk.Task.Result
+                $status = [int]$resp.StatusCode
+                $ok = ($status -eq 200)
+                try { $resp.Dispose() } catch { }
+            } catch { }
+            if ($ok -and $status -eq 200) {
+                try { if (Add-PortWatchBuild $chk.Candidate) { $added += [string]$chk.Candidate.Name } } catch { }
+            }
+        }
+        if ($script:pwTimer) { $script:pwTimer.Stop() }
+        try { if ($script:pwClient) { $script:pwClient.CancelPendingRequests(); $script:pwClient.Dispose() } } catch { }
+        $script:pwClient = $null; $script:pwChecks = @(); $script:pwTasks = @(); $script:pwStage = 0
+        if ($added.Count -gt 0) {
+            Save-Config
+            try { Update-DefaultBuildList } catch { }
+            try { Update-BuildFilterButtons } catch { }
+            Add-LogT 'log.portwatchAdded' @($added -join ', ')
+            Show-Notification (T 'app.title') ((T 'msg.portwatchAdded') -f $added.Count, ($added -join ', ')) 'info' 10
+        }
+    }
+}
+
 function Get-GitHubReleaseFallback($b, [string]$tag = '') {
     $repo = [string]$b.updateRepo
     if (-not $repo) { return $null }
@@ -6021,6 +7182,7 @@ function Start-SelectedGame {
         }
     }
     if (-not (Initialize-BuildRuntime $b)) { return }
+    try { Repair-ModMenuIfNeeded $b } catch { }
     try { Sync-FamilySaves $b } catch { Add-LogT 'log.savesSyncFail' @($_.Exception.Message) }
     Backup-Saves $b
     $bcpack = [string]$script:cfg.bcpackPath
@@ -6069,7 +7231,7 @@ function Start-SelectedGame {
             $cacheDir = Join-Path $homePath $b.cache
             New-Item -ItemType Directory -Force -Path $dataDir, $cacheDir | Out-Null
             $repoData = Join-Path (Get-RepoPath $b) 'data'
-            if ((Test-Path -LiteralPath $repoData) -and -not (Get-ChildItem -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue)) {
+            if ($repoData -ne $dataDir -and (Test-Path -LiteralPath $repoData) -and -not (Get-ChildItem -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue)) {
                 try {
                     Copy-Item -Path (Join-Path $repoData '*') -Destination $dataDir -Recurse -Force -ErrorAction SilentlyContinue
                     Add-LogT 'log.savesMigrated' @($repoData, $dataDir)
@@ -6137,6 +7299,20 @@ function Start-SelectedGame {
         if ($null -eq $optEnv[$ek]) { Remove-Item -Path ("Env:" + $ek) -ErrorAction SilentlyContinue }
         else { Set-Item -Path ("Env:" + $ek) -Value ([string]$optEnv[$ek]) }
     }
+    if ([string]$b.installer -eq 'vodka') {
+        # Stessi percorsi runtime che imposta play.ps1 di VODKA.
+        $exeDir = Split-Path -Parent (Get-ExePath $b)
+        if ($exeDir -and (Test-Path -LiteralPath $exeDir)) {
+            foreach ($pair in @(@('LARP_FSR_PATH', 'fsr'), @('LARP_DLSS_PATH', 'dlss'), @('LARP_XESS_PATH', 'xess'), @('LARP_STREAMLINE_DIR', 'streamline'))) {
+                $dir = Join-Path $exeDir $pair[1]
+                if (Test-Path -LiteralPath $dir) { Set-Item -Path ('Env:' + $pair[0]) -Value $dir }
+            }
+        }
+    }
+    try {
+        $userEnvKeys = @(Import-BuildUserEnv $b)
+        if ($userEnvKeys.Count -gt 0) { Add-Log ('user.env: ' + ($userEnvKeys -join ', ')) }
+    } catch { Add-Log ('user.env: ' + $_.Exception.Message) }
     if ([string]$b.installer -eq 'larpcity' -or $script:buildId -eq 'larpcity') {
         try { Set-LarpCityDisplayPatch $b } catch { }
         $bd = Get-LaunchOptionDefs $b | Where-Object { [string]$_.id -eq 'borderless' } | Select-Object -First 1
@@ -6163,6 +7339,8 @@ function Start-SelectedGame {
         if (-not (Test-Path -LiteralPath $exe)) { Add-LogT 'log.exeMissing' @($exe); return }
         $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
         $argLine = [string]$b.launchArgs
+        $sbArgs = @(Get-LaunchOptionCliArgs $b)
+        if ($sbArgs.Count -gt 0) { $argLine = (($argLine + ' ' + ($sbArgs -join ' ')).Trim()) }
         $extra = Get-ExtraLaunchArgs $b
         if ($extra) {
             $argLine = (($argLine + ' ' + $extra).Trim())
@@ -6217,6 +7395,7 @@ function Start-SelectedGame {
             if ($fpsState.Enabled -and $fpsState.Value) { $fps = [string]$fpsState.Value }
         }
         $args = @('play', ('"' + $gameExe + '"'), $(if ($console -eq 'series-x') { '--series-x' } else { '--series-s' }), '--fps', $fps)
+        $args += @(Get-LaunchOptionCliArgs $b)
         $extra = Get-ExtraLaunchArgs $b
         if ($extra) { $args += @($extra -split '\s+' | Where-Object { $_ }) }
         Start-HiddenProcess $exe ($args -join ' ') (Get-RepoPath $b) | Out-Null
@@ -6231,6 +7410,7 @@ function Start-SelectedGame {
         }
         $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
         $args = @('run', ('"' + $gameExe + '"'), '--execute', '--console', $console)
+        $args += @(Get-LaunchOptionCliArgs $b)
         $extra = Get-ExtraLaunchArgs $b
         if ($extra) { $args += @($extra -split '\s+' | Where-Object { $_ }) }
         $vodkaLogs = Join-Path (Get-RepoPath $b) 'logs'
@@ -7025,13 +8205,13 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
         if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'vodka.exe'))) { throw 'vodka.exe non trovato nello zip' }
         $dest = Get-RepoPath $b
         New-Item -ItemType Directory -Force -Path $dest, (Join-Path $dest 'cache'), (Join-Path $dest 'data') | Out-Null
-        $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'user.ps1', 'user.env', 'mods', 'D3D12', 'dlss', 'fsr', 'xess', 'streamline', 'mfg', 'ultrawide')
+        $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'bindings.ini', 'user.ps1', 'user.env', 'mods', 'D3D12', 'dlss', 'fsr', 'xess', 'streamline', 'mfg', 'ultrawide')
         Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
             if ($preserve -contains $_.Name) { return }
             $target = Join-Path $dest $_.Name
             if ($_.PSIsContainer) {
-                if ($_.Name -eq 'shader-replace') {
-                    # Aggiunge/aggiorna i ricambi shader inclusi nel pacchetto senza cancellare file esistenti.
+                if ($_.Name -eq 'shader-replace' -or $_.Name -eq 'scripts') {
+                    # Aggiunge/aggiorna i file upstream senza cancellare script utente (es. spectre_menu.luau).
                     New-Item -ItemType Directory -Force -Path $target | Out-Null
                     Copy-Item -Path (Join-Path $_.FullName '*') -Destination $target -Recurse -Force
                     return
@@ -7803,6 +8983,29 @@ $ui.BtnNavLauncher.Add_Click({ Show-Page 'launcher' })
 $ui.BtnPlay.Add_Click({ Start-SelectedGame })
 $ui.BtnQuickSetup.Add_Click({ Start-QuickSetup })
 $ui.BtnClose.Add_Click({ Close-SelectedGame })
+$ui.BtnHomeBuild.Add_Click({ Show-Page 'build' })
+$ui.BtnHomeLaunch.Add_Click({ Show-Page 'launch'; try { Refresh-LaunchOptions } catch { } })
+$ui.BtnGuide.Add_Click({ Show-Guide })
+if ($ui.BtnFilterAmd) { $ui.BtnFilterAmd.Add_Click({ Toggle-BuildFilter 'gpu' 'AMD' }) }
+if ($ui.BtnFilterNvidia) { $ui.BtnFilterNvidia.Add_Click({ Toggle-BuildFilter 'gpu' 'NVIDIA' }) }
+if ($ui.BtnFilterIntel) { $ui.BtnFilterIntel.Add_Click({ Toggle-BuildFilter 'gpu' 'INTEL' }) }
+if ($ui.BtnFilterWindows) { $ui.BtnFilterWindows.Add_Click({ Toggle-BuildFilter 'os' 'Windows' }) }
+if ($ui.BtnFilterLinux) { $ui.BtnFilterLinux.Add_Click({ Toggle-BuildFilter 'os' 'Linux' }) }
+if ($ui.BtnFilterAll) { $ui.BtnFilterAll.Add_Click({ $script:filterGpus = @(); $script:filterOs = @(); Update-BuildFilterButtons; Update-DefaultBuildList }) }
+if ($ui.TxtSearch) {
+    $ui.TxtSearch.Add_TextChanged({ try { Update-SearchResults } catch { } })
+    $ui.TxtSearch.Add_KeyDown({
+        param($sender, $e)
+        if ($e.Key -eq 'Return') {
+            if ($script:searchMatches -and @($script:searchMatches).Count -gt 0) { Invoke-SearchResult $script:searchMatches[0]; $e.Handled = $true }
+        } elseif ($e.Key -eq 'Escape') {
+            $ui.TxtSearch.Text = ''
+            if ($ui.PnlSearchResults) { $ui.PnlSearchResults.Visibility = 'Collapsed' }
+            $e.Handled = $true
+        }
+    })
+}
+if ($ui.BtnSearchClear) { $ui.BtnSearchClear.Add_Click({ $ui.TxtSearch.Text = ''; $ui.TxtSearch.Focus(); try { Update-SearchResults } catch { } }) }
 $ui.LstDefaultBuilds.Add_SelectionChanged({ $it = $ui.LstDefaultBuilds.SelectedItem; if ($it -and $it.Tag -and ([string]$it.Tag -ne [string]$script:buildId)) { Set-Build ([string]$it.Tag) } })
 $ui.BtnBuildCheck.Add_Click({ Prepare-Selected })
 $ui.BtnBuildCompile.Add_Click({ Compile-Selected })
@@ -7903,13 +9106,29 @@ if ($ui.CmbTelemetryScale) {
     })
 }
 
+# Preload: native build repository availability check (background, non-blocking)
+$script:repoCheckTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:repoCheckTimer.Interval = [TimeSpan]::FromMilliseconds(350)
+$script:repoCheckTimer.Add_Tick({
+    $script:lastTimer = 'repocheck'
+    try { Update-NativeBuildAvailabilityCheck } catch { }
+})
+$script:pwTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:pwTimer.Interval = [TimeSpan]::FromMilliseconds(350)
+$script:pwTimer.Add_Tick({
+    $script:lastTimer = 'portwatch'
+    try { Update-PortWatchSync } catch { }
+})
+
 # Init
 Update-BuildButtons
 Update-DefaultBuildList
 Update-CustomList
 try {
     foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
-        if ($prop.Value -and $prop.Value.custom) { Initialize-CustomBuild $prop.Value }
+        if (-not $prop.Value -or -not $prop.Value.custom) { continue }
+        if ($prop.Value.autoNative -and -not (Test-Path -LiteralPath (Join-Path $root ([string]$prop.Value.repo)))) { continue }
+        Initialize-CustomBuild $prop.Value
     }
 } catch { }
 try { Set-SaveAvatars } catch { }
@@ -7924,6 +9143,10 @@ try { Refresh-LaunchOptions } catch { }
 try { Start-ModUpdateCheck } catch { }
 Add-LogT 'log.ready'
 Add-LogT 'log.build' @((Get-Build).name)
+try { Repair-ModMenuIfNeeded (Get-Build) } catch { }
+try { Update-BuildFilterButtons } catch { }
+try { Start-NativeBuildAvailabilityCheck } catch { }
+try { Start-PortWatchSync } catch { }
 Reset-CrashWatch
 Update-CrashMonitor
 
@@ -7955,7 +9178,9 @@ $script:versionTimer.Add_Tick({
 
 $win.Add_KeyDown({
     param($sender, $e)
-    if ($e.Key -eq 'F5') { Check-LauncherUpdate; $e.Handled = $true }
+    if ($e.Key -eq 'F' -and (([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control) -ne 0)) {
+        if ($ui.TxtSearch) { $ui.TxtSearch.Focus() | Out-Null; $ui.TxtSearch.SelectAll(); $e.Handled = $true }
+    } elseif ($e.Key -eq 'F5') { Check-LauncherUpdate; $e.Handled = $true }
     elseif ($e.Key -eq 'Escape' -and $ui.ModalHost.Visibility -eq 'Visible') {
         $script:modalState.Result = 'Cancel'
         $ui.ModalHost.Visibility = 'Collapsed'
@@ -7986,6 +9211,15 @@ $win.Dispatcher.Add_UnhandledException({
         }
     } catch { }
     $e.Handled = $true
+})
+
+$win.Add_Closed({
+    try {
+        if ($script:repoCheckTimer) { $script:repoCheckTimer.Stop() }
+        if ($script:repoCheckClient) { $script:repoCheckClient.CancelPendingRequests(); $script:repoCheckClient.Dispose() }
+        if ($script:pwTimer) { $script:pwTimer.Stop() }
+        if ($script:pwClient) { $script:pwClient.CancelPendingRequests(); $script:pwClient.Dispose() }
+    } catch { }
 })
 
 $win.Add_Loaded({

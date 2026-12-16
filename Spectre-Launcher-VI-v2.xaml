@@ -15,12 +15,13 @@
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Height" Value="40"/>
+      <Setter Property="Padding" Value="14,0"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="#22FFFFFF" BorderThickness="1" Padding="14,0">
+            <Border x:Name="Bd" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="#22FFFFFF" BorderThickness="1" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -55,10 +56,18 @@
     </Style>
 
     <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Height" Value="36"/>
-      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="Margin" Value="0,0,0,2"/>
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="12.5"/>
+    </Style>
+
+    <Style x:Key="NavGroup" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#6F6A8A"/>
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="FontSize" Value="10"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Margin" Value="6,5,0,2"/>
     </Style>
 
     <Style x:Key="TitleBtn" TargetType="Button">
@@ -364,8 +373,8 @@
             <TextBlock Text="  v2" Foreground="#6F6A8A" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Bottom" Margin="6,0,0,4"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-            <Button x:Name="BtnLangIt" Style="{StaticResource TitleBtn}" Content="IT" FontFamily="Segoe UI" FontWeight="Bold" Width="38" Height="26" Margin="0,0,4,0"/>
-            <Button x:Name="BtnLangEn" Style="{StaticResource TitleBtn}" Content="EN" FontFamily="Segoe UI" FontWeight="Bold" Width="38" Height="26" Margin="0,0,10,0"/>
+            <Button x:Name="BtnLangIt" Style="{StaticResource TitleBtn}" Content="IT" ToolTip="Italiano" FontFamily="Segoe UI" FontWeight="Bold" Width="38" Height="26" Margin="0,0,4,0"/>
+            <Button x:Name="BtnLangEn" Style="{StaticResource TitleBtn}" Content="EN" ToolTip="English" FontFamily="Segoe UI" FontWeight="Bold" Width="38" Height="26" Margin="0,0,10,0"/>
             <Button x:Name="BtnSettings" Style="{StaticResource TitleBtn}" Content="&#xE713;" ToolTip="Impostazioni" Margin="0,0,6,0"/>
             <Button x:Name="BtnMin" Style="{StaticResource TitleBtn}" Content="&#xE921;"/>
             <Button x:Name="BtnX" Style="{StaticResource TitleBtn}" Content="&#xE8BB;" Margin="6,0,0,0"/>
@@ -379,24 +388,45 @@
           </Grid.ColumnDefinitions>
 
           <StackPanel Grid.Column="0" Margin="0,0,22,0">
+            <Border x:Name="SearchBoxBorder" Style="{StaticResource Card}" Padding="7,4" Margin="0,0,0,3" BorderBrush="#33FFFFFF">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#8F89AD" VerticalAlignment="Center" Margin="2,0,6,0"/>
+                <Grid Grid.Column="1">
+                  <TextBox x:Name="TxtSearch" Style="{StaticResource Input}" Height="28" FontFamily="Segoe UI" FontSize="12" Background="Transparent" BorderThickness="0" Padding="0,0"/>
+                  <TextBlock x:Name="TxtSearchHint" Tag="search.placeholder" Text="Cerca funzioni..." Foreground="#6F6A8A" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" IsHitTestVisible="False" Margin="1,0,0,0"/>
+                </Grid>
+                <Button x:Name="BtnSearchClear" Grid.Column="2" Style="{StaticResource TitleBtn}" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="22" Height="22" Visibility="Collapsed" ToolTip="Cancella ricerca"/>
+              </Grid>
+            </Border>
+
+            <TextBlock Style="{StaticResource NavGroup}" Tag="nav.group.game" Text="GIOCO"/>
             <Button x:Name="BtnNavHome" Style="{StaticResource Nav}" Tag="nav.home" Content="Home"/>
-            <Button x:Name="BtnNavBuild" Style="{StaticResource Nav}" Tag="nav.build" Content="Build"/>
-            <Button x:Name="BtnNavCustom" Style="{StaticResource Nav}" Tag="nav.custom" Content="Build custom"/>
-            <Button x:Name="BtnNavLaunch" Style="{StaticResource Nav}" Tag="nav.launch" Content="Launch options"/>
-            <Button x:Name="BtnNavOptimize" Style="{StaticResource Nav}" Tag="nav.optimize" Content="Ottimizzazione Build"/>
+            <Button x:Name="BtnNavBuild" Style="{StaticResource Nav}" Tag="nav.build" Content="Scegli build"/>
+            <Button x:Name="BtnNavLaunch" Style="{StaticResource Nav}" Tag="nav.launch" Content="Opzioni avvio"/>
+            <Button x:Name="BtnNavOptimize" Style="{StaticResource Nav}" Tag="nav.optimize" Content="Ottimizzazione"/>
+
+            <TextBlock Style="{StaticResource NavGroup}" Tag="nav.group.content" Text="CONTENUTI"/>
             <Button x:Name="BtnNavMods" Style="{StaticResource Nav}" Tag="nav.mods" Content="Mods"/>
             <Button x:Name="BtnNavSaves" Style="{StaticResource Nav}" Tag="nav.saves" Content="Salvataggi"/>
             <Button x:Name="BtnNavUpdates" Style="{StaticResource Nav}" Tag="nav.updates" Content="Aggiornamenti"/>
-            <Button x:Name="BtnNavPipes" Style="{StaticResource Nav}" Tag="nav.pipes" Content="Pipelines e Shader"/>
-            <Button x:Name="BtnNavPatch" Style="{StaticResource Nav}" Tag="nav.patch" Content="Patch"/>
-            <Button x:Name="BtnNavLauncher" Style="{StaticResource Nav}" Tag="nav.launcher" Content="Launcher"/>
 
-            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+            <TextBlock Style="{StaticResource NavGroup}" Tag="nav.group.advanced" Text="AVANZATE"/>
+            <Button x:Name="BtnNavCustom" Style="{StaticResource Nav}" Tag="nav.custom" Content="Build custom"/>
+            <Button x:Name="BtnNavPipes" Style="{StaticResource Nav}" Tag="nav.pipes" Content="Shader e cache"/>
+            <Button x:Name="BtnNavPatch" Style="{StaticResource Nav}" Tag="nav.patch" Content="Patch sistema"/>
+            <Button x:Name="BtnNavLauncher" Style="{StaticResource Nav}" Tag="nav.launcher" Content="Launcher e log"/>
+
+            <Border Style="{StaticResource Card}" Padding="11,8" Margin="0,8,0,0">
               <StackPanel>
                 <TextBlock x:Name="TxtBuildName" Foreground="#FFB15C" FontFamily="Segoe UI" FontSize="11" FontWeight="Bold"/>
-                <TextBlock x:Name="TxtBuildState" Foreground="#F2EFFA" FontFamily="Segoe UI" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap"/>
-                <TextBlock x:Name="TxtGame" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" Margin="0,5,0,0"/>
-                <TextBlock x:Name="TxtVersion" Foreground="#6F6A8A" FontFamily="Segoe UI" FontSize="10" Margin="0,7,0,0" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TxtBuildState" Foreground="#F2EFFA" FontFamily="Segoe UI" FontSize="11.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TxtGame" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="10.5" Margin="0,4,0,0"/>
+                <TextBlock x:Name="TxtVersion" Foreground="#6F6A8A" FontFamily="Segoe UI" FontSize="9.5" Margin="0,5,0,0" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -407,7 +437,20 @@
               <TextBlock Style="{StaticResource Section}" Tag="home.title" Text="Avvia"/>
               <TextBlock Style="{StaticResource Desc}" Tag="home.subtitle" Text=""/>
               <Button x:Name="BtnPlay" Style="{StaticResource Primary}" Tag="home.play" Content="AVVIA GIOCO" Margin="0,4,0,0"/>
-              <TextBlock Style="{StaticResource Desc}" Tag="home.playDesc" Text="" Margin="0,6,0,16"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="home.playDesc" Text="" Margin="0,6,0,12"/>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                  <TextBlock Tag="home.stepsTitle" Text="Come si usa" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="13" FontWeight="Bold"/>
+                  <TextBlock Tag="home.step1" Text="" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                  <TextBlock Tag="home.step2" Text="" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  <TextBlock Tag="home.step3" Text="" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  <WrapPanel Margin="0,8,0,0">
+                    <Button x:Name="BtnHomeBuild" Style="{StaticResource Btn}" Tag="home.goBuild" Content="Scegli build" Height="30" FontSize="12" Margin="0,0,6,4"/>
+                    <Button x:Name="BtnHomeLaunch" Style="{StaticResource Btn}" Tag="home.goLaunch" Content="Opzioni avvio" Height="30" FontSize="12" Margin="0,0,6,4"/>
+                    <Button x:Name="BtnGuide" Style="{StaticResource Btn}" Tag="home.guide" Content="Guida rapida" Height="30" FontSize="12" Margin="0,0,6,4"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
               <Border Style="{StaticResource Card}">
                 <StackPanel>
                   <TextBlock x:Name="TxtHomeBuild" Foreground="#F2EFFA" FontFamily="Segoe UI" FontSize="12.5"/>
@@ -453,6 +496,17 @@
             <StackPanel x:Name="PageBuild" Visibility="Collapsed">
               <TextBlock Style="{StaticResource Section}" Tag="build.title" Text="Seleziona build"/>
               <TextBlock Style="{StaticResource Desc}" Tag="build.subtitle" Text=""/>
+              <WrapPanel Margin="0,0,0,4">
+                <TextBlock Tag="build.filterGpu" Text="GPU:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                <Button x:Name="BtnFilterAmd" Style="{StaticResource Btn}" Tag="build.filterAmd" Content="AMD" Height="26" FontSize="11" HorizontalContentAlignment="Center" Padding="0" Width="62" Margin="0,0,4,4"/>
+                <Button x:Name="BtnFilterNvidia" Style="{StaticResource Btn}" Tag="build.filterNvidia" Content="NVIDIA" Height="26" FontSize="11" HorizontalContentAlignment="Center" Padding="0" Width="70" Margin="0,0,4,4"/>
+                <Button x:Name="BtnFilterIntel" Style="{StaticResource Btn}" Tag="build.filterIntel" Content="Intel" Height="26" FontSize="11" HorizontalContentAlignment="Center" Padding="0" Width="62" Margin="0,0,4,4"/>
+                <TextBlock Tag="build.filterOs" Text="Sistema:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,6,4"/>
+                <Button x:Name="BtnFilterWindows" Style="{StaticResource Btn}" Tag="build.filterWindows" Content="Windows" Height="26" FontSize="11" HorizontalContentAlignment="Center" Padding="0" Width="78" Margin="0,0,4,4"/>
+                <Button x:Name="BtnFilterLinux" Style="{StaticResource Btn}" Tag="build.filterLinux" Content="Linux" Height="26" FontSize="11" HorizontalContentAlignment="Center" Padding="0" Width="62" Margin="0,0,4,4"/>
+                <Button x:Name="BtnFilterAll" Style="{StaticResource Btn}" Tag="build.filterAll" Content="Tutte" Height="26" FontSize="11" HorizontalContentAlignment="Center" Padding="0" Width="62" Margin="10,0,0,4"/>
+              </WrapPanel>
+              <TextBlock x:Name="TxtBuildFilterCount" Foreground="#8F89AD" FontFamily="Segoe UI" FontSize="10.5" Margin="0,0,0,4"/>
               <ListBox x:Name="LstDefaultBuilds" Height="250" Margin="0,2,0,10" Background="Transparent" BorderThickness="0"
                        ItemContainerStyle="{StaticResource BuildItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
               <Border Style="{StaticResource Card}" Margin="0,0,0,10">
@@ -471,7 +525,7 @@
                 <ComboBox x:Name="CmbChannel" Style="{StaticResource Combo}" Width="175" Margin="0,0,14,0"/>
                 <TextBlock Tag="build.version" Text="Versione:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="CmbVersion" Style="{StaticResource Combo}" Width="205" Margin="0,0,14,0"/>
-                <TextBlock Tag="build.console" Text="Avvio:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock Tag="build.console" Text="Console:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="CmbConsole" Style="{StaticResource Combo}" Width="120" Margin="0,0,14,0"/>
                 <TextBlock Tag="build.gpu" Text="GPU:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="CmbGpu" Style="{StaticResource Combo}" Width="120"/>
@@ -507,7 +561,7 @@
             <StackPanel x:Name="PageLaunch" Visibility="Collapsed">
               <TextBlock Style="{StaticResource Section}" Tag="launchOptions.title" Text="Opzioni di avvio"/>
               <TextBlock Style="{StaticResource Desc}" Tag="launchOptions.desc" Text=""/>
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+              <StackPanel x:Name="PnlLaunchPresets" Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBlock Tag="launchOptions.preset" Text="Preset:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <Button x:Name="BtnPresetStable" Style="{StaticResource Btn}" Tag="launchOptions.presetStable" Content="Stabile" Height="32" Margin="0,0,8,0"/>
                 <Button x:Name="BtnPresetPerformance" Style="{StaticResource Btn}" Tag="launchOptions.presetPerformance" Content="Prestazioni" Height="32" Margin="0,0,8,0"/>
@@ -680,6 +734,13 @@
             </StackPanel>
           </Grid>
           </ScrollViewer>
+          <Border x:Name="PnlSearchResults" Grid.Column="1" Visibility="Collapsed" Panel.ZIndex="90" Background="#FA1B1730"
+                  BorderBrush="#99FF3D8B" BorderThickness="1" CornerRadius="12" Padding="8" Margin="0,0,12,0"
+                  VerticalAlignment="Top" HorizontalAlignment="Left" Width="540" MaxHeight="430">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="PnlSearchList"/>
+            </ScrollViewer>
+          </Border>
           <StackPanel x:Name="ToastStack" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,8" Width="380"/>
         </Grid>
 
