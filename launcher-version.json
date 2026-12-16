@@ -1,6 +1,6 @@
 ﻿{
-    "notes":  "Fix VODKA shader-replace installation and auto-repair, avoid launcher freeze during runtime setup, and report VODKA launch failures with exit code and logs.",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/bbf47ed7ad566021870e874b6a06db8501942b13/SpectreLauncherVI-launcher.zip",
-    "version":  "2.11.3",
-    "sha256":  "5774D12A4FF910DBF50CCAD359309F207C41AF0E5E22939B6BF34D68E4BB25BB"
+    "notes":  "Stream budget in launch options for all builds, global feature search (Ctrl+F), GPU/OS build filters, PortWatch leaderboard sync with Playable percentages, automatic removal of inactive native repositories, and mod menu script preservation/repair.",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/aa531af8ad4d20dfb9c3545ea24537866b39c93c/SpectreLauncherVI-launcher.zip",
+    "version":  "2.11.4",
+    "sha256":  "D02B9B616B8816447DF0AE951AB4AED099EBEE295127434C2241F79707DD70D3"
 }
