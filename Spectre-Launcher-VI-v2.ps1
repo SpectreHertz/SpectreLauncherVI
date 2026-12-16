@@ -33,7 +33,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.11.4'
+$script:appVersion = '2.11.5'
 $script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
@@ -121,7 +121,7 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
         gameDir = ''
         bcpackPath = ''
         telemetryEnabled = $true
-        telemetryPosition = 'top-center'
+        telemetryPosition = 'bottom-right'
         telemetryScale = 1.0
         removedBuilds = [pscustomobject]@{}
         builds = [pscustomobject]@{
@@ -244,7 +244,7 @@ $lp = $script:cfg.builds.larp
 if ($lp -and [string]$lp.sourceDir -eq 'forks-esterni\larp-amd') { $lp.sourceDir = 'sources\larp' }
 if (-not $script:cfg.PSObject.Properties['bcpackPath']) { $script:cfg | Add-Member -NotePropertyName bcpackPath -NotePropertyValue '' -Force }
 if (-not $script:cfg.PSObject.Properties['telemetryEnabled']) { $script:cfg | Add-Member -NotePropertyName telemetryEnabled -NotePropertyValue $true -Force }
-if (-not $script:cfg.PSObject.Properties['telemetryPosition']) { $script:cfg | Add-Member -NotePropertyName telemetryPosition -NotePropertyValue 'top-center' -Force }
+if (-not $script:cfg.PSObject.Properties['telemetryPosition']) { $script:cfg | Add-Member -NotePropertyName telemetryPosition -NotePropertyValue 'bottom-right' -Force }
 if (-not $script:cfg.PSObject.Properties['telemetryScale']) { $script:cfg | Add-Member -NotePropertyName telemetryScale -NotePropertyValue 1.0 -Force }
 Save-Config
 
@@ -642,6 +642,7 @@ $script:i18n = @{
         'settings.bcpackLabel'='BCPack tables (Victory/Bogdy)'; 'settings.browseBcpack'='Sfoglia...'; 'settings.clearBcpack'='Rimuovi'
         'settings.bcpackPick'='Scegli il file BCPack tables'; 'settings.bcpackDesc'='File richiesto da Victory Bogdy. Viene passato come VICTORY_BCPACK_TABLES.'
         'settings.telemetry'='Telemetria F8'
+        'settings.telemetryDesc'='F8 mostra/nasconde la barra compatta; doppio F8 attiva la modalità estesa. La barra non intercetta i clic, non ruba il focus e si nasconde quando il gioco non è in primo piano.'
         'settings.telemetryPos'='Posizione:'; 'settings.telemetryScale'='Scala:'
         'settings.modMenu'='Mod menu (sperimentale)'
         'settings.modMenuDesc'='Installa VISE e il menu Spectre nella build selezionata. Default off. Solo single-player: non usarlo online.'
@@ -1033,6 +1034,7 @@ $script:i18n = @{
         'settings.bcpackLabel'='BCPack tables (Victory/Bogdy)'; 'settings.browseBcpack'='Browse...'; 'settings.clearBcpack'='Clear'
         'settings.bcpackPick'='Choose the BCPack tables file'; 'settings.bcpackDesc'='File required by Victory Bogdy. Passed as VICTORY_BCPACK_TABLES.'
         'settings.telemetry'='F8 telemetry'
+        'settings.telemetryDesc'='F8 shows/hides the compact bar; double F8 switches to extended mode. The bar is click-through, never steals focus, and hides automatically when the game is not in the foreground.'
         'settings.telemetryPos'='Position:'; 'settings.telemetryScale'='Scale:'
         'settings.modMenu'='Mod menu (experimental)'
         'settings.modMenuDesc'='Installs VISE and the Spectre menu into the selected build. Default off. Single-player only: do not use it online.'
@@ -4681,7 +4683,7 @@ function Select-BcpackPath {
 function Write-TelemetryLayout {
     try {
         $pos = [string]$script:cfg.telemetryPosition
-        if (-not $pos) { $pos = 'top-center' }
+        if (-not $pos) { $pos = 'bottom-right' }
         $sc = [double]$script:cfg.telemetryScale
         if ($sc -le 0) { $sc = 1.0 }
         $path = Join-Path $env:TEMP 'spectre-telemetry-overlay.txt'
@@ -7196,7 +7198,8 @@ function Start-SelectedGame {
     }
     Check-BuildUpdate $b
     $telProc = [string]$b.process
-    if ($telProc -and ($script:cfg.telemetryEnabled -ne $false) -and ($b.custom -or $b.telemetry -or $telProc -eq 'larp' -or $telProc -like 'victory*')) {
+    if (-not $telProc) { try { $telProc = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { } }
+    if ($telProc -and ($script:cfg.telemetryEnabled -ne $false)) {
         $tel = Join-Path $root 'TELEMETRY.ps1'
         if (Test-Path -LiteralPath $tel) {
             $settingsPath = ''

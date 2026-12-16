@@ -716,7 +716,8 @@
                 <Button x:Name="BtnClearBcpack" Style="{StaticResource Btn}" Tag="settings.clearBcpack" Content="Rimuovi"/>
               </StackPanel>
               <TextBlock Style="{StaticResource Desc}" Tag="settings.bcpackDesc" Text="" Margin="0,6,0,12"/>
-              <CheckBox x:Name="ChkTelemetry" Style="{StaticResource Toggle}" Tag="settings.telemetry" Content="Telemetria F8" Margin="0,0,0,12"/>
+              <CheckBox x:Name="ChkTelemetry" Style="{StaticResource Toggle}" Tag="settings.telemetry" Content="Telemetria F8" Margin="0,0,0,4"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="settings.telemetryDesc" Text="" Margin="0,0,0,12"/>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                 <TextBlock Tag="settings.telemetryPos" Text="Posizione:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="CmbTelemetryPos" Style="{StaticResource Combo}" Width="170" Margin="0,0,18,0"/>

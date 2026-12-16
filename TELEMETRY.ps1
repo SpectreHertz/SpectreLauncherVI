@@ -2,7 +2,7 @@ param(
     [string]$ProcessName = 'larp',
     [string]$SettingsPath = '',
     [string]$LogPath = '',
-    [string]$Position = 'top-center',
+    [string]$Position = 'bottom-right',
     [double]$Scale = 1.0,
     [switch]$Extended
 )
@@ -17,6 +17,7 @@ $source = @'
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
@@ -31,7 +32,10 @@ public class SpectreTelemetry
 {
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
     const int WM_HOTKEY = 0x0312;
     const uint VK_F8 = 0x77;
@@ -63,14 +67,33 @@ public class SpectreTelemetry
         readonly string logPath;
         double scale;
         readonly System.Windows.Forms.Timer timer;
-        Font font;
+        readonly System.Windows.Forms.Timer hotkeyTimer;
+        Font labelFont;
+        Font valueFont;
+        Font subFont;
+        Font extFont;
         readonly string layoutPath;
         string lastPos;
         double lastScale;
-        bool extended;
+        volatile bool extended;
+        volatile bool userVisible = true;
+        volatile bool gameForeground;
+        volatile bool closeRequested;
+        volatile bool dirty;
+        readonly object sync = new object();
+        int gamePid;
+        int uiTick;
+        bool dwmRounded;
         long lastHotkeyTicks;
         string extendedText = "";
-        string text = "FPS --  |  GPU --  |  CPU --  |  VRAM --  |  RAM --";
+        string text = "FPS --   |   GPU --%   |   CPU --%   |   VRAM --G   |   RAM --G   |   FG --";
+        string fpsVal = "--";
+        string fpsSub = "";
+        string gpuVal = "--%";
+        string cpuVal = "--%";
+        string vramVal = "--G";
+        string ramVal = "--G";
+        string fgVal = "--";
         int miss;
         int seen;
         int hotkey;
@@ -82,38 +105,106 @@ public class SpectreTelemetry
             this.logPath = logPath;
             this.extended = extended;
             this.layoutPath = Path.Combine(Path.GetTempPath(), "spectre-telemetry-overlay.txt");
-            this.lastPos = (position ?? "top-center").ToLowerInvariant();
+            this.lastPos = (position ?? "bottom-right").ToLowerInvariant();
             this.lastScale = scale <= 0 ? 1.0 : scale;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
             TopMost = true;
-            BackColor = Color.Black;
-            TransparencyKey = Color.Black;
+            BackColor = Color.FromArgb(12, 16, 27);
             DoubleBuffered = true;
+            AutoScaleMode = AutoScaleMode.None;
+            Opacity = 0.72;
             ApplyLayout(this.lastPos, this.lastScale);
+            hotkeyTimer = new System.Windows.Forms.Timer();
+            hotkeyTimer.Interval = 260;
+            hotkeyTimer.Tick += (s, e) =>
+            {
+                hotkeyTimer.Stop();
+                lastHotkeyTicks = 0;
+                userVisible = !userVisible;
+                if (gamePid > 0) { try { gameForeground = IsForegroundProcess(gamePid); } catch { } }
+                UpdateVisibility();
+                if (Visible) Invalidate();
+            };
             timer = new System.Windows.Forms.Timer();
-            timer.Interval = 1000;
-            timer.Tick += (s, e) => { ReloadLayout(); UpdateText(); Invalidate(); };
-            timer.Start();
+            timer.Interval = 100;
+            timer.Tick += (s, e) => { UiTick(); };
+        }
+
+        protected override bool ShowWithoutActivation
+        {
+            get { return true; }
+        }
+
+        static GraphicsPath RoundedPath(Rectangle bounds, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = radius * 2;
+            if (d <= 0 || bounds.Width < d || bounds.Height < d) { path.AddRectangle(bounds); return path; }
+            path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+            path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+            path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+            path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        void DisposeFonts()
+        {
+            foreach (var f in new[] { labelFont, valueFont, subFont, extFont })
+            {
+                try { if (f != null) f.Dispose(); } catch { }
+            }
+            labelFont = null; valueFont = null; subFont = null; extFont = null;
+        }
+
+        void UpdateRoundedRegion()
+        {
+            try
+            {
+                if (dwmRounded)
+                {
+                    var old = Region;
+                    Region = null;
+                    if (old != null) old.Dispose();
+                    return;
+                }
+                int rad = (int)Math.Max(8, (extended ? 12f : 15f) * scale);
+                using (var path = RoundedPath(new Rectangle(0, 0, Width, Height), rad))
+                {
+                    var old = Region;
+                    Region = new Region(path);
+                    if (old != null) old.Dispose();
+                }
+            }
+            catch { }
         }
 
         void ApplyLayout(string pos, double sc)
         {
             if (sc <= 0) sc = 1.0;
+            if (sc < 0.6) sc = 0.6;
+            if (sc > 2.0) sc = 2.0;
             scale = sc;
-            Width = (int)((extended ? 900 : 1200) * scale);
-            Height = (int)((extended ? 96 : 42) * scale);
-            if (font != null) { try { font.Dispose(); } catch { } }
-            font = new Font("Segoe UI", (float)((extended ? 10.5f : 12f) * scale), FontStyle.Bold, GraphicsUnit.Point);
-            var screen = Screen.PrimaryScreen;
-            string p = (pos ?? "top-center").ToLowerInvariant();
-            int margin = 26;
-            if (p.Contains("left")) { Left = screen.Bounds.Left + margin; }
-            else if (p.Contains("right")) { Left = screen.Bounds.Right - Width - margin; }
-            else { Left = screen.Bounds.Left + (screen.Bounds.Width - Width) / 2; }
-            if (p.Contains("bottom")) { Top = screen.Bounds.Bottom - Height - margin; }
-            else { Top = screen.Bounds.Top + margin; }
+            DisposeFonts();
+            float s = (float)scale;
+            Opacity = extended ? 0.80 : 0.72;
+            labelFont = new Font("Segoe UI", 7.2f * s, FontStyle.Bold, GraphicsUnit.Point);
+            valueFont = new Font("Segoe UI", 9.3f * s, FontStyle.Bold, GraphicsUnit.Point);
+            subFont = new Font("Segoe UI", 7f * s, FontStyle.Regular, GraphicsUnit.Point);
+            extFont = new Font("Segoe UI", 8.8f * s, FontStyle.Regular, GraphicsUnit.Point);
+            Width = (int)Math.Ceiling((extended ? 840 : 384) * scale);
+            Height = (int)Math.Ceiling((extended ? 84 : 30) * scale);
+            var area = Screen.PrimaryScreen.WorkingArea;
+            string p = (pos ?? "bottom-right").ToLowerInvariant();
+            int margin = (int)(10 * scale);
+            if (p.Contains("left")) { Left = area.Left + margin; }
+            else if (p.Contains("right")) { Left = area.Right - Width - margin; }
+            else { Left = area.Left + (area.Width - Width) / 2; }
+            if (p.Contains("bottom")) { Top = area.Bottom - Height - margin - (int)(12 * scale); }
+            else { Top = area.Top + margin; }
+            UpdateRoundedRegion();
             Invalidate();
         }
 
@@ -150,7 +241,8 @@ public class SpectreTelemetry
             get
             {
                 var cp = base.CreateParams;
-                cp.ExStyle |= 0x20 | 0x80000 | 0x80; // transparent, layered, toolwindow
+                // click-through, layered, toolwindow, never activate (does not steal focus from the game)
+                cp.ExStyle |= 0x20 | 0x80000 | 0x80 | 0x08000000;
                 return cp;
             }
         }
@@ -158,14 +250,32 @@ public class SpectreTelemetry
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            try
+            {
+                int pref = 2; // DWMWCP_ROUND
+                dwmRounded = DwmSetWindowAttribute(Handle, 33, ref pref, sizeof(int)) == 0;
+            }
+            catch { dwmRounded = false; }
+            UpdateRoundedRegion();
             try { hotkey = RegisterHotKey(Handle, 1, 0x4000, VK_F8) ? 1 : 0; } catch { hotkey = 0; }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            var sampler = new Thread(SampleLoop);
+            sampler.IsBackground = true;
+            sampler.Start();
+            timer.Start();
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            closeRequested = true;
             try { if (hotkey == 1) UnregisterHotKey(Handle, 1); } catch { }
             try { timer.Stop(); timer.Dispose(); } catch { }
-            try { font.Dispose(); } catch { }
+            try { hotkeyTimer.Stop(); hotkeyTimer.Dispose(); } catch { }
+            DisposeFonts();
             base.OnFormClosed(e);
         }
 
@@ -174,39 +284,99 @@ public class SpectreTelemetry
             if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() == 1)
             {
                 long now = DateTime.UtcNow.Ticks;
-                if (lastHotkeyTicks != 0 && now - lastHotkeyTicks < TimeSpan.TicksPerMillisecond * 600)
+                if (lastHotkeyTicks != 0 && now - lastHotkeyTicks < TimeSpan.TicksPerMillisecond * 550)
                 {
                     lastHotkeyTicks = 0;
+                    try { hotkeyTimer.Stop(); } catch { }
                     extended = !extended;
+                    userVisible = true;
+                    lock (sync) { extendedText = text; }
+                    dirty = true;
                     ApplyLayout(lastPos, lastScale);
-                    Visible = true;
-                    UpdateText();
+                    if (gamePid > 0) { try { gameForeground = IsForegroundProcess(gamePid); } catch { } }
+                    UpdateVisibility();
                     Invalidate();
                 }
                 else
                 {
                     lastHotkeyTicks = now;
-                    Visible = !Visible;
-                    if (Visible) { UpdateText(); Invalidate(); }
+                    try { hotkeyTimer.Stop(); hotkeyTimer.Start(); } catch { }
                 }
                 return;
             }
             base.WndProc(ref m);
         }
 
-        void UpdateText()
+        void UpdateVisibility()
+        {
+            try
+            {
+                bool show = userVisible && gameForeground;
+                if (Visible != show) { Visible = show; }
+            }
+            catch { }
+        }
+
+        static bool IsForegroundProcess(int pid)
+        {
+            try
+            {
+                IntPtr h = GetForegroundWindow();
+                if (h == IntPtr.Zero) return false;
+                uint fgPid;
+                GetWindowThreadProcessId(h, out fgPid);
+                return fgPid == (uint)pid;
+            }
+            catch { return true; }
+        }
+
+        void UiTick()
+        {
+            try
+            {
+                uiTick++;
+                if (uiTick % 5 == 0) ReloadLayout();
+                if (gamePid > 0)
+                {
+                    try { gameForeground = IsForegroundProcess(gamePid); } catch { }
+                }
+                UpdateVisibility();
+                if (closeRequested)
+                {
+                    Close();
+                    return;
+                }
+                if (dirty) { dirty = false; Invalidate(); }
+            }
+            catch { }
+        }
+
+        void SampleLoop()
+        {
+            while (!closeRequested)
+            {
+                try { SampleOnce(); } catch { }
+                for (int i = 0; i < 10 && !closeRequested; i++) Thread.Sleep(100);
+            }
+        }
+
+        void SampleOnce()
         {
             var game = FindGame();
             if (game == null)
             {
+                gamePid = 0;
+                gameForeground = false;
                 int limit = seen == 0 ? 120 : 5;
-                if (++miss > limit) { Close(); return; }
+                if (++miss > limit) { closeRequested = true; return; }
                 return;
             }
             miss = 0;
             seen++;
             int pid = 0;
             try { pid = game.Id; } catch { }
+            gamePid = pid;
+            try { gameForeground = IsForegroundProcess(pid); } catch { gameForeground = true; }
             string title = TitleOf(game);
             double fps = 0, ms = 0;
             try
@@ -217,7 +387,7 @@ public class SpectreTelemetry
                 if (mm.Success) double.TryParse(mm.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out ms);
             }
             catch { }
-            double cpuVal = CpuUsage();
+            double cpuPct = CpuUsage();
             double gpu = GpuUsage(pid);
             double vram = VramUsed(pid);
             double ram = 0;
@@ -226,19 +396,33 @@ public class SpectreTelemetry
             string fpsText = fps > 0 ? fps.ToString("0", CultureInfo.InvariantCulture) : "--";
             string msText = ms > 0 ? " (" + ms.ToString("0.0", CultureInfo.InvariantCulture) + "ms)" : "";
             string fgText = FgStatus();
-            text = string.Format(CultureInfo.InvariantCulture,
+            string full = string.Format(CultureInfo.InvariantCulture,
                 "FPS {0}{1}   |   GPU {2}%   |   CPU {3}%   |   VRAM {4:0.0}G   |   RAM {5:0.0}G   |   FG {6}",
-                fpsText, msText, gpu.ToString("0", CultureInfo.InvariantCulture), cpuVal.ToString("0", CultureInfo.InvariantCulture), vram, ram, fgText);
+                fpsText, msText, gpu.ToString("0", CultureInfo.InvariantCulture), cpuPct.ToString("0", CultureInfo.InvariantCulture), vram, ram, fgText);
+            string ext = null;
             if (extended)
             {
                 try
                 {
-                    var ti = SpectreTemps.Read(pid, gpu, cpuVal, vram, ram, fps, ms, fgText);
-                    extendedText = ti.ToText();
+                    var ti = SpectreTemps.Read(pid, gpu, cpuPct, vram, ram, fps, ms, fgText);
+                    ext = ti.ToText();
                 }
-                catch { extendedText = text; }
+                catch { ext = full; }
             }
-            if (DebugOn) { try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "spectre-telemetry-text.log"), DateTime.Now.ToString("HH:mm:ss") + " " + (extended ? extendedText.Replace(Environment.NewLine, " || ") : text) + Environment.NewLine); } catch { } }
+            lock (sync)
+            {
+                text = full;
+                fpsVal = fpsText;
+                fpsSub = ms > 0 ? ms.ToString("0.0", CultureInfo.InvariantCulture) + " ms" : "";
+                gpuVal = gpu.ToString("0", CultureInfo.InvariantCulture) + "%";
+                cpuVal = cpuPct.ToString("0", CultureInfo.InvariantCulture) + "%";
+                vramVal = vram.ToString("0.0", CultureInfo.InvariantCulture) + "G";
+                ramVal = ram.ToString("0.0", CultureInfo.InvariantCulture) + "G";
+                fgVal = fgText;
+                if (ext != null) extendedText = ext;
+            }
+            dirty = true;
+            if (DebugOn) { try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "spectre-telemetry-text.log"), DateTime.Now.ToString("HH:mm:ss") + " " + (extended ? ((ext ?? full).Replace(Environment.NewLine, " || ")) : full) + Environment.NewLine); } catch { } }
         }
 
         string FgStatus()
@@ -420,31 +604,77 @@ public class SpectreTelemetry
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            e.Graphics.TextRenderingHint = TextRenderingHint.AntiAlias;
-            if (extended)
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            float s = (float)scale;
+            var rect = new Rectangle(0, 0, Width, Height);
+            int rad = (int)Math.Max(8, (extended ? 12f : 15f) * scale);
+            using (var path = RoundedPath(rect, rad))
             {
-                var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Near, FormatFlags = StringFormatFlags.NoWrap };
-                using (var shadow = new SolidBrush(Color.FromArgb(235, 0, 0, 0)))
-                using (var white = new SolidBrush(Color.White))
+                using (var bg = new LinearGradientBrush(rect, Color.FromArgb(16, 22, 36), Color.FromArgb(9, 13, 22), LinearGradientMode.Vertical))
                 {
-                    var r = new Rectangle(8, 6, Math.Max(10, Width - 16), Math.Max(10, Height - 12));
-                    var rs = new Rectangle(r.X + 2, r.Y + 2, r.Width, r.Height);
-                    e.Graphics.DrawString(extendedText ?? text, font, shadow, rs, sf);
-                    e.Graphics.DrawString(extendedText ?? text, font, white, r, sf);
+                    g.FillPath(bg, path);
                 }
-                sf.Dispose();
-                return;
+                using (var border = new Pen(Color.FromArgb(44, 148, 163, 184), Math.Max(1f, s)))
+                {
+                    g.DrawPath(border, path);
+                }
             }
-            var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
-            using (var shadow = new SolidBrush(Color.FromArgb(235, 0, 0, 0)))
-            using (var white = new SolidBrush(Color.White))
+            if (extended) { DrawExtended(g, s); return; }
+            DrawCompact(g, s);
+        }
+
+        void DrawCompact(Graphics g, float s)
+        {
+            string[] labels = { "FPS", "GPU", "CPU", "VRAM", "RAM", "FG" };
+            string[] values = { fpsVal, gpuVal, cpuVal, vramVal, ramVal, fgVal };
+            float[] widths = { 46f, 60f, 58f, 66f, 64f, 66f };
+            float totalCols = 360f * s;
+            float pad = Math.Max(0f, (Width - totalCols) / 2f);
+            using (var sf = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var dotBrush = new SolidBrush(Color.FromArgb(60, 148, 163, 184)))
+            using (var labelBrush = new SolidBrush(Color.FromArgb(168, 148, 163, 184)))
+            using (var valueBrush = new SolidBrush(Color.FromArgb(232, 238, 246)))
+            using (var fpsBrush = new SolidBrush(Color.FromArgb(212, 232, 247)))
+            using (var fgOnBrush = new SolidBrush(Color.FromArgb(226, 200, 132)))
+            using (var fgOffBrush = new SolidBrush(Color.FromArgb(140, 152, 168)))
             {
-                var r = ClientRectangle;
-                var rs = new Rectangle(r.X + 2, r.Y + 2, r.Width, r.Height);
-                e.Graphics.DrawString(text, font, shadow, rs, sfCenter);
-                e.Graphics.DrawString(text, font, white, r, sfCenter);
+                float x = pad;
+                float cy = Height / 2f;
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    float w = widths[i] * s;
+                    if (i > 0) g.FillEllipse(dotBrush, x - 6.2f * s, cy - 1f * s, 2f * s, 2f * s);
+                    float lw = g.MeasureString(labels[i], labelFont).Width;
+                    g.DrawString(labels[i], labelFont, labelBrush, new RectangleF(x, 0, lw + 4f * s, Height), sf);
+                    Brush vb = valueBrush;
+                    if (i == 0) vb = fpsBrush;
+                    else if (i == labels.Length - 1) vb = (fgVal == "--" || fgVal == "off") ? fgOffBrush : fgOnBrush;
+                    g.DrawString(values[i], valueFont, vb, new RectangleF(x + lw + 3f * s, 0, w - lw - 2f * s, Height), sf);
+                    x += w;
+                }
             }
-            sfCenter.Dispose();
+        }
+
+        void DrawExtended(Graphics g, float s)
+        {
+            string raw = string.IsNullOrEmpty(extendedText) ? text : extendedText;
+            string[] lines = (raw ?? "").Replace("\r", "").Split('\n');
+            using (var brush = new SolidBrush(Color.FromArgb(222, 230, 238, 246)))
+            using (var accent = new SolidBrush(Color.FromArgb(145, 140, 185, 220)))
+            using (var sf = new StringFormat(StringFormatFlags.NoWrap))
+            {
+                g.FillRectangle(accent, new RectangleF(9f * s, 10f * s, 2f * s, Height - 20f * s));
+                float x = 19f * s;
+                float top = 9f * s;
+                float lineH = 19f * s;
+                for (int i = 0; i < lines.Length && i < 6; i++)
+                {
+                    g.DrawString(lines[i], extFont, brush, new RectangleF(x, top + i * lineH, Width - x - 12f * s, lineH + 4f * s), sf);
+                }
+            }
         }
     }
 }
