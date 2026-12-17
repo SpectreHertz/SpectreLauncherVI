@@ -1,6 +1,6 @@
 ﻿{
-    "notes":  "Fixes F8 telemetry not starting on VODKA builds; starts telemetry for the selected build when enabled. Restyles the overlay as a compact, low-opacity click-through pill anchored bottom-right by default, hides when the game is inactive, and adds extended mode with double F8.",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/22a913f2fe08c4e031409ce87f34b7f9854dfac3/SpectreLauncherVI-launcher.zip",
-    "version":  "2.11.5",
-    "sha256":  "31483CD2675A9E948132729947E7C22C81863B9F00C747A1573C0510FEC9AFA8"
+    "notes":  "Adds Homestead to the Mods catalogue. Downloads the official Forgejo release, verifies SHA-256 against SHA256SUMS.txt, extracts the setup into the build mods folder and opens it; Homestead updates itself through its official setup.",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/71abe685b6028db79a35057436ec9215fe0909a1/SpectreLauncherVI-launcher.zip",
+    "version":  "2.11.6",
+    "sha256":  "E6CBEDDD1077C0DF562962A3D810FC9909C41DA47C3B6DADE517F284DA75E61B"
 }
