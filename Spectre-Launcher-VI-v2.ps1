@@ -33,7 +33,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.11.5'
+$script:appVersion = '2.11.6'
 $script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
@@ -1260,6 +1260,9 @@ $itExtra = @{
     'msg.portwatchAdded'='Aggiunte {0} build dalla classifica PortWatch: {1}.'
     'log.portwatchFail'='Classifica PortWatch non disponibile: {0}'
     'build.reachedPlayable'='Giocabile'; 'build.reachedComplete'='Completata'; 'build.reachedWorld'='Nel mondo'; 'build.reachedMenu'='Menu'; 'build.reachedBoots'='Primo frame'; 'build.reachedLoads'='Exe'; 'build.reachedGroundwork'='Base'
+    'mods.desc'='Mod curate dalla community. Il launcher installa e aggiorna le mod nella cartella mods della build; gli aggiornamenti vengono controllati all''avvio.'
+    'mods.cat.gameplay'='Gameplay'; 'mods.setupReady'='Setup {0} pronto'; 'mods.openSetup'='Apri setup'
+    'mods.homestead'='Homestead'; 'mods.homesteadDesc'='Compra, arreda e vendi 13 case in free roam e adotta un cane o un gatto. Scarica il pacchetto ufficiale e apre il setup: scegli build e salvataggi e installa. Tieni il gioco chiuso.'
 }
 $enExtra = @{
     'nav.home'='Home'; 'nav.build'='Choose build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.optimize'='Optimization'; 'nav.mods'='Mods'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Shaders & cache'; 'nav.patch'='System patch'; 'nav.launcher'='Launcher & logs'
@@ -1320,6 +1323,9 @@ $enExtra = @{
     'msg.portwatchAdded'='Added {0} builds from the PortWatch leaderboard: {1}.'
     'log.portwatchFail'='PortWatch leaderboard unavailable: {0}'
     'build.reachedPlayable'='Playable'; 'build.reachedComplete'='Complete'; 'build.reachedWorld'='In the world'; 'build.reachedMenu'='Menu'; 'build.reachedBoots'='First frame'; 'build.reachedLoads'='Exe'; 'build.reachedGroundwork'='Groundwork'
+    'mods.desc'='Curated community mods. The launcher installs and updates files in the build mods folder; updates are checked at startup.'
+    'mods.cat.gameplay'='Gameplay'; 'mods.setupReady'='Setup {0} ready'; 'mods.openSetup'='Open setup'
+    'mods.homestead'='Homestead'; 'mods.homesteadDesc'='Buy, furnish and sell 13 homes in free roam and adopt a dog or cat. Downloads the official package and opens setup: pick your build and saves, then install. Keep the game closed.'
 }
 foreach ($k in $itExtra.Keys) { $script:i18n.it[$k] = $itExtra[$k] }
 foreach ($k in $enExtra.Keys) { $script:i18n.en[$k] = $enExtra[$k] }
@@ -2886,7 +2892,8 @@ function Get-ModCatalog {
     return @(
         @{ id='local-achievements'; repo='Kindeeer/local-achievements'; assetPattern='^local-achievements-.*\.zip$'; install='zip-mods-dll'; image='https://raw.githubusercontent.com/Kindeeer/local-achievements/main/assets/portwatch/banner.png'; nameKey='mods.localAchievements'; descKey='mods.localAchievementsDesc'; catKey='mods.cat.achievements' },
         @{ id='fp-drivecam'; repo='reqlay/fp-drivecam'; assetPattern='^fp_drivecam\.dll$'; install='dll'; fileName='fp_drivecam.dll'; image=''; nameKey='mods.fpDrivecam'; descKey='mods.fpDrivecamDesc'; catKey='mods.cat.camera' },
-        @{ id='vodka-simulation-patch'; repo='luciadesanta/vodka-simulation-patch'; assetPattern='^VodkaSimulationPatch\.zip$'; install='tool-zip'; folder='VodkaSimulationPatch'; toolCmd='Launch-VodkaSimulationPatch.cmd'; image=''; nameKey='mods.simPatch'; descKey='mods.simPatchDesc'; catKey='mods.cat.fix' }
+        @{ id='vodka-simulation-patch'; repo='luciadesanta/vodka-simulation-patch'; assetPattern='^VodkaSimulationPatch\.zip$'; install='tool-zip'; folder='VodkaSimulationPatch'; toolCmd='Launch-VodkaSimulationPatch.cmd'; image=''; nameKey='mods.simPatch'; descKey='mods.simPatchDesc'; catKey='mods.cat.fix' },
+        @{ id='homestead'; repo='seven/homestead'; host='git.gtahub.st'; url='https://git.gtahub.st/seven/homestead'; assetPattern='^Homestead-.*-windows-x64\.zip$'; install='tool-zip'; folder='Homestead'; toolExe='Homestead.exe'; selfUpdate=$true; image='https://git.gtahub.st/seven/homestead/media/branch/main/assets/homes.jpg'; nameKey='mods.homestead'; descKey='mods.homesteadDesc'; catKey='mods.cat.gameplay'; openKey='mods.openSetup' }
     )
 }
 
@@ -2975,7 +2982,17 @@ function Test-ModNewer([string]$latest, [string]$installed) {
     try { return ([version]$l -gt [version]$i) } catch { return ($l -ne $i) }
 }
 
-function Get-ModLatestTag([string]$repo) {
+function Get-ModLatestTag([string]$repo, [string]$hostName = 'github.com') {
+    if ($hostName -and $hostName -notmatch '(?i)^(www\.)?github\.com$') {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $rels = Invoke-RestMethod -Uri "https://$hostName/api/v1/repos/$repo/releases?limit=10" -Headers @{ 'User-Agent'='SpectreLauncherVI' } -TimeoutSec 8
+            foreach ($r in @($rels)) {
+                if ($r -and -not $r.draft -and $r.tag_name) { return [string]$r.tag_name }
+            }
+        } catch { }
+        return ''
+    }
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $req = [Net.HttpWebRequest]::Create("https://github.com/$repo/releases/latest")
@@ -2991,8 +3008,47 @@ function Get-ModLatestTag([string]$repo) {
 }
 
 function Get-ModReleaseInfo($mod) {
-    $tag = Get-ModLatestTag $mod.repo
+    $hostName = if ($mod.host) { [string]$mod.host } else { 'github.com' }
+    $tag = Get-ModLatestTag $mod.repo $hostName
     if (-not $tag) { throw (T 'mods.noRelease') }
+    if ($hostName -notmatch '(?i)^(www\.)?github\.com$') {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $rels = @(Invoke-RestMethod -Uri "https://$hostName/api/v1/repos/$($mod.repo)/releases?limit=10" -Headers @{ 'User-Agent'='SpectreLauncherVI' } -TimeoutSec 25)
+            $rel = @($rels | Where-Object { $_.tag_name -eq $tag }) | Select-Object -First 1
+            if (-not $rel) { $rel = @($rels | Where-Object { -not $_.draft }) | Select-Object -First 1 }
+            if ($rel) {
+                $chosen = $null
+                foreach ($a in @($rel.assets)) {
+                    $nm = [string]$a.name
+                    if ($nm -and $a.browser_download_url -and ($nm -match $mod.assetPattern)) { $chosen = $a; break }
+                }
+                if (-not $chosen) {
+                    foreach ($a in @($rel.assets)) {
+                        $nm = [string]$a.name
+                        if ($nm -and $a.browser_download_url -and ($nm -match '(?i)\.(zip|dll|asi)$')) { $chosen = $a; break }
+                    }
+                }
+                if ($chosen) {
+                    $sha = ''
+                    try {
+                        $sumAsset = @($rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' }) | Select-Object -First 1
+                        if ($sumAsset -and $sumAsset.browser_download_url) {
+                            $sumContent = (Invoke-WebRequest -Uri $sumAsset.browser_download_url -UseBasicParsing -TimeoutSec 15).Content
+                            $sumText = if ($sumContent -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sumContent) } else { [string]$sumContent }
+                            foreach ($line in ($sumText -split "`r?`n")) {
+                                if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$') {
+                                    if ($Matches[2].Trim() -eq [string]$chosen.name) { $sha = $Matches[1].ToUpperInvariant(); break }
+                                }
+                            }
+                        }
+                    } catch { }
+                    return @{ Tag = $tag; Url = [string]$chosen.browser_download_url; Name = [string]$chosen.name; Sha256 = $sha }
+                }
+            }
+        } catch { }
+        throw (T 'mods.noRelease')
+    }
     $url = "https://github.com/$($mod.repo)/releases/expanded_assets/$tag"
     $html = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 25).Content
     $links = @([regex]::Matches($html, 'href="([^"]*?/releases/download/[^"]+)"') | ForEach-Object { $_.Groups[1].Value })
@@ -3014,6 +3070,7 @@ function Get-ModUpdateCount {
     if (-not $b) { return 0 }
     $count = 0
     foreach ($mod in @(Get-ModCatalog)) {
+        if ($mod.selfUpdate) { continue }
         $inst = Get-ModInstalled $b $mod.id
         $latest = $script:modLatest[$mod.id]
         if ($inst -and $latest -and (Test-ModNewer $latest $inst.version)) { $count++ }
@@ -3028,9 +3085,11 @@ function Start-ModUpdateCheck {
     $map = @{}
     $state = Read-ModsState $b
     foreach ($mod in @(Get-ModCatalog)) {
+        if ($mod.selfUpdate) { continue }
         $inst = $state.PSObject.Properties[$mod.id]
         if (-not $inst -or -not $inst.Value) { continue }
-        $tag = Get-ModLatestTag $mod.repo
+        $hostName = if ($mod.host) { [string]$mod.host } else { 'github.com' }
+        $tag = Get-ModLatestTag $mod.repo $hostName
         if ($tag) { $map[[string]$mod.id] = $tag }
     }
     $script:modLatest = $map
@@ -3056,10 +3115,21 @@ function Open-ModsFolder {
 }
 
 function Open-ModTool($mod) {
-    $dir = Join-Path (Get-ModsDir (Get-Build)) $mod.folder
-    $cmd = Join-Path $dir $mod.toolCmd
-    if (Test-Path -LiteralPath $cmd) { Start-Process $cmd }
-    elseif (Test-Path -LiteralPath $dir) { Start-Process explorer.exe $dir }
+    $modsDir = Get-ModsDir (Get-Build)
+    if (-not $modsDir) { return }
+    $dir = Join-Path $modsDir ([string]$mod.folder)
+    if ($mod.toolExe) {
+        $exe = Join-Path $dir ([string]$mod.toolExe)
+        if (Test-Path -LiteralPath $exe) {
+            Start-Process -FilePath $exe -WorkingDirectory $dir
+            return
+        }
+    }
+    if ($mod.toolCmd) {
+        $cmd = Join-Path $dir ([string]$mod.toolCmd)
+        if (Test-Path -LiteralPath $cmd) { Start-Process $cmd; return }
+    }
+    if (Test-Path -LiteralPath $dir) { Start-Process explorer.exe $dir }
 }
 
 function Install-Mod($mod) {
@@ -3085,7 +3155,7 @@ function Install-Mod($mod) {
         $rel = Get-ModReleaseInfo $mod
         $ext = [IO.Path]::GetExtension($rel.Name)
         $tmp = Join-Path $env:TEMP ('spectre-mod-' + [guid]::NewGuid().ToString('N') + $ext)
-        Invoke-DownloadWithProgress $rel.Url $tmp ($displayName + ' ' + $rel.Tag)
+        Invoke-DownloadWithProgress $rel.Url $tmp ($displayName + ' ' + $rel.Tag) ([string]$rel.Sha256)
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $files = @()
         if ($mod.install -eq 'dll') {
@@ -3129,6 +3199,14 @@ function Install-Mod($mod) {
         if ($ui.TxtModsStatus) { $ui.TxtModsStatus.Text = $msg }
         Refresh-ModsPage
         Show-Notification (T 'app.title') $msg 'success' 8
+        if ($mod.install -eq 'tool-zip' -and $mod.toolExe) {
+            $toolDir = Join-Path $dir ([string]$mod.folder)
+            $toolPath = Join-Path $toolDir ([string]$mod.toolExe)
+            if (Test-Path -LiteralPath $toolPath) {
+                try { Start-Process -FilePath $toolPath -WorkingDirectory $toolDir }
+                catch { try { Start-Process explorer.exe $toolDir } catch { } }
+            }
+        }
     } catch {
         $msg = (T 'mods.error') -f $_.Exception.Message
         if ($ui.TxtModsStatus) { $ui.TxtModsStatus.Text = $msg }
@@ -3238,6 +3316,7 @@ function Refresh-ModsPage {
         [void]$body.Children.Add($desc)
         $status = New-Object System.Windows.Controls.TextBlock
         $statusText = if ($inst) { (T 'mods.installed') -f $inst.version } else { (T 'mods.notInstalled') }
+        if ($inst -and $mod.toolExe) { $statusText = (T 'mods.setupReady') -f $inst.version }
         if ($hasUpdate) { $statusText += ' - ' + ((T 'mods.updateAvailable') -f $latest) }
         $status.Text = $statusText
         $status.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($hasUpdate) { '#FFB15C' } else { '#A9A4C4' }))
@@ -3262,7 +3341,7 @@ function Refresh-ModsPage {
         if ($inst -and $mod.install -eq 'tool-zip') {
             $openTool = New-Object System.Windows.Controls.Button
             $openTool.Style = $win.FindResource('Btn')
-            $openTool.Content = T 'mods.openTool'
+            $openTool.Content = T $(if ($mod.openKey) { [string]$mod.openKey } else { 'mods.openTool' })
             $openTool.Height = 28
             $openTool.FontSize = 11
             $openTool.Margin = '0,0,6,6'
@@ -3275,7 +3354,8 @@ function Refresh-ModsPage {
         $repoBtn.Height = 28
         $repoBtn.FontSize = 11
         $repoBtn.Margin = '0,0,6,6'
-        $repoBtn.Add_Click({ param($s, $e) Start-Process ("https://github.com/" + $mod.repo) }.GetNewClosure())
+        $repoUrl = if ($mod.url) { [string]$mod.url } elseif ($mod.host -and ([string]$mod.host) -notmatch '(?i)^(www\.)?github\.com$') { "https://$($mod.host)/$($mod.repo)" } else { "https://github.com/$($mod.repo)" }
+        $repoBtn.Add_Click({ param($s, $e) Start-Process $repoUrl }.GetNewClosure())
         [void]$buttons.Children.Add($repoBtn)
         [void]$body.Children.Add($buttons)
         [void]$sp.Children.Add($body)
@@ -3780,7 +3860,7 @@ function Get-SearchEntries {
         [pscustomobject]@{ Title=(T 'opt.upscaler'); Hint=(T 'opt.desc.upscaler'); Keywords='upscaler dlss fsr xess qualita'; Page='launch'; Control='PnlLaunchOptions' },
         [pscustomobject]@{ Title=(T 'opt.antiLag'); Hint=(T 'opt.desc.antiLag'); Keywords='anti lag reflex latenza input'; Page='launch'; Control='PnlLaunchOptions' },
         [pscustomobject]@{ Title=(T 'nav.optimize'); Hint=(T 'optimize.desc'); Keywords='ottimizzazione prestazioni performance flag cpu gpu'; Page='optimize'; Control='PnlOptimize' },
-        [pscustomobject]@{ Title=(T 'nav.mods'); Hint=(T 'mods.desc'); Keywords='mods mod installa aggiorna local achievements fp drivecam simulation'; Page='mods'; Control='PnlMods' },
+        [pscustomobject]@{ Title=(T 'nav.mods'); Hint=(T 'mods.desc'); Keywords='mods mod installa aggiorna local achievements fp drivecam simulation homestead case abitazioni arreda mobili cane gatto animali'; Page='mods'; Control='PnlMods' },
         [pscustomobject]@{ Title=(T 'nav.saves'); Hint=(T 'saves.desc'); Keywords='salvataggi backup save importa esporta ripristina'; Page='saves'; Control='CmbBackup' },
         [pscustomobject]@{ Title=(T 'updates.backup'); Hint=(T 'updates.backupDesc'); Keywords='backup salvataggi copia'; Page='updates'; Control='BtnBackup' },
         [pscustomobject]@{ Title=(T 'nav.updates'); Hint=(T 'updates.checkDesc'); Keywords='aggiornamenti update commit release prepare'; Page='updates'; Control='BtnCheckUpdates' },
