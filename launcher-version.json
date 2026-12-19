@@ -1,6 +1,6 @@
 ﻿{
-    "notes":  "Adds Homestead to the Mods catalogue. Downloads the official Forgejo release, verifies SHA-256 against SHA256SUMS.txt, extracts the setup into the build mods folder and opens it; Homestead updates itself through its official setup.",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/71abe685b6028db79a35057436ec9215fe0909a1/SpectreLauncherVI-launcher.zip",
-    "version":  "2.11.6",
-    "sha256":  "E6CBEDDD1077C0DF562962A3D810FC9909C41DA47C3B6DADE517F284DA75E61B"
+    "notes":  "Fixes VODKA RDNA update to 1.4.2: releases now ship both vodka-nr-win64.zip (experimental Neural Rendering) and vodka-rdna-win64.zip. The launcher now prefers the asset matching the build repository, excluding NR/neural variants.",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/4361f6e0a6b16dfdc161614e7df01cbf51caac4a/SpectreLauncherVI-launcher.zip",
+    "version":  "2.11.7",
+    "sha256":  "7588B7CBC1696F57867FE9810910DCFA4B974EFB51CF9A473D8F7E497C3A7004"
 }
