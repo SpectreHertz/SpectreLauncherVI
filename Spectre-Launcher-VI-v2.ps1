@@ -33,7 +33,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.11.6'
+$script:appVersion = '2.11.7'
 $script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
@@ -5419,6 +5419,23 @@ function Test-ReleaseAssetName([string]$name, $b) {
     return ($name -match [regex]::Escape($filter))
 }
 
+function Select-VodkaReleaseAsset($b, $assets) {
+    $zips = @($assets | Where-Object { $_ -and ([string]$_.name -match '(?i)\.zip$') })
+    if ($zips.Count -eq 0) { return $null }
+    $filtered = @($zips | Where-Object { Test-ReleaseAssetName ([string]$_.name) $b })
+    if ($filtered.Count -eq 0) { $filtered = @($zips | Where-Object { [string]$_.name -match '(?i)vodka.*\.zip$' }) }
+    if ($filtered.Count -eq 0) { return $null }
+    $repoName = ''
+    try { $repoName = ([string]$b.updateRepo -split '/')[-1] } catch { }
+    if ($repoName) {
+        $repoMatch = @($filtered | Where-Object { [string]$_.name -match ('(?i)(^|[-_.])' + [regex]::Escape($repoName) + '([-_.]|$)') })
+        if ($repoMatch.Count -gt 0) { $filtered = $repoMatch }
+    }
+    $standard = @($filtered | Where-Object { [string]$_.name -notmatch '(?i)(^|[-_.])nr([-_.]|$)|neural' })
+    if ($standard.Count -gt 0) { $filtered = $standard }
+    return ($filtered | Sort-Object @{Expression={ ([string]$_.name).Length }} | Select-Object -First 1)
+}
+
 function Get-ApiBase($b) {
     $hostName = [string]$b.repoHost
     if (-not $hostName -and [string]$b.repoUrl -match '^https?://([^/]+)/') { $hostName = $Matches[1] }
@@ -8272,8 +8289,7 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
         $rel = if ($tagOverride) { Get-ReleaseByTag $b $tagOverride } else { Get-TargetRelease $b }
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = [string]$rel.tag_name
-        $asset = $rel.assets | Where-Object { Test-ReleaseAssetName $_.name $b -and $_.name -match '(?i)\.zip$' } | Select-Object -First 1
-        if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match '(?i)vodka.*\.zip$' } | Select-Object -First 1 }
+        $asset = Select-VodkaReleaseAsset $b $rel.assets
         if (-not $asset) { throw 'ZIP VODKA non trovato nella release' }
         $zip = Join-Path $env:TEMP ('vodka-' + [guid]::NewGuid().ToString('N') + '.zip')
         $stage = Join-Path $env:TEMP ('vodka-' + [guid]::NewGuid().ToString('N'))
