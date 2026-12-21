@@ -1,0 +1,7 @@
+Vehicle thumbnails in this folder are downscaled captures from GTA Wiki (https://gta.fandom.com),
+used only to identify vehicles in the Spectre Menu car spawner.
+
+Grand Theft Auto, GTA VI and all vehicle names/images belong to Rockstar Games / Take-Two Interactive.
+Local, single-player modding use only.
+
+The UI font Roboto-Regular.ttf is Copyright 2011 Google Inc., licensed under the Apache License 2.0.

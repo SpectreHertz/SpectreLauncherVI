@@ -35,7 +35,7 @@ Custom builds added from a GitHub link, a ZIP or an existing folder are inspecte
 - **Launch game** - syncs saves, backs them up, checks for updates and starts the selected build with the selected console profile.
 - **Pipelines & shaders** - translate shaders, warm pipelines, rebuild, or clear the cache.
 - **Mods** - curated non-launcher mods from PortWatch, installed and updated in the build's `mods` folder, with update checks at startup and a per-mod **Update** button.
-- **Mod menu (experimental, off by default)** - on LARP/VODKA builds, installs VISE and the Spectre Menu script. Single-player only; `F6` opens the panel.
+- **Mod menu (experimental, off by default)** - on LARP/VODKA builds, installs VISE, the Spectre Menu script (`HOME`) and Spectre Estates (`INSERT`). Single-player only.
 - **Patch page** - automatic page-file check/raise and security-software exclusions.
 - **Launcher self-update** - checks `launcher-version.json`, verifies the version and SHA-256, then updates the launcher files without touching the game folder or `launcher-config.json`.
 - **Portable paths** - everything is relative to the launcher folder; the game folder is chosen by the user.
