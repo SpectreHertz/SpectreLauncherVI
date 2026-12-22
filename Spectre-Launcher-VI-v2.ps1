@@ -1252,7 +1252,7 @@ $itExtra = @{
     'overlay.modMenuTitle'='Mod menu'
     'overlay.speedTitle'='Tachimetro'
     'overlay.speed'='Mostra tachimetro in auto'
-    'overlay.speedDesc'='Compare in basso a destra solo quando sei in un veicolo e si nasconde a piedi; mentre e'' visibile la barra telemetria resta nascosta. Mostra velocita'', marcia e giri stimati e cambia stile in base al veicolo (auto, moto, velivolo, barca, scooter d''acqua). Richiede il mod menu attivo (solo single-player).'
+    'overlay.speedDesc'='Compare solo quando sei in un veicolo e si nasconde a piedi: in basso al centro per l''auto, in basso a destra per gli altri veicoli. Mentre e'' visibile la barra telemetria resta nascosta. Mostra velocita'', marcia e giri stimati e cambia stile in base al veicolo (auto, moto, velivolo, barca, scooter d''acqua). Richiede il mod menu attivo (solo single-player).'
     'overlay.speedUnit'='Unita:'
     'overlay.speedNeedMod'='Tachimetro attivo, ma il mod menu e'' disattivato: il tachimetro comparira'' solo con il mod menu attivo.'
     'build.subtitle'='Scegli la versione da usare. Se non sai quale scegliere, premi "Setup consigliato" nella Home: seleziona automaticamente la build adatta alla tua GPU.'
@@ -1324,7 +1324,7 @@ $enExtra = @{
     'overlay.modMenuTitle'='Mod menu'
     'overlay.speedTitle'='Speedometer'
     'overlay.speed'='Show in-vehicle speedometer'
-    'overlay.speedDesc'='Appears at the bottom-right only while you are in a vehicle and hides on foot; while it is visible the telemetry bar stays hidden. Shows speed, gear and estimated RPM and adapts its style to the vehicle type (car, motorcycle, aircraft, boat, jet ski). Requires the mod menu enabled (single-player only).'
+    'overlay.speedDesc'='Appears only while you are in a vehicle and hides on foot: bottom-centre for cars, bottom-right for other vehicles. While it is visible the telemetry bar stays hidden. Shows speed, gear and estimated RPM and adapts its style to the vehicle type (car, motorcycle, aircraft, boat, jet ski). Requires the mod menu enabled (single-player only).'
     'overlay.speedUnit'='Unit:'
     'overlay.speedNeedMod'='Speedometer enabled, but the mod menu is off: it will appear only with the mod menu active.'
     'build.subtitle'='Choose which version to use. If unsure, press "Recommended setup" on Home: it selects the build that fits your GPU automatically.'
@@ -2026,6 +2026,7 @@ function Apply-Language([string]$lang) {
     $script:versionComboBuild = ''
     $script:versionComboCustom = ''
     Save-Config
+    try { Write-TelemetryLayout } catch { }
     Update-LangButtons
     Update-Status
     try { Refresh-LogView } catch { }
@@ -4951,8 +4952,9 @@ function Write-TelemetryLayout {
         $telFlag = if ($script:cfg.telemetryEnabled -ne $false) { '1' } else { '0' }
         $spFlag = if ($script:cfg.speedometerEnabled -ne $false) { '1' } else { '0' }
         $unit = if ([string]$script:cfg.speedometerUnit -eq 'mph') { 'mph' } else { 'kmh' }
+        $ovLang = if ([string]$script:cfg.language -eq 'en') { 'en' } else { 'it' }
         $path = Join-Path $env:TEMP 'spectre-telemetry-overlay.txt'
-        @("position=$pos", "scale=$sc", "telemetry=$telFlag", "speedometer=$spFlag", "speedunit=$unit") | Set-Content -LiteralPath $path -Encoding ASCII
+        @("position=$pos", "scale=$sc", "telemetry=$telFlag", "speedometer=$spFlag", "speedunit=$unit", "lang=$ovLang") | Set-Content -LiteralPath $path -Encoding ASCII
     } catch { }
 }
 
@@ -4994,12 +4996,13 @@ function Start-TelemetryOverlay($b) {
     $sc = [double]$script:cfg.telemetryScale
     if ($sc -le 0) { $sc = 1.0 }
     $unit = if ([string]$script:cfg.speedometerUnit -eq 'mph') { 'mph' } else { 'kmh' }
+    $ovLang = if ([string]$script:cfg.language -eq 'en') { 'en' } else { 'it' }
     $telFlag = if ($telOn) { 1 } else { 0 }
     $spFlag = if ($spOn) { 1 } else { 0 }
     $argLine = "-NoProfile -ExecutionPolicy Bypass -File `"$tel`" -ProcessName $telProc"
     if ($settingsPath) { $argLine += " -SettingsPath `"$settingsPath`"" }
     if ($logPath) { $argLine += " -LogPath `"$logPath`"" }
-    $argLine += " -Position `"$pos`" -Scale $sc -TelemetryEnabled $telFlag -Speedometer $spFlag -SpeedUnit $unit"
+    $argLine += " -Position `"$pos`" -Scale $sc -TelemetryEnabled $telFlag -Speedometer $spFlag -SpeedUnit $unit -Lang $ovLang"
     $speedPath = Get-SpeedometerDataPath $b
     if ($speedPath) { $argLine += " -SpeedPath `"$speedPath`"" }
     Write-TelemetryLayout

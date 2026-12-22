@@ -8,7 +8,8 @@ param(
     [string]$SpeedPath = '',
     [int]$TelemetryEnabled = 1,
     [int]$Speedometer = 0,
-    [string]$SpeedUnit = 'kmh'
+    [string]$SpeedUnit = 'kmh',
+    [string]$Lang = 'it'
 )
 $ErrorActionPreference = 'SilentlyContinue'
 $log = Join-Path $env:TEMP 'spectre-telemetry.log'
@@ -45,7 +46,7 @@ public class SpectreTelemetry
     const uint VK_F8 = 0x77;
     static readonly bool DebugOn = Environment.GetEnvironmentVariable("SPECTRE_TELEMETRY_DEBUG") == "1";
 
-    public static void Run(string procName, string settingsPath, string logPath, string position, double scale, bool extended, string speedPath, bool telemetryEnabled, bool speedometer, string speedUnit)
+    public static void Run(string procName, string settingsPath, string logPath, string position, double scale, bool extended, string speedPath, bool telemetryEnabled, bool speedometer, string speedUnit, string lang)
     {
         bool created;
         using (var mutex = new Mutex(true, "Local\\SpectreTelemetryVI", out created))
@@ -55,7 +56,7 @@ public class SpectreTelemetry
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new Overlay(procName, settingsPath, logPath, position, scale, extended, speedPath, telemetryEnabled, speedometer, speedUnit));
+                Application.Run(new Overlay(procName, settingsPath, logPath, position, scale, extended, speedPath, telemetryEnabled, speedometer, speedUnit, lang));
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.IsBackground = true;
@@ -81,6 +82,7 @@ public class SpectreTelemetry
         bool telemetryEnabled;
         bool lastSpeedometerEnabled;
         string lastSpeedUnit;
+        string lastLang;
         SpeedoForm speedForm;
         string lastPos;
         double lastScale;
@@ -107,7 +109,12 @@ public class SpectreTelemetry
         int seen;
         int hotkey;
 
-        public Overlay(string procName, string settingsPath, string logPath, string position, double scale, bool extended, string speedPath, bool telemetryEnabled, bool speedometer, string speedUnit)
+        static string NormalizeLang(string value)
+        {
+            return string.Equals((value ?? "").Trim(), "en", StringComparison.OrdinalIgnoreCase) ? "en" : "it";
+        }
+
+        public Overlay(string procName, string settingsPath, string logPath, string position, double scale, bool extended, string speedPath, bool telemetryEnabled, bool speedometer, string speedUnit, string lang)
         {
             this.procName = procName;
             this.settingsPath = settingsPath;
@@ -117,6 +124,7 @@ public class SpectreTelemetry
             this.telemetryEnabled = telemetryEnabled;
             this.lastSpeedometerEnabled = speedometer;
             this.lastSpeedUnit = string.Equals(speedUnit, "mph", StringComparison.OrdinalIgnoreCase) ? "mph" : "kmh";
+            this.lastLang = NormalizeLang(lang);
             this.layoutPath = Path.Combine(Path.GetTempPath(), "spectre-telemetry-overlay.txt");
             this.lastPos = (position ?? "bottom-right").ToLowerInvariant();
             this.lastScale = scale <= 0 ? 1.0 : scale;
@@ -131,7 +139,7 @@ public class SpectreTelemetry
             ApplyLayout(this.lastPos, this.lastScale);
             if (!string.IsNullOrEmpty(this.speedPath))
             {
-                speedForm = new SpeedoForm(procName, this.speedPath, speedometer, this.lastSpeedUnit, this.lastScale, () => gameForeground, () => { try { UpdateVisibility(); } catch { } });
+                speedForm = new SpeedoForm(procName, this.speedPath, speedometer, this.lastSpeedUnit, this.lastScale, this.lastLang, () => gameForeground, () => { try { UpdateVisibility(); } catch { } });
             }
             hotkeyTimer = new System.Windows.Forms.Timer();
             hotkeyTimer.Interval = 260;
@@ -241,6 +249,7 @@ public class SpectreTelemetry
                 bool tel = telemetryEnabled;
                 bool sp = lastSpeedometerEnabled;
                 string spUnit = lastSpeedUnit;
+                string spLang = lastLang;
                 foreach (var line in File.ReadAllLines(layoutPath))
                 {
                     var t = line.Trim();
@@ -253,16 +262,19 @@ public class SpectreTelemetry
                     else if (t.StartsWith("telemetry=", StringComparison.OrdinalIgnoreCase)) tel = IsTruthy(t.Substring(10));
                     else if (t.StartsWith("speedometer=", StringComparison.OrdinalIgnoreCase)) sp = IsTruthy(t.Substring(12));
                     else if (t.StartsWith("speedunit=", StringComparison.OrdinalIgnoreCase)) spUnit = t.Substring(10).Trim();
+                    else if (t.StartsWith("lang=", StringComparison.OrdinalIgnoreCase)) spLang = t.Substring(5).Trim();
                 }
                 if (string.IsNullOrEmpty(pos)) pos = lastPos;
                 if (string.IsNullOrEmpty(spUnit)) spUnit = lastSpeedUnit;
                 spUnit = string.Equals(spUnit, "mph", StringComparison.OrdinalIgnoreCase) ? "mph" : "kmh";
+                spLang = NormalizeLang(spLang);
                 bool layoutChanged = !string.Equals(pos, lastPos, StringComparison.OrdinalIgnoreCase) || Math.Abs(sc - lastScale) > 0.001 || sp != lastSpeedometerEnabled;
-                bool otherChanged = tel != telemetryEnabled || sp != lastSpeedometerEnabled || !string.Equals(spUnit, lastSpeedUnit, StringComparison.OrdinalIgnoreCase);
+                bool otherChanged = tel != telemetryEnabled || sp != lastSpeedometerEnabled || !string.Equals(spUnit, lastSpeedUnit, StringComparison.OrdinalIgnoreCase) || !string.Equals(spLang, lastLang, StringComparison.OrdinalIgnoreCase);
                 if (otherChanged)
                 {
                     telemetryEnabled = tel;
                     lastSpeedUnit = spUnit;
+                    lastLang = spLang;
                     UpdateVisibility();
                 }
                 if (layoutChanged)
@@ -271,11 +283,11 @@ public class SpectreTelemetry
                     lastScale = sc;
                     lastSpeedometerEnabled = sp;
                     ApplyLayout(pos, sc);
-                    if (speedForm != null) speedForm.Configure(lastSpeedometerEnabled, lastSpeedUnit, sc);
+                    if (speedForm != null) speedForm.Configure(lastSpeedometerEnabled, lastSpeedUnit, sc, lastLang);
                 }
                 else if (otherChanged && speedForm != null)
                 {
-                    speedForm.Configure(lastSpeedometerEnabled, lastSpeedUnit, lastScale);
+                    speedForm.Configure(lastSpeedometerEnabled, lastSpeedUnit, lastScale, lastLang);
                 }
             }
             catch { }
@@ -758,6 +770,7 @@ public class SpectreTelemetry
         volatile bool inCutscene;
         bool enabled;
         string unit;
+        string lang;
         double scale;
         Font bigFont;
         Font unitFont;
@@ -801,7 +814,17 @@ public class SpectreTelemetry
             catch { }
         }
 
-        public SpeedoForm(string procName, string speedPath, bool enabled, string unit, double scale, Func<bool> gameActive, Action visibilityChanged)
+        static string NormalizeLang(string value)
+        {
+            return string.Equals((value ?? "").Trim(), "en", StringComparison.OrdinalIgnoreCase) ? "en" : "it";
+        }
+
+        string L(string it, string en)
+        {
+            return lang == "en" ? en : it;
+        }
+
+        public SpeedoForm(string procName, string speedPath, bool enabled, string unit, double scale, string lang, Func<bool> gameActive, Action visibilityChanged)
         {
             this.procName = procName ?? "";
             this.speedPath = speedPath ?? "";
@@ -809,6 +832,7 @@ public class SpectreTelemetry
             this.visibilityChanged = visibilityChanged;
             this.enabled = enabled;
             this.unit = NormalizeUnit(unit);
+            this.lang = NormalizeLang(lang);
             this.shownUnit = this.unit;
             this.scale = scale <= 0 ? 1.0 : scale;
             FormBorderStyle = FormBorderStyle.None;
@@ -994,11 +1018,13 @@ public class SpectreTelemetry
             started = false;
         }
 
-        public void Configure(bool isEnabled, string newUnit, double newScale)
+        public void Configure(bool isEnabled, string newUnit, double newScale, string newLang)
         {
             if (newScale <= 0) newScale = 1.0;
             string norm = NormalizeUnit(newUnit);
             if (norm != unit) { unit = norm; dirty = true; }
+            string nlang = NormalizeLang(newLang);
+            if (nlang != lang) { lang = nlang; dirty = true; Invalidate(); }
             enabled = isEnabled;
             if (Math.Abs(newScale - scale) > 0.001)
             {
@@ -1332,9 +1358,9 @@ public class SpectreTelemetry
                 float lx = 14f * s;
                 if (tinyFont != null)
                 {
-                    g.DrawString("BENZINA", tinyFont, accentBrush, new RectangleF(lx, 9f * s, 90f * s, 12f * s), sfLeft);
-                    g.DrawString("MOTORE", tinyFont, accentBrush, new RectangleF(lx, 37f * s, 90f * s, 12f * s), sfLeft);
-                    g.DrawString("PERCORSI", tinyFont, accentBrush, new RectangleF(lx, 73f * s, 90f * s, 12f * s), sfLeft);
+                    g.DrawString(L("BENZINA", "FUEL"), tinyFont, accentBrush, new RectangleF(lx, 9f * s, 90f * s, 12f * s), sfLeft);
+                    g.DrawString(L("MOTORE", "ENGINE"), tinyFont, accentBrush, new RectangleF(lx, 37f * s, 90f * s, 12f * s), sfLeft);
+                    g.DrawString(L("PERCORSI", "ODO"), tinyFont, accentBrush, new RectangleF(lx, 73f * s, 90f * s, 12f * s), sfLeft);
                 }
                 RectangleF fuelBar = new RectangleF(lx, 22f * s, 58f * s, 6f * s);
                 using (var barBg = new SolidBrush(Color.FromArgb(44, 148, 163, 184)))
@@ -1367,7 +1393,7 @@ public class SpectreTelemetry
                     Color engColor = Color.FromArgb(226, 234, 246);
                     if (!shownEngOn)
                     {
-                        engText = "SPENTO";
+                        engText = L("SPENTO", "OFF");
                         engColor = Color.FromArgb(150, 160, 178);
                     }
                     else if (shownEng >= 0)
@@ -1378,12 +1404,12 @@ public class SpectreTelemetry
                         }
                         else if (shownEng >= 35)
                         {
-                            engText = "DANNO " + shownEng.ToString(CultureInfo.InvariantCulture) + "%";
+                            engText = L("DANNO ", "DAMAGE ") + shownEng.ToString(CultureInfo.InvariantCulture) + "%";
                             engColor = Color.FromArgb(251, 191, 36);
                         }
                         else
                         {
-                            engText = "CRITICO " + shownEng.ToString(CultureInfo.InvariantCulture) + "%";
+                            engText = L("CRITICO ", "CRITICAL ") + shownEng.ToString(CultureInfo.InvariantCulture) + "%";
                             engColor = Color.FromArgb(248, 90, 90);
                         }
                     }
@@ -1424,7 +1450,7 @@ public class SpectreTelemetry
                 // ---- Right column: time, temperature, gear, RPM bar ----
                 if (tinyFont != null)
                 {
-                    g.DrawString("ORA", tinyFont, accentBrush, new RectangleF(254f * s, 9f * s, 40f * s, 12f * s), sfLeft);
+                    g.DrawString(L("ORA", "TIME"), tinyFont, accentBrush, new RectangleF(254f * s, 9f * s, 40f * s, 12f * s), sfLeft);
                     g.DrawString("TEMP", tinyFont, accentBrush, new RectangleF(254f * s, 25f * s, 40f * s, 12f * s), sfLeft);
                     g.DrawString("RPM", tinyFont, accentBrush, new RectangleF(298f * s, 42f * s, 48f * s, 12f * s), sfLeft);
                 }
@@ -1941,7 +1967,7 @@ try {
     if (-not ('SpectreTelemetry' -as [type])) {
         Add-Type -TypeDefinition $source -Language CSharp -ReferencedAssemblies 'System.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Management.dll'
     }
-    [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath, $Position, $Scale, [bool]$Extended, $SpeedPath, ($TelemetryEnabled -ne 0), ($Speedometer -ne 0), $SpeedUnit)
+    [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath, $Position, $Scale, [bool]$Extended, $SpeedPath, ($TelemetryEnabled -ne 0), ($Speedometer -ne 0), $SpeedUnit, $Lang)
 } catch {
     try { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 's'), $_.Exception.Message) } catch { }
     exit 1

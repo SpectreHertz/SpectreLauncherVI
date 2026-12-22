@@ -12,10 +12,10 @@ It manages the game folder, per-build settings, channels and versions, shader/pi
 |---|---|---|---|
 | **LARP (AMD)** | `iceboerg00/larp-amd` | AMD | Community AMD fork, FSR 3.1 forced. |
 | **LarpCity** | `github.com/larpcity/larp` | AMD / NVIDIA / Arc | Stable or pre-release/RC. Separate AMD and NVIDIA assets, convertible from the launcher. |
-| **Victory Bogdy** | `ByBogdy/victory-bogdy` | AMD | Precompiled runtime. |
+| **Victory Bogdy** | `git.victorybogdy.com/victory-bogdy/victory-bogdy` | AMD | Precompiled runtime. Newer releases ship split ZIP parts with SHA-256 checksums, merged and verified automatically. |
 | **MiniXS** | `Androtim/MiniXS` | AMD / NVIDIA | Single executable runtime, tuned for low VRAM/RAM. |
-| **VODKA** | `skuza-oss/vodka` | NVIDIA only | Performance-oriented runtime. AMD is not supported upstream. |
-| **VODKA RDNA** | `VGLALALA/vodka-rdna` | AMD RDNA 2/3/4 | AMD fork of VODKA with its list optimizations. Experimental, tested upstream on RX 7900 XTX. |
+| **VODKA** | `git.vodka.build/skuza/vodka` | NVIDIA; AMD RDNA 2+ experimental | Performance-oriented runtime. AMD RDNA 2+ support is experimental in the same package. |
+| **VODKA RDNA** | `git.vodka.build/skuza/vodka` | AMD RDNA 2/3/4 | VODKA build configured for AMD RDNA 2/3/4, using the same upstream package and VODKA list optimizations. Experimental. |
 | **Kestrel-Next** | `niansi12580/kestrel-next` | AMD / NVIDIA / Intel | Custom `kn-*` engine, recognized automatically: `run "<game>" --execute`, `KN_*` paths, D3D12/upscaler runtimes. |
 
 Custom builds added from a GitHub link, a ZIP or an existing folder are inspected automatically: the launcher recognizes Darner, Victory, LARP and Kestrel-Next (`kn-*`) source trees, picks the real executable from `target\release` (ignoring helpers such as `xtask.exe`), sets the correct launch arguments, `VICTORY_*`/`DARNER_*`/`KN_*` environment, data/cache folders, save family and runtime libraries. The same repair runs whenever the build is selected or launched, so an already installed custom build with the wrong executable, process name or arguments is fixed without touching saves. As a fallback the launcher reads the repository README to infer the documented launch command, the launch script, the environment prefix and requirements (Windows SDK `dxc.exe`, .NET 8 Desktop Runtime, page file); missing prerequisites are reported in the log.
@@ -31,11 +31,13 @@ Custom builds added from a GitHub link, a ZIP or an existing folder are inspecte
 - **Synced saves** - one shared vault keeps the newest files of every installed build (LARP, LarpCity, MiniXS, VODKA, VODKA RDNA, Victory Bogdy and custom builds). Switching build always gives you the same saves.
 - **Full Italian / English UI** - switch with the `IT` / `EN` buttons in the top-right corner. Every label, button, notification and message has both languages.
 - **First-run setup** - asks for the game folder; the path is stored locally and can be changed later from the gear menu.
-- **Sections instead of a wall of buttons** - Home, Build, Build custom, Launch options, Build Optimization, Mods, Saves, Updates, Pipelines & Shaders, Patch, Launcher and Settings.
+- **Sections instead of a wall of buttons** - Home, Build, Build custom, Launch options, Build Optimization, Mods, Overlay, Saves, Updates, Pipelines & Shaders, Patch, Launcher and Settings.
 - **Launch game** - syncs saves, backs them up, checks for updates and starts the selected build with the selected console profile.
 - **Pipelines & shaders** - translate shaders, warm pipelines, rebuild, or clear the cache.
 - **Mods** - curated non-launcher mods from PortWatch, installed and updated in the build's `mods` folder, with update checks at startup and a per-mod **Update** button.
 - **Mod menu (experimental, off by default)** - on LARP/VODKA builds, installs VISE, the Spectre Menu script (`HOME`) and Spectre Estates (`INSERT`). Single-player only.
+- **Overlay page** - controls the F8 telemetry bar, the mod menu and the in-game speedometer (km/h or mph) with settings saved immediately.
+- **Adaptive speedometer** - visible only in vehicles and hidden on foot and during cutscenes; F1-style digital cluster at bottom-centre for cars, MotoGP-style LEDs for motorcycles and jet skis, glass cockpit for aircraft and nautical layout for boats. Shows speed, gear and estimated RPM, GPS distance, heading/altitude, fuel, engine state, clock, temperature and trip distance. Follows the launcher language (IT/EN).
 - **Patch page** - automatic page-file check/raise and security-software exclusions.
 - **Launcher self-update** - checks `launcher-version.json`, verifies the version and SHA-256, then updates the launcher files without touching the game folder or `launcher-config.json`.
 - **Portable paths** - everything is relative to the launcher folder; the game folder is chosen by the user.
@@ -97,13 +99,15 @@ The same controls are available for custom builds on the **Build custom** page.
 
 To add a custom build, paste a GitHub repository URL. If the repository contains a Cargo workspace it is cloned and compiled; otherwise the launcher installs the latest release automatically, extracting the whole ZIP (executable and runtime files). After a source build, if the configured executable name differs from the compiled binary, the launcher detects the real exe in `target\release` and updates the build automatically. Custom builds installed from a release are verified on every Play: if the executable or any released runtime file is missing, the launcher downloads and restores the release automatically. A local ZIP can also be added from **Add from ZIP**.
 
-Not every project can be converted: VODKA is NVIDIA-only by design (AMD is not supported upstream) and MiniXS already ships AMD and NVIDIA support in the same executable.
+Not every project can be converted: VODKA now ships experimental AMD RDNA 2+ support in the same package as the NVIDIA build, and MiniXS already ships AMD and NVIDIA support in the same executable.
 
 MiniXS and VODKA expose their own launch options (window mode, resolution, frame rate, upscaler, upscaler mode, frame generation/generator, NVIDIA Reflex, HDR10 and pipeline workers). The launcher applies them through the `LARP_*` environment variables at launch; these runtimes use their own `settings.ini` and do not read `options.ini`. Every launch also verifies the build runtimes and repairs them when needed: managed builds (LARP, LarpCity, Victory Bogdy, MiniXS, VODKA) download/install the missing runtime, custom builds sync or copy the required libraries, and source builds compile when the executable is missing.
 
 ## Telemetry
 
 `TELEMETRY.ps1` shows FPS, frame time, GPU/CPU load, VRAM/RAM and frame generation. **F8** shows or hides the overlay; **double F8** toggles the extended panel with GPU/CPU temperatures, hotspot or memory temperature, clocks, power, GPU/CPU names and driver. Temperature sources are AMD ADL, NVIDIA `nvidia-smi`, and Windows thermal zones for the CPU/Intel when the system exposes them; unavailable sensors show `--`.
+
+The same script draws the adaptive in-game speedometer when enabled from the **Overlay** page: it appears only in vehicles, hides on foot and during cutscenes, and uses a different layout per vehicle type (car, motorcycle, aircraft, boat, jet ski). Labels and units follow the launcher language (IT/EN). While the speedometer is visible the telemetry bar stays hidden.
 
 ---
 
@@ -242,7 +246,7 @@ SpectreLauncherVI\
 ## Troubleshooting
 
 - **The launcher asks for the game folder every time** - make sure the selected folder is the correct game folder and press **Save** in the gear menu.
-- **The game does not start** - check the selected build in **Build**, the game folder in **Settings**, and that the build runtime is installed (the Build page shows `Runtime: pronto` or `mancante`).
+- **The game does not start** - check the selected build in **Build**, the game folder in **Settings**, and that the build runtime is installed (the Build page shows `Runtime: ready` or `missing`, or the Italian equivalents when the UI is in Italian).
 - **Long first launch** - shader/pipeline compilation is expected after the first install or after clearing the cache.
 - **Device removed / GPU reset** - close the game, check GPU temperatures and driver, and avoid forcing the build if it repeats. Different builds have different vendor fixes; report the log to the respective upstream project.
 - **Launcher update fails** - verify the manifest URL, the release asset and the SHA-256.
