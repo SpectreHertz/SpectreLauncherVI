@@ -1,4 +1,4 @@
-﻿param([switch]$Test)
+param([switch]$Test)
 
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
@@ -123,6 +123,8 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
         telemetryEnabled = $true
         telemetryPosition = 'bottom-right'
         telemetryScale = 1.0
+        speedometerEnabled = $true
+        speedometerUnit = 'kmh'
         estatesModEnabled = $false
         removedBuilds = [pscustomobject]@{}
         builds = [pscustomobject]@{
@@ -146,10 +148,10 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 gpuAssets=@{ amd='windows-amd'; nvidia='windows-nvidia' }
             }
             bogdy = [pscustomobject]@{
-                name='Victory Bogdy'; repoUrl='https://github.com/ByBogdy/victory-bogdy'; repo='run-bogdy'
+                name='Victory Bogdy'; repoUrl='https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; repoHost='git.victorybogdy.com'; releaseHost='git.victorybogdy.com'; repo='run-bogdy'
                 manifest=''; exe='victory-amd.exe'; process='victory-amd'; runtime=''
                 home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'
-                launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'
+                launchScript=''; closeScript=''; updateRepo='victory-bogdy/victory-bogdy'
                 cargoPackage=''; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'
                 envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory'
@@ -164,19 +166,19 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp'
             }
             vodka = [pscustomobject]@{
-                name='VODKA'; repoUrl='https://github.com/skuza-oss/vodka'; repo='run-vodka'
+                name='VODKA'; repoUrl='https://git.vodka.build/skuza/vodka'; repoHost='git.vodka.build'; releaseHost='git.vodka.build'; repo='run-vodka'
                 manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'
                 home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'
-                launchScript=''; closeScript=''; updateRepo='skuza-oss/vodka'
+                launchScript=''; closeScript=''; updateRepo='skuza/vodka'
                 cargoPackage=''; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true
                 telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia'
             }
             vodkardna = [pscustomobject]@{
-                name='VODKA RDNA'; repoUrl='https://github.com/VGLALALA/vodka-rdna'; repo='run-vodka-rdna'
+                name='VODKA RDNA'; repoUrl='https://git.vodka.build/skuza/vodka'; repoHost='git.vodka.build'; releaseHost='git.vodka.build'; repo='run-vodka-rdna'
                 manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka-rdna'
                 home='run-vodka-rdna'; cache='cache'; data='data'; buildInfo='build-info-vodka-rdna.txt'; launchMode='vodka'
-                launchScript=''; closeScript=''; updateRepo='VGLALALA/vodka-rdna'
+                launchScript=''; closeScript=''; updateRepo='skuza/vodka'
                 cargoPackage=''; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true
                 telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp'
@@ -188,14 +190,28 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
 if (-not $script:cfg.PSObject.Properties['removedBuilds'] -or $null -eq $script:cfg.removedBuilds) {
     $script:cfg | Add-Member -NotePropertyName removedBuilds -NotePropertyValue ([pscustomobject]@{}) -Force
 }
+# Projects that moved off their old (blocked) GitHub repos: drop stale removal records so they are restored on the new hosts.
+try {
+    $legacyMovedRepos = @{
+        vodka = @('skuza-oss/vodka')
+        vodkardna = @('VGLALALA/vodka-rdna')
+        bogdy = @('ByBogdy/victory-bogdy')
+    }
+    foreach ($mvId in @($legacyMovedRepos.Keys)) {
+        $rmProp = $script:cfg.removedBuilds.PSObject.Properties[$mvId]
+        if ($rmProp -and $rmProp.Value -and (@($legacyMovedRepos[$mvId]) -contains ([string]$rmProp.Value.repo))) {
+            $script:cfg.removedBuilds.PSObject.Properties.Remove($mvId)
+        }
+    }
+} catch { }
 $removedIdsInit = @()
 try { $removedIdsInit = @($script:cfg.removedBuilds.PSObject.Properties.Name) } catch { }
 if (-not $script:cfg.builds.larp -and ($removedIdsInit -notcontains 'larp')) { $script:cfg.builds | Add-Member -NotePropertyName larp -NotePropertyValue ([pscustomobject]@{ name='LARP'; repo='builds\larp'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='builds\larp'; home='builds\larp'; cache='cache'; data='data'; buildInfo='builds\larp\build-info.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='iceboerg00/larp-amd'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true }) -Force }
 if (-not $script:cfg.builds.larpcity -and ($removedIdsInit -notcontains 'larpcity')) { $script:cfg.builds | Add-Member -NotePropertyName larpcity -NotePropertyValue ([pscustomobject]@{ name='LarpCity'; repoUrl='https://github.com/larpcity/larp'; repoHost='github.com'; releaseHost='github.com'; repo='run-larpcity'; manifest='Cargo.toml'; exe='bin\larp.exe'; process='larp'; runtime='run-larpcity'; home='run-larpcity'; cache='cache'; data='data'; buildInfo='build-info-larpcity.txt'; launchMode='cmd'; launchScript='series-s.cmd'; closeScript=''; updateRepo='larpcity/larp'; cargoPackage='apps\larp\Cargo.toml'; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='larpcity'; assetFilter='windows-amd'; preserveLaunch=$false; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$true; savesFrom='larp' }) -Force }
-if (-not $script:cfg.builds.bogdy -and ($removedIdsInit -notcontains 'bogdy')) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='ByBogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory' }) -Force }
+if (-not $script:cfg.builds.bogdy -and ($removedIdsInit -notcontains 'bogdy')) { $script:cfg.builds | Add-Member -NotePropertyName bogdy -NotePropertyValue ([pscustomobject]@{ name='Victory Bogdy'; repoUrl='https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; repoHost='git.victorybogdy.com'; releaseHost='git.victorybogdy.com'; repo='run-bogdy'; manifest=''; exe='victory-amd.exe'; process='victory-amd'; home='run-bogdy'; cache='cache'; data='data'; buildInfo='build-info-bogdy.txt'; launchMode='exe'; launchScript=''; closeScript=''; updateRepo='victory-bogdy/victory-bogdy'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='bogdy'; assetFilter='x86-64-v3'; launchArgs='run "{game}" --execute'; envData=$true; telemetry=$true; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='victory' }) -Force }
 if (-not $script:cfg.builds.minixs -and ($removedIdsInit -notcontains 'minixs')) { $script:cfg.builds | Add-Member -NotePropertyName minixs -NotePropertyValue ([pscustomobject]@{ name='MiniXS'; repoUrl='https://github.com/Androtim/MiniXS'; repo='run-minixs'; manifest=''; exe='MiniXS.exe'; process='MiniXS'; runtime='run-minixs'; home='run-minixs'; cache='cache'; data='data'; buildInfo='build-info-minixs.txt'; launchMode='minixs'; launchScript=''; closeScript=''; updateRepo='Androtim/MiniXS'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='minixs'; assetFilter='MiniXS.exe'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp' }) -Force }
-if (-not $script:cfg.builds.vodka -and ($removedIdsInit -notcontains 'vodka')) { $script:cfg.builds | Add-Member -NotePropertyName vodka -NotePropertyValue ([pscustomobject]@{ name='VODKA'; repoUrl='https://github.com/skuza-oss/vodka'; repo='run-vodka'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'; home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza-oss/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia' }) -Force }
-if (-not $script:cfg.builds.vodkardna -and ($removedIdsInit -notcontains 'vodkardna')) { $script:cfg.builds | Add-Member -NotePropertyName vodkardna -NotePropertyValue ([pscustomobject]@{ name='VODKA RDNA'; repoUrl='https://github.com/VGLALALA/vodka-rdna'; repo='run-vodka-rdna'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka-rdna'; home='run-vodka-rdna'; cache='cache'; data='data'; buildInfo='build-info-vodka-rdna.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='VGLALALA/vodka-rdna'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp' }) -Force }
+if (-not $script:cfg.builds.vodka -and ($removedIdsInit -notcontains 'vodka')) { $script:cfg.builds | Add-Member -NotePropertyName vodka -NotePropertyValue ([pscustomobject]@{ name='VODKA'; repoUrl='https://git.vodka.build/skuza/vodka'; repoHost='git.vodka.build'; releaseHost='git.vodka.build'; repo='run-vodka'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'; home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia' }) -Force }
+if (-not $script:cfg.builds.vodkardna -and ($removedIdsInit -notcontains 'vodkardna')) { $script:cfg.builds | Add-Member -NotePropertyName vodkardna -NotePropertyValue ([pscustomobject]@{ name='VODKA RDNA'; repoUrl='https://git.vodka.build/skuza/vodka'; repoHost='git.vodka.build'; releaseHost='git.vodka.build'; repo='run-vodka-rdna'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka-rdna'; home='run-vodka-rdna'; cache='cache'; data='data'; buildInfo='build-info-vodka-rdna.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp' }) -Force }
 # LarpCity is back on GitHub (releases and commits); migrate old Gitea configs.
 $lc = $script:cfg.builds.larpcity
 if ($lc) {
@@ -210,13 +226,34 @@ if ($lc) {
     }
     if (-not $lc.PSObject.Properties['updateRepo']) { $lc | Add-Member -NotePropertyName updateRepo -NotePropertyValue 'larpcity/larp' -Force }
 }
+# Moved projects: keep existing builds aligned to their new Gitea hosts.
+foreach ($mv in @(
+    @{ id='bogdy'; url='https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; host='git.victorybogdy.com'; repo='victory-bogdy/victory-bogdy' },
+    @{ id='vodka'; url='https://git.vodka.build/skuza/vodka'; host='git.vodka.build'; repo='skuza/vodka' },
+    @{ id='vodkardna'; url='https://git.vodka.build/skuza/vodka'; host='git.vodka.build'; repo='skuza/vodka' }
+)) {
+    $bld = $script:cfg.builds.($mv.id)
+    if (-not $bld) { continue }
+    $oldRepo = [string]$bld.updateRepo
+    $oldHost = [string]$bld.repoHost
+    $oldReleaseHost = [string]$bld.releaseHost
+    if (($oldRepo -ne $mv.repo) -or ($oldHost -ne $mv.host) -or ($oldReleaseHost -ne $mv.host) -or ([string]$bld.repoUrl -match '(?i)github\.com')) {
+        $bld | Add-Member -NotePropertyName updateRepo -NotePropertyValue $mv.repo -Force
+        $bld | Add-Member -NotePropertyName repoUrl -NotePropertyValue $mv.url -Force
+        $bld | Add-Member -NotePropertyName repoHost -NotePropertyValue $mv.host -Force
+        $bld | Add-Member -NotePropertyName releaseHost -NotePropertyValue $mv.host -Force
+        if ($mv.id -in @('vodka', 'vodkardna')) {
+            $bld | Add-Member -NotePropertyName sourceRepo -NotePropertyValue $mv.url -Force
+        }
+    }
+}
 $buildProps = @{
     larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/iceboerg00/larp-amd'; sourceDir = 'sources\larp'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
     larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true; savesFrom = 'larp'; saveFamily = 'larp'; repoHost = 'github.com'; releaseHost = 'github.com'; gpuAssets = @{ amd = 'windows-amd'; nvidia = 'windows-nvidia' }; sourceRepo = 'https://github.com/larpcity/larp'; sourceDir = 'sources\larpcity'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
-    bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'victory'; sourceRepo = 'https://github.com/ByBogdy/victory-bogdy'; sourceDir = 'sources\bogdy'; sourceManifest = 'runtime\Cargo.toml'; sourceBin = 'victory-amd'; sourceOutput = 'runtime\target\release\victory-amd.exe'; sourceLocked = $true }
+    bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'victory'; repoHost = 'git.victorybogdy.com'; releaseHost = 'git.victorybogdy.com'; updateRepo = 'victory-bogdy/victory-bogdy'; repoUrl = 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; sourceRepo = 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; sourceDir = 'sources\bogdy'; sourceManifest = 'runtime\Cargo.toml'; sourceBin = 'victory-amd'; sourceOutput = 'runtime\target\release\victory-amd.exe'; sourceLocked = $true }
     minixs = @{ installer = 'minixs'; assetFilter = 'MiniXS.exe'; telemetry = $false; channelSelect = $true; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/Androtim/MiniXS'; sourceDir = 'sources\minixs'; sourceManifest = 'Cargo.toml'; sourceBin = 'MiniXS'; sourceOutput = 'target\release\MiniXS.exe' }
-    vodka = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'nvidia'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'nvidia'; sourceRepo = 'https://github.com/skuza-oss/vodka'; sourceDir = 'sources\vodka'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
-    vodkardna = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'amd'; savesFrom = 'larp'; sourceRepo = 'https://github.com/VGLALALA/vodka-rdna'; sourceDir = 'sources\vodka-rdna'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
+    vodka = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'nvidia'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'nvidia'; repoHost = 'git.vodka.build'; releaseHost = 'git.vodka.build'; updateRepo = 'skuza/vodka'; repoUrl = 'https://git.vodka.build/skuza/vodka'; sourceRepo = 'https://git.vodka.build/skuza/vodka'; sourceDir = 'sources\vodka'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
+    vodkardna = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'amd'; savesFrom = 'larp'; repoHost = 'git.vodka.build'; releaseHost = 'git.vodka.build'; updateRepo = 'skuza/vodka'; repoUrl = 'https://git.vodka.build/skuza/vodka'; sourceRepo = 'https://git.vodka.build/skuza/vodka'; sourceDir = 'sources\vodka-rdna'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
 }
 foreach ($bid in $buildProps.Keys) {
     $bb = $script:cfg.builds.$bid
@@ -247,6 +284,9 @@ if (-not $script:cfg.PSObject.Properties['bcpackPath']) { $script:cfg | Add-Memb
 if (-not $script:cfg.PSObject.Properties['telemetryEnabled']) { $script:cfg | Add-Member -NotePropertyName telemetryEnabled -NotePropertyValue $true -Force }
 if (-not $script:cfg.PSObject.Properties['telemetryPosition']) { $script:cfg | Add-Member -NotePropertyName telemetryPosition -NotePropertyValue 'bottom-right' -Force }
 if (-not $script:cfg.PSObject.Properties['telemetryScale']) { $script:cfg | Add-Member -NotePropertyName telemetryScale -NotePropertyValue 1.0 -Force }
+if (-not $script:cfg.PSObject.Properties['speedometerEnabled']) { $script:cfg | Add-Member -NotePropertyName speedometerEnabled -NotePropertyValue $true -Force }
+if (-not $script:cfg.PSObject.Properties['speedometerUnit']) { $script:cfg | Add-Member -NotePropertyName speedometerUnit -NotePropertyValue 'kmh' -Force }
+if ([string]$script:cfg.speedometerUnit -notin @('kmh', 'mph')) { $script:cfg | Add-Member -NotePropertyName speedometerUnit -NotePropertyValue 'kmh' -Force }
 if (-not $script:cfg.PSObject.Properties['estatesModEnabled']) { $script:cfg | Add-Member -NotePropertyName estatesModEnabled -NotePropertyValue $false -Force }
 Save-Config
 
@@ -411,7 +451,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','BtnHomeBuild','BtnHomeLaunch','BtnGuide','TxtSearch','TxtSearchHint','BtnSearchClear','PnlSearchResults','PnlSearchList','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildFilterCount','BtnFilterAmd','BtnFilterNvidia','BtnFilterIntel','BtnFilterWindows','BtnFilterLinux','BtnFilterAll','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','ChkModMenu','TxtModMenuStatus','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','PnlLaunchPresets','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavOverlay','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageOverlay','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','BtnHomeBuild','BtnHomeLaunch','BtnGuide','TxtSearch','TxtSearchHint','BtnSearchClear','PnlSearchResults','PnlSearchList','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildFilterCount','BtnFilterAmd','BtnFilterNvidia','BtnFilterIntel','BtnFilterWindows','BtnFilterLinux','BtnFilterAll','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','ChkSpeedometer','CmbSpeedUnit','ChkModMenu','TxtModMenuStatus','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','PnlLaunchPresets','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -434,11 +474,11 @@ $script:i18n = @{
         'build.title'='Seleziona build'; 'build.subtitle'='Scegli quale compatibilita'' usare. Il controllo aggiornamenti segue la build selezionata.'
 
         'build.minixsDesc'='Runtime minimale AMD/NVIDIA, pensato per VRAM e RAM basse. Release da Androtim/MiniXS.'
-        'build.vodkaDesc'='Runtime VODKA (solo NVIDIA), orientato alle prestazioni. Release da skuza-oss/vodka.'
-        'build.vodkardnaDesc'='Fork AMD di VODKA per RDNA 2/3/4, con le ottimizzazioni liste di VODKA. Sperimentale, testato su RX 7900 XTX. Release da VGLALALA/vodka-rdna.'
+        'build.vodkaDesc'='Runtime VODKA (solo NVIDIA), orientato alle prestazioni. Release da git.vodka.build/skuza/vodka.'
+        'build.vodkardnaDesc'='VODKA con supporto AMD RDNA 2/3/4 sperimentale, con le ottimizzazioni di VODKA. Release da git.vodka.build/skuza/vodka.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Fork community per AMD. Aggiornamenti da iceboerg00/larp-amd. Richiede il runtime LARP.'
         'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity per Windows: release stabile o pre-release/RC, con selettore AMD/NVIDIA.'
-        'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: release stabile o pre-release da ByBogdy/victory-bogdy.'
+        'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: release stabile o pre-release da git.victorybogdy.com/victory-bogdy/victory-bogdy.'
         'build.update'='Aggiorna build'; 'build.manageCustom'='Build custom'
         'build.customUrl'='URL GitHub o ZIP locale'
         'build.check'='Controlla aggiornamenti build'; 'build.compile'='Compila'; 'build.folder'='Apri cartella'
@@ -826,11 +866,11 @@ $script:i18n = @{
         'build.title'='Select build'; 'build.subtitle'='Choose which compatibility layer to use. The update check follows the selected build.'
 
         'build.minixsDesc'='Minimal AMD/NVIDIA runtime for low VRAM and RAM. Releases from Androtim/MiniXS.'
-        'build.vodkaDesc'='VODKA runtime (NVIDIA only), performance oriented. Releases from skuza-oss/vodka.'
-        'build.vodkardnaDesc'='AMD fork of VODKA for RDNA 2/3/4, with VODKA list optimizations. Experimental, tested on RX 7900 XTX. Releases from VGLALALA/vodka-rdna.'
+        'build.vodkaDesc'='VODKA runtime (NVIDIA only), performance oriented. Releases from git.vodka.build/skuza/vodka.'
+        'build.vodkardnaDesc'='VODKA with experimental AMD RDNA 2/3/4 support and VODKA optimizations. Releases from git.vodka.build/skuza/vodka.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Community AMD fork. Updates from iceboerg00/larp-amd. Requires the LARP runtime.'
         'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity for Windows: stable or pre-release/RC, with an AMD/NVIDIA selector.'
-        'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: stable or pre-release from ByBogdy/victory-bogdy.'
+        'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: stable or pre-release from git.victorybogdy.com/victory-bogdy/victory-bogdy.'
         'build.update'='Update build'; 'build.manageCustom'='Custom builds'
         'build.customUrl'='GitHub URL or local ZIP'
         'build.check'='Check build updates'; 'build.compile'='Compile'; 'build.folder'='Open folder'
@@ -1204,8 +1244,17 @@ $script:i18n = @{
 
 # ----- Additional strings and friendlier UI labels (2.11.4) -----
 $itExtra = @{
-    'nav.home'='Home'; 'nav.build'='Scegli build'; 'nav.custom'='Build custom'; 'nav.launch'='Opzioni avvio'; 'nav.optimize'='Ottimizzazione'; 'nav.mods'='Mods'; 'nav.saves'='Salvataggi'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Shader e cache'; 'nav.patch'='Patch sistema'; 'nav.launcher'='Launcher e log'
+    'nav.home'='Home'; 'nav.build'='Scegli build'; 'nav.custom'='Build custom'; 'nav.launch'='Opzioni avvio'; 'nav.optimize'='Ottimizzazione'; 'nav.mods'='Mods'; 'nav.overlay'='Overlay'; 'nav.saves'='Salvataggi'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Shader e cache'; 'nav.patch'='Patch sistema'; 'nav.launcher'='Launcher e log'
     'nav.group.game'='GIOCO'; 'nav.group.content'='CONTENUTI'; 'nav.group.advanced'='AVANZATE'
+    'overlay.title'='Overlay e HUD'
+    'overlay.subtitle'='Telemetria F8, mod menu e tachimetro in gioco. Le impostazioni vengono salvate subito.'
+    'overlay.telemetryTitle'='Telemetria'
+    'overlay.modMenuTitle'='Mod menu'
+    'overlay.speedTitle'='Tachimetro'
+    'overlay.speed'='Mostra tachimetro in auto'
+    'overlay.speedDesc'='Compare in basso a destra solo quando sei in un veicolo e si nasconde a piedi; mentre e'' visibile la barra telemetria resta nascosta. Mostra velocita'', marcia e giri stimati e cambia stile in base al veicolo (auto, moto, velivolo, barca, scooter d''acqua). Richiede il mod menu attivo (solo single-player).'
+    'overlay.speedUnit'='Unita:'
+    'overlay.speedNeedMod'='Tachimetro attivo, ma il mod menu e'' disattivato: il tachimetro comparira'' solo con il mod menu attivo.'
     'build.subtitle'='Scegli la versione da usare. Se non sai quale scegliere, premi "Setup consigliato" nella Home: seleziona automaticamente la build adatta alla tua GPU.'
     'build.console'='Console:'
     'home.quickSetupDesc'='Rileva la GPU, seleziona la build consigliata (VODKA RDNA per AMD, VODKA per NVIDIA) e prepara la configurazione.'
@@ -1218,7 +1267,7 @@ $itExtra = @{
     'search.noResults'='Nessun risultato. Prova con: build, salvataggi, mod, shader, aggiornamenti.'
     'search.hintPage'='Pagina: {0}'; 'search.resultsTitle'='Funzioni trovate'
     'guide.title'='Guida rapida'
-    'guide.body'="Come usare Spectre Launcher VI:`n`n1) Scegli la build nella pagina Build. Il pulsante Setup consigliato in Home rileva la GPU e seleziona quella adatta.`n2) Le Opzioni avvio regolano video e prestazioni; l'Ottimizzazione regola i flag della build. Se non sai cosa cambiare, lascia tutto su Auto o usa i preset.`n3) Premi AVVIA GIOCO: il launcher controlla runtime, salvataggi e crash automaticamente.`n4) Usa la ricerca in alto a sinistra (Ctrl+F) per trovare subito una funzione (es. stream budget, salvataggi, cache, mod menu).`n5) Se qualcosa non parte, apri Launcher e log > Esporta diagnostica e condividi lo ZIP.`n`nNota: il mod menu e' solo per giocatore singolo e si attiva dalle Impostazioni."
+    'guide.body'="Come usare Spectre Launcher VI:`n`n1) Scegli la build nella pagina Build. Il pulsante Setup consigliato in Home rileva la GPU e seleziona quella adatta.`n2) Le Opzioni avvio regolano video e prestazioni; l'Ottimizzazione regola i flag della build. Se non sai cosa cambiare, lascia tutto su Auto o usa i preset.`n3) Premi AVVIA GIOCO: il launcher controlla runtime, salvataggi e crash automaticamente.`n4) Usa la ricerca in alto a sinistra (Ctrl+F) per trovare subito una funzione (es. stream budget, salvataggi, cache, mod menu).`n5) Se qualcosa non parte, apri Launcher e log > Esporta diagnostica e condividi lo ZIP.`n`nNota: il mod menu e' solo per giocatore singolo e si attiva dalla sezione Overlay."
     'launchOptions.desc'='Queste opzioni vengono applicate solo alla build selezionata. Lascia la casella spenta per usare il valore automatico; attivala solo se vuoi cambiare quella voce.'
     'launchOptions.streamBudgetInvalid'='Stream budget non valido: inserisci un numero intero in MB maggiore di zero (es. 2000) oppure disattiva la voce.'
     'launchOptions.unsupported'='Non supportato da questa build'
@@ -1267,8 +1316,17 @@ $itExtra = @{
     'mods.homestead'='Homestead'; 'mods.homesteadDesc'='Compra, arreda e vendi 13 case in free roam e adotta un cane o un gatto. Scarica il pacchetto ufficiale e apre il setup: scegli build e salvataggi e installa. Tieni il gioco chiuso.'
 }
 $enExtra = @{
-    'nav.home'='Home'; 'nav.build'='Choose build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.optimize'='Optimization'; 'nav.mods'='Mods'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Shaders & cache'; 'nav.patch'='System patch'; 'nav.launcher'='Launcher & logs'
+    'nav.home'='Home'; 'nav.build'='Choose build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.optimize'='Optimization'; 'nav.mods'='Mods'; 'nav.overlay'='Overlay'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Shaders & cache'; 'nav.patch'='System patch'; 'nav.launcher'='Launcher & logs'
     'nav.group.game'='GAME'; 'nav.group.content'='CONTENT'; 'nav.group.advanced'='ADVANCED'
+    'overlay.title'='Overlay & HUD'
+    'overlay.subtitle'='F8 telemetry, mod menu and in-game speedometer. Settings are saved immediately.'
+    'overlay.telemetryTitle'='Telemetry'
+    'overlay.modMenuTitle'='Mod menu'
+    'overlay.speedTitle'='Speedometer'
+    'overlay.speed'='Show in-vehicle speedometer'
+    'overlay.speedDesc'='Appears at the bottom-right only while you are in a vehicle and hides on foot; while it is visible the telemetry bar stays hidden. Shows speed, gear and estimated RPM and adapts its style to the vehicle type (car, motorcycle, aircraft, boat, jet ski). Requires the mod menu enabled (single-player only).'
+    'overlay.speedUnit'='Unit:'
+    'overlay.speedNeedMod'='Speedometer enabled, but the mod menu is off: it will appear only with the mod menu active.'
     'build.subtitle'='Choose which version to use. If unsure, press "Recommended setup" on Home: it selects the build that fits your GPU automatically.'
     'build.console'='Console:'
     'home.quickSetupDesc'='Detects the GPU, selects the recommended build (VODKA RDNA for AMD, VODKA for NVIDIA) and prepares the setup.'
@@ -1281,7 +1339,7 @@ $enExtra = @{
     'search.noResults'='No results. Try: build, saves, mod, shader, updates.'
     'search.hintPage'='Page: {0}'; 'search.resultsTitle'='Matching features'
     'guide.title'='Quick guide'
-    'guide.body'="How to use Spectre Launcher VI:`n`n1) Choose a build on the Build page. The Recommended setup button on Home detects your GPU and picks the right one.`n2) Launch options control video and performance; Optimization controls build flags. If unsure, leave everything on Auto or use the presets.`n3) Press LAUNCH GAME: the launcher handles runtime, saves and crash checks automatically.`n4) Use the search box on the top left (Ctrl+F) to find any feature quickly (e.g. stream budget, saves, cache, mod menu).`n5) If something fails, open Launcher & logs > Export diagnostics and share the ZIP.`n`nNote: the mod menu is single-player only and is enabled from Settings."
+    'guide.body'="How to use Spectre Launcher VI:`n`n1) Choose a build on the Build page. The Recommended setup button on Home detects your GPU and picks the right one.`n2) Launch options control video and performance; Optimization controls build flags. If unsure, leave everything on Auto or use the presets.`n3) Press LAUNCH GAME: the launcher handles runtime, saves and crash checks automatically.`n4) Use the search box on the top left (Ctrl+F) to find any feature quickly (e.g. stream budget, saves, cache, mod menu).`n5) If something fails, open Launcher & logs > Export diagnostics and share the ZIP.`n`nNote: the mod menu is single-player only and is enabled from the Overlay section."
     'launchOptions.desc'='These options apply to the selected build only. Leave the checkbox off to use the automatic/default value; turn it on only to change that option.'
     'launchOptions.streamBudgetInvalid'='Invalid stream budget: enter a whole number in MB greater than zero (e.g. 2000) or turn the option off.'
     'launchOptions.unsupported'='Not supported by this build'
@@ -1879,6 +1937,8 @@ function Set-Texts($el, $dict) {
             $k = [string]$el.Tag
             if ($dict.ContainsKey($k)) {
                 if ($el -is [System.Windows.Controls.Button]) { $el.Content = $dict[$k] }
+                elseif ($el -is [System.Windows.Controls.CheckBox]) { $el.Content = $dict[$k] }
+                elseif ($el -is [System.Windows.Controls.RadioButton]) { $el.Content = $dict[$k] }
                 elseif ($el -is [System.Windows.Controls.TextBlock]) { $el.Text = $dict[$k] }
             }
         }
@@ -1950,6 +2010,14 @@ function Apply-Language([string]$lang) {
             foreach ($s in @('80%', '100%', '125%', '150%')) { [void]$ui.CmbTelemetryScale.Items.Add($s) }
             if ($si -lt 0 -or $si -gt 3) { $si = 1 }
             $ui.CmbTelemetryScale.SelectedIndex = $si
+        }
+        if ($ui.CmbSpeedUnit) {
+            $sui = $ui.CmbSpeedUnit.SelectedIndex
+            $ui.CmbSpeedUnit.Items.Clear()
+            [void]$ui.CmbSpeedUnit.Items.Add('km/h')
+            [void]$ui.CmbSpeedUnit.Items.Add('mph')
+            if ($sui -lt 0 -or $sui -gt 1) { $sui = 0 }
+            $ui.CmbSpeedUnit.SelectedIndex = $sui
         }
     } finally {
         $script:suppressComboEvents = $false
@@ -3718,6 +3786,15 @@ function Update-Status {
         for ($i = 0; $i -lt $scaleList.Count; $i++) { if ([double]$script:cfg.telemetryScale -eq $scaleList[$i]) { $si = $i } }
         if ($ui.CmbTelemetryScale.SelectedIndex -ne $si) { $ui.CmbTelemetryScale.SelectedIndex = $si }
     }
+    if ($ui.ChkSpeedometer) { $ui.ChkSpeedometer.IsChecked = ($script:cfg.speedometerEnabled -ne $false) }
+    if ($ui.CmbSpeedUnit -and $ui.CmbSpeedUnit.Items.Count -ge 2) {
+        $sui = if ([string]$script:cfg.speedometerUnit -eq 'mph') { 1 } else { 0 }
+        if ($ui.CmbSpeedUnit.SelectedIndex -ne $sui) {
+            $prevSuppress = $script:suppressComboEvents
+            $script:suppressComboEvents = $true
+            try { $ui.CmbSpeedUnit.SelectedIndex = $sui } finally { $script:suppressComboEvents = $prevSuppress }
+        }
+    }
     $ui.TxtSettingsInfo.Text = "Launcher v$($script:cfg.launcherVersion)`n$(T 'details.config'): $configPath`n$(T 'details.game'): $($script:cfg.gameDir)`n$(T 'details.bcpack'): $($script:cfg.bcpackPath)`n$(T 'details.build'): $($b.name)"
     $pre = [bool]$b.precompiled
     $manifestPath = Get-ManifestPath $b
@@ -3972,9 +4049,11 @@ function Get-SearchEntries {
         [pscustomobject]@{ Title=(T 'nav.patch'); Hint=(T 'patch.pagingDesc'); Keywords='paging pagefile defender esclusioni patch sistema'; Page='patch'; Control='BtnPaging' },
         [pscustomobject]@{ Title=(T 'nav.launcher'); Hint=(T 'launcher.updateDesc'); Keywords='launcher aggiorna diagnostica log cartella zip'; Page='launcher'; Control='BtnLauncherUpdate' },
         [pscustomobject]@{ Title=(T 'launcher.diagnostics'); Hint=(T 'launcher.diagnosticsDesc'); Keywords='diagnostica export zip log supporto'; Page='launcher'; Control='BtnExportDiagnostics' },
-        [pscustomobject]@{ Title=(T 'settings.title'); Hint=(T 'settings.subtitle'); Keywords='impostazioni settings cartella gioco bcpack telemetria lingua'; Page='settings'; Control='TxtGamePath' },
-        [pscustomobject]@{ Title=(T 'settings.modMenu'); Hint=(T 'settings.modMenuDesc'); Keywords='mod menu cheat vise f6 spectre single player'; Page='settings'; Control='ChkModMenu' },
-        [pscustomobject]@{ Title=(T 'settings.telemetry'); Hint=(T 'settings.telemetryPos'); Keywords='telemetria f8 fps overlay'; Page='settings'; Control='ChkTelemetry' },
+        [pscustomobject]@{ Title=(T 'nav.overlay'); Hint=(T 'overlay.subtitle'); Keywords='overlay hud telemetria telemetry mod menu tachimetro speedometer km/h mph'; Page='overlay'; Control='ChkSpeedometer' },
+        [pscustomobject]@{ Title=(T 'overlay.speedTitle'); Hint=(T 'overlay.speedDesc'); Keywords='tachimetro speedometer velocita speed kmh mph auto veicolo overlay'; Page='overlay'; Control='ChkSpeedometer' },
+        [pscustomobject]@{ Title=(T 'settings.title'); Hint=(T 'settings.subtitle'); Keywords='impostazioni settings cartella gioco bcpack lingua'; Page='settings'; Control='TxtGamePath' },
+        [pscustomobject]@{ Title=(T 'settings.modMenu'); Hint=(T 'settings.modMenuDesc'); Keywords='mod menu cheat vise f6 spectre single player'; Page='overlay'; Control='ChkModMenu' },
+        [pscustomobject]@{ Title=(T 'settings.telemetry'); Hint=(T 'settings.telemetryPos'); Keywords='telemetria f8 fps overlay'; Page='overlay'; Control='ChkTelemetry' },
         [pscustomobject]@{ Title=(T 'settings.bcpackLabel'); Hint=(T 'settings.bcpackDesc'); Keywords='bcpack tables victory bogdy'; Page='settings'; Control='TxtBcpackPath' }
     )
 }
@@ -4083,16 +4162,16 @@ function Update-SearchResults {
 
 function Show-Page([string]$name) {
     if ($ui.PnlSearchResults) { $ui.PnlSearchResults.Visibility = 'Collapsed' }
-    $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; custom = $ui.PageCustom; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launch = $ui.PageLaunch; optimize = $ui.PageOptimize; mods = $ui.PageMods; saves = $ui.PageSaves; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
+    $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; custom = $ui.PageCustom; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launch = $ui.PageLaunch; optimize = $ui.PageOptimize; mods = $ui.PageMods; overlay = $ui.PageOverlay; saves = $ui.PageSaves; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
     foreach ($k in $pages.Keys) { $pages[$k].Visibility = if ($k -eq $name) { 'Visible' } else { 'Collapsed' } }
-    $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; custom = $ui.BtnNavCustom; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launch = $ui.BtnNavLaunch; optimize = $ui.BtnNavOptimize; mods = $ui.BtnNavMods; saves = $ui.BtnNavSaves; launcher = $ui.BtnNavLauncher }
+    $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; custom = $ui.BtnNavCustom; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launch = $ui.BtnNavLaunch; optimize = $ui.BtnNavOptimize; mods = $ui.BtnNavMods; overlay = $ui.BtnNavOverlay; saves = $ui.BtnNavSaves; launcher = $ui.BtnNavLauncher }
     $on = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FF3D8B')
     foreach ($k in $nav.Keys) { $nav[$k].Background = if ($k -eq $name) { $on } else { [System.Windows.Media.Brushes]::Transparent } }
     if ($name -eq 'saves' -or $name -eq 'home') { try { Refresh-SaveSummary } catch { } }
     if ($name -eq 'saves') { try { Refresh-BackupList } catch { } }
     if ($name -eq 'optimize') { try { Refresh-OptimizePage } catch { } }
     if ($name -eq 'mods') { try { Refresh-ModsPage } catch { } }
-    if ($name -eq 'settings') { try { Update-ModMenuState } catch { } }
+    if ($name -eq 'overlay') { try { Update-ModMenuState; Update-Status } catch { } }
     try {
         $ui.PageScroll.ScrollToVerticalOffset(0)
         $win.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ContextIdle, [Action]{
@@ -4869,9 +4948,62 @@ function Write-TelemetryLayout {
         if (-not $pos) { $pos = 'bottom-right' }
         $sc = [double]$script:cfg.telemetryScale
         if ($sc -le 0) { $sc = 1.0 }
+        $telFlag = if ($script:cfg.telemetryEnabled -ne $false) { '1' } else { '0' }
+        $spFlag = if ($script:cfg.speedometerEnabled -ne $false) { '1' } else { '0' }
+        $unit = if ([string]$script:cfg.speedometerUnit -eq 'mph') { 'mph' } else { 'kmh' }
         $path = Join-Path $env:TEMP 'spectre-telemetry-overlay.txt'
-        @("position=$pos", "scale=$sc") | Set-Content -LiteralPath $path -Encoding ASCII
+        @("position=$pos", "scale=$sc", "telemetry=$telFlag", "speedometer=$spFlag", "speedunit=$unit") | Set-Content -LiteralPath $path -Encoding ASCII
     } catch { }
+}
+
+function Get-SpeedometerDataPath($b) {
+    try {
+        $exeDir = Split-Path -Parent (Get-ExePath $b)
+        if (-not $exeDir) { return '' }
+        return (Join-Path $exeDir 'scripts\.data\spectre_menu.json')
+    } catch { return '' }
+}
+
+function Start-TelemetryOverlay($b) {
+    if (-not $b) { return }
+    $telOn = ($script:cfg.telemetryEnabled -ne $false)
+    $spOn = ($script:cfg.speedometerEnabled -ne $false)
+    if (-not $telOn -and -not $spOn) { return }
+    $telProc = [string]$b.process
+    if (-not $telProc) { try { $telProc = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { } }
+    if (-not $telProc) { return }
+    $tel = Join-Path $root 'TELEMETRY.ps1'
+    if (-not (Test-Path -LiteralPath $tel)) { return }
+    $settingsPath = ''
+    try {
+        $profiles = Get-ProfileDirs (Get-SavesDataDir $b)
+        if ($profiles.Count -gt 0) {
+            $prof = $profiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            $settingsPath = Join-Path $prof.FullName 'settings.ini'
+        }
+    } catch { }
+    $logPath = ''
+    foreach ($cand in @(
+        (Join-Path (Get-HomePath $b) 'logs\play.log'),
+        (Join-Path (Get-RepoPath $b) 'logs\play.log')
+    )) {
+        if ($cand -and (Test-Path -LiteralPath $cand)) { $logPath = $cand; break }
+    }
+    $pos = [string]$script:cfg.telemetryPosition
+    if (-not $pos) { $pos = 'bottom-right' }
+    $sc = [double]$script:cfg.telemetryScale
+    if ($sc -le 0) { $sc = 1.0 }
+    $unit = if ([string]$script:cfg.speedometerUnit -eq 'mph') { 'mph' } else { 'kmh' }
+    $telFlag = if ($telOn) { 1 } else { 0 }
+    $spFlag = if ($spOn) { 1 } else { 0 }
+    $argLine = "-NoProfile -ExecutionPolicy Bypass -File `"$tel`" -ProcessName $telProc"
+    if ($settingsPath) { $argLine += " -SettingsPath `"$settingsPath`"" }
+    if ($logPath) { $argLine += " -LogPath `"$logPath`"" }
+    $argLine += " -Position `"$pos`" -Scale $sc -TelemetryEnabled $telFlag -Speedometer $spFlag -SpeedUnit $unit"
+    $speedPath = Get-SpeedometerDataPath $b
+    if ($speedPath) { $argLine += " -SpeedPath `"$speedPath`"" }
+    Write-TelemetryLayout
+    Start-HiddenPowerShell $argLine | Out-Null
 }
 
 function Save-GameSettings {
@@ -4895,6 +5027,12 @@ function Save-GameSettings {
     if ($ui.CmbTelemetryScale -and $ui.CmbTelemetryScale.SelectedIndex -ge 0) {
         $scaleList = @(0.8, 1.0, 1.25, 1.5)
         $script:cfg | Add-Member -NotePropertyName telemetryScale -NotePropertyValue $scaleList[$ui.CmbTelemetryScale.SelectedIndex] -Force
+    }
+    if ($ui.ChkSpeedometer) { $script:cfg | Add-Member -NotePropertyName speedometerEnabled -NotePropertyValue ([bool]$ui.ChkSpeedometer.IsChecked) -Force }
+    if ($ui.CmbSpeedUnit -and $ui.CmbSpeedUnit.SelectedIndex -ge 0) {
+        $speedUnits = @('kmh', 'mph')
+        $sui = [Math]::Min([Math]::Max($ui.CmbSpeedUnit.SelectedIndex, 0), 1)
+        $script:cfg | Add-Member -NotePropertyName speedometerUnit -NotePropertyValue $speedUnits[$sui] -Force
     }
     Save-Config
     Write-TelemetryLayout
@@ -5564,6 +5702,10 @@ function Get-ReleaseTagUrl($b, [string]$tag) {
 }
 function Get-BuildGitHubRepo($b) {
     if (-not $b) { return $null }
+    $hostName = [string]$b.repoHost
+    if (-not $hostName -and [string]$b.repoUrl -match '^https?://([^/]+)/') { $hostName = $Matches[1] }
+    if (-not $hostName) { $hostName = [string]$b.releaseHost }
+    if ($hostName -and $hostName -notmatch '(?i)github\.com') { return $null }
     foreach ($c in @([string]$b.updateRepo, [string]$b.repoUrl, [string]$b.sourceRepo)) {
         $s = $c.Trim()
         if (-not $s) { continue }
@@ -5623,15 +5765,32 @@ function Get-RepoCheckResult($item) {
     return [pscustomobject]@{ Id = $item.Id; Name = $item.Name; Owner = $item.Owner; Repo = $item.Repo; Accessible = [bool]$v.Active; Reason = [string]$v.Reason; Status = $status }
 }
 
+function Get-BuildForgeCheck($b) {
+    if (-not $b) { return $null }
+    $repoName = ([string]$b.updateRepo).Trim()
+    if (-not $repoName -or $repoName -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { return $null }
+    $hostName = [string]$b.repoHost
+    if (-not $hostName -and [string]$b.repoUrl -match '^https?://([^/]+)/') { $hostName = $Matches[1] }
+    if (-not $hostName) { $hostName = [string]$b.releaseHost }
+    if (-not $hostName) { $hostName = 'github.com' }
+    $parts = $repoName.Split('/')
+    $owner = $parts[0]
+    $repo = $parts[1] -replace '\.git$', ''
+    if ($hostName -match '(?i)github\.com') {
+        return [pscustomobject]@{ Owner = $owner; Repo = $repo; Host = 'github.com'; Url = "https://api.github.com/repos/$owner/$repo" }
+    }
+    return [pscustomobject]@{ Owner = $owner; Repo = $repo; Host = $hostName; Url = "https://$hostName/api/v1/repos/$owner/$repo" }
+}
+
 function Start-NativeBuildAvailabilityCheck {
     if ($script:repoCheckTasks -and @($script:repoCheckTasks).Count -gt 0) { return }
     $checks = @()
     foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
         $b = $prop.Value
         if (-not $b -or ($b.custom -and -not $b.autoNative)) { continue }
-        $repo = Get-BuildGitHubRepo $b
+        $repo = Get-BuildForgeCheck $b
         if ($repo) {
-            $checks += [pscustomobject]@{ Id = [string]$prop.Name; Name = [string]$b.name; Owner = $repo.Owner; Repo = $repo.Repo; Url = "https://api.github.com/repos/$($repo.Owner)/$($repo.Repo)"; Task = $null }
+            $checks += [pscustomobject]@{ Id = [string]$prop.Name; Name = [string]$b.name; Owner = $repo.Owner; Repo = $repo.Repo; Url = $repo.Url; Task = $null }
         }
     }
     if ($checks.Count -eq 0) { return }
@@ -5674,8 +5833,9 @@ function Apply-InactiveBuildRemovals($results) {
         if (-not $prop) { continue }
         $b = $prop.Value
         if ($b.custom -and -not $b.autoNative) { continue }
-        $cur = Get-BuildGitHubRepo $b
-        if ($cur -and ($cur.Owner -ne $r.Owner -or $cur.Repo -ne $r.Repo)) { continue }
+        $curRepo = ([string]$b.updateRepo).Trim().ToLowerInvariant()
+        $resRepo = ("$($r.Owner)/$($r.Repo)").ToLowerInvariant()
+        if ($curRepo -and $curRepo -ne $resRepo) { continue }
         $reasonText = Get-BuildRemovedReasonText ([string]$r.Reason)
         $removedNames += "$($b.name) ($reasonText)"
         $script:cfg.removedBuilds | Add-Member -NotePropertyName ([string]$r.Id) -NotePropertyValue ([pscustomobject]@{
@@ -6084,6 +6244,70 @@ function Update-PortWatchSync {
         $ranked = @($allEntries | Where-Object { $_.Status -eq 'testing' -and -not $nukedSet.ContainsKey($_.Id) } | Sort-Object @{Expression={ -$_.Score }}, @{Expression={ -$_.Testers }})
         $rank = 1
         foreach ($r in $ranked) { $r.Rank = $rank; $rank++ }
+        # Refresh PortWatch metadata/tags on existing builds (GPU/OS support, score, testers, rank).
+        try {
+            $pwCfgChanged = $false
+            $detGpu = ''
+            try { $detGpu = (Get-DetectedGpuVendor).ToUpperInvariant() } catch { }
+            foreach ($bp in @($script:cfg.builds.PSObject.Properties)) {
+                $bld = $bp.Value
+                if (-not $bld -or -not $bld.custom) { continue }
+                $pid0 = if ($bld.PSObject.Properties['portwatchId']) { [string]$bld.portwatchId } else { '' }
+                $prepo = if ($bld.PSObject.Properties['portwatchRepo']) { ([string]$bld.portwatchRepo).ToLowerInvariant() } else { '' }
+                if (-not $pid0 -and -not $prepo) { continue }
+                $ent = $null
+                foreach ($r0 in $allEntries) {
+                    if (($pid0 -and $r0.Id -eq $pid0) -or ($prepo -and ([string]$r0.Repo).ToLowerInvariant() -eq $prepo)) { $ent = $r0; break }
+                }
+                if (-not $ent) { continue }
+                $newGpus = @($ent.Gpus | Where-Object { $_ } | ForEach-Object { ([string]$_).ToUpperInvariant() } | Sort-Object -Unique)
+                if ($newGpus.Count -gt 0) {
+                    $oldGpus = @()
+                    if ($bld.PSObject.Properties['gpuSupports'] -and $bld.gpuSupports) { $oldGpus = @($bld.gpuSupports | ForEach-Object { ([string]$_).ToUpperInvariant() } | Sort-Object -Unique) }
+                    if (($oldGpus -join '+') -ne ($newGpus -join '+')) {
+                        $bld | Add-Member -NotePropertyName gpuSupports -NotePropertyValue $newGpus -Force
+                        $pwCfgChanged = $true
+                    }
+                    $curVendor = ([string]$bld.gpuVendor).ToLowerInvariant()
+                    if ($detGpu -and ($newGpus -contains $detGpu)) {
+                        if ($curVendor -ne $detGpu.ToLowerInvariant()) {
+                            $bld | Add-Member -NotePropertyName gpuVendor -NotePropertyValue $detGpu.ToLowerInvariant() -Force
+                            $pwCfgChanged = $true
+                        }
+                    } elseif ($newGpus -notcontains $curVendor.ToUpperInvariant()) {
+                        $firstV = ([string]($newGpus | Select-Object -First 1)).ToLowerInvariant()
+                        if ($firstV -and $curVendor -ne $firstV) {
+                            $bld | Add-Member -NotePropertyName gpuVendor -NotePropertyValue $firstV -Force
+                            $pwCfgChanged = $true
+                        }
+                    }
+                }
+                $newOs = @($ent.Os | Where-Object { $_ } | Sort-Object -Unique)
+                if ($newOs.Count -gt 0) {
+                    $oldOs = @()
+                    if ($bld.PSObject.Properties['osSupports'] -and $bld.osSupports) { $oldOs = @($bld.osSupports | Sort-Object -Unique) }
+                    if (($oldOs -join '+') -ne ($newOs -join '+')) {
+                        $bld | Add-Member -NotePropertyName osSupports -NotePropertyValue $newOs -Force
+                        $pwCfgChanged = $true
+                    }
+                }
+                foreach ($pair in @(@('portwatchScore', [double]$ent.Score), @('portwatchTesters', [int]$ent.Testers), @('portwatchRank', [int]$ent.Rank))) {
+                    $fld = [string]$pair[0]
+                    $val = $pair[1]
+                    if ($bld.PSObject.Properties[$fld] -and $null -ne $bld.$fld) {
+                        if ([double]$bld.$fld -ne [double]$val) {
+                            $bld | Add-Member -NotePropertyName $fld -NotePropertyValue $val -Force
+                            $pwCfgChanged = $true
+                        }
+                    }
+                }
+                if ($bld.PSObject.Properties['portwatchReached'] -and ([string]$bld.portwatchReached -ne [string]$ent.Reached)) {
+                    $bld | Add-Member -NotePropertyName portwatchReached -NotePropertyValue ([string]$ent.Reached) -Force
+                    $pwCfgChanged = $true
+                }
+            }
+            if ($pwCfgChanged) { try { Save-Config } catch { } }
+        } catch { }
         try { Update-DefaultBuildList } catch { }
         try { Update-CustomList } catch { }
         try { Update-BuildFilterButtons } catch { }
@@ -6181,6 +6405,9 @@ function Update-PortWatchSync {
 function Get-GitHubReleaseFallback($b, [string]$tag = '') {
     $repo = [string]$b.updateRepo
     if (-not $repo) { return $null }
+    $hostName = [string]$b.releaseHost
+    if (-not $hostName) { $hostName = [string]$b.repoHost }
+    if ($hostName -and $hostName -notmatch '(?i)github\.com') { return $null }
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         if (-not $tag) { $tag = Get-ModLatestTag $repo }
@@ -7397,34 +7624,7 @@ function Start-SelectedGame {
         }
     }
     Check-BuildUpdate $b
-    $telProc = [string]$b.process
-    if (-not $telProc) { try { $telProc = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { } }
-    if ($telProc -and ($script:cfg.telemetryEnabled -ne $false)) {
-        $tel = Join-Path $root 'TELEMETRY.ps1'
-        if (Test-Path -LiteralPath $tel) {
-            $settingsPath = ''
-            try {
-                $profiles = Get-ProfileDirs (Get-SavesDataDir $b)
-                if ($profiles.Count -gt 0) {
-                    $prof = $profiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-                    $settingsPath = Join-Path $prof.FullName 'settings.ini'
-                }
-            } catch { }
-            $logPath = ''
-            foreach ($cand in @(
-                (Join-Path (Get-HomePath $b) 'logs\play.log'),
-                (Join-Path (Get-RepoPath $b) 'logs\play.log')
-            )) {
-                if ($cand -and (Test-Path -LiteralPath $cand)) { $logPath = $cand; break }
-            }
-            $argLine = "-NoProfile -ExecutionPolicy Bypass -File `"$tel`" -ProcessName $telProc"
-            if ($settingsPath) { $argLine += " -SettingsPath `"$settingsPath`"" }
-            if ($logPath) { $argLine += " -LogPath `"$logPath`"" }
-            $argLine += " -Position `"$($script:cfg.telemetryPosition)`" -Scale $([double]$script:cfg.telemetryScale)"
-            Write-TelemetryLayout
-            Start-HiddenPowerShell $argLine | Out-Null
-        }
-    }
+    Start-TelemetryOverlay $b
     if ($b.custom -or $b.envData) {
         # Le build custom/exe non passano dallo script: forziamo qui
         # le stesse cartelle dati/cache usate dall'importatore dei salvataggi.
@@ -8034,22 +8234,106 @@ function Install-BogdyBuild($b) {
     Set-Bar 10; Pump
     $zip = ''
     $stage = ''
+    $partsDir = ''
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $rel = Get-TargetRelease $b
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = [string]$rel.tag_name
-        $zips = @($rel.assets | Where-Object { $_.name -match '\.zip$' })
+        $assets = @($rel.assets)
+        # Optional SHA256SUMS.txt from the release for per-part and combined-zip verification.
+        $shaMap = @{}
+        $sumAsset = $assets | Where-Object { $_.name -match '(?i)^sha256(sum)?s?\.txt$' } | Select-Object -First 1
+        if ($sumAsset) {
+            try {
+                $sumContent = (Invoke-WebRequest -Uri $sumAsset.browser_download_url -UseBasicParsing -TimeoutSec 25).Content
+                if ($sumContent -is [byte[]]) { $sumContent = [Text.Encoding]::UTF8.GetString($sumContent) }
+                foreach ($ln in ([string]$sumContent -split "`r?`n")) {
+                    if ($ln -match '^\s*([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$') {
+                        $shaMap[$Matches[2].Trim().ToLowerInvariant()] = $Matches[1].ToLowerInvariant()
+                    }
+                }
+            } catch { }
+        }
+        $zips = @($assets | Where-Object { $_.name -match '(?i)\.zip$' })
         if ($b.assetFilter) { $zips = @($zips | Where-Object { Test-ReleaseAssetName $_.name $b }) }
         $asset = $zips | Sort-Object { -$_.size } | Select-Object -First 1
-        $exeAsset = $rel.assets | Where-Object { $_.name -match '(?i)victory.*\.exe$' } | Select-Object -First 1
+        # Split archives (.zip.001, .zip.002, ...) used by newer releases.
+        $partGroups = @{}
+        foreach ($pa in @($assets | Where-Object { $_.name -match '(?i)\.zip\.\d{3}$' })) {
+            if ($b.assetFilter -and -not (Test-ReleaseAssetName $pa.name $b)) { continue }
+            $m = [regex]::Match([string]$pa.name, '^(?i)(.+\.zip)\.(\d{3})$')
+            if (-not $m.Success) { continue }
+            $baseZip = $m.Groups[1].Value.ToLowerInvariant()
+            if (-not $partGroups.ContainsKey($baseZip)) { $partGroups[$baseZip] = @() }
+            $partGroups[$baseZip] += [pscustomobject]@{ Index = [int]$m.Groups[2].Value; Asset = $pa }
+        }
+        $partGroup = @()
+        $baseZipName = ''
+        if ($partGroups.Count -gt 0) {
+            $baseZipName = ([string]($partGroups.Keys | Sort-Object | Select-Object -First 1))
+            if ($baseZipName -notmatch 'x86-64-v3') {
+                $withV3 = @($partGroups.Keys | Where-Object { $_ -match 'x86-64-v3' } | Select-Object -First 1)
+                if ($withV3.Count -gt 0) { $baseZipName = [string]$withV3[0] }
+            }
+            $partGroup = @($partGroups[$baseZipName] | Sort-Object Index)
+        }
+        $exeAsset = $assets | Where-Object { $_.name -match '(?i)victory.*\.exe$' } | Select-Object -First 1
         $dest = Get-RepoPath $b
         New-Item -ItemType Directory -Force -Path $dest | Out-Null
-        if ($asset) {
+        $needExtract = $false
+        if ($partGroup.Count -gt 0) {
             $zip = Join-Path $env:TEMP ('bogdy-' + [guid]::NewGuid().ToString('N') + '.zip')
             $stage = Join-Path $env:TEMP ('bogdy-' + [guid]::NewGuid().ToString('N'))
-            Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name (Get-AssetSha $asset)
-            Set-Bar 55; Pump
+            $partsDir = Join-Path $env:TEMP ('bogdy-parts-' + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Force -Path $partsDir | Out-Null
+            $out = [IO.File]::Create($zip)
+            try {
+                $idx = 0
+                foreach ($part in $partGroup) {
+                    $idx++
+                    $pa = $part.Asset
+                    $pname = [string]$pa.name
+                    $destPart = Join-Path $partsDir $pname
+                    $psha = if ($shaMap.ContainsKey($pname.ToLowerInvariant())) { $shaMap[$pname.ToLowerInvariant()] } else { Get-AssetSha $pa }
+                    Invoke-DownloadWithProgress $pa.browser_download_url $destPart $pname $psha
+                    $in = [IO.File]::OpenRead($destPart)
+                    try {
+                        $buf = New-Object byte[] 1048576
+                        while ($true) {
+                            $n = $in.Read($buf, 0, $buf.Length)
+                            if ($n -le 0) { break }
+                            $out.Write($buf, 0, $n)
+                        }
+                    } finally { $in.Dispose() }
+                    Remove-Item -LiteralPath $destPart -Force -ErrorAction SilentlyContinue
+                    $pct = 25 + [int](30 * $idx / $partGroup.Count)
+                    Set-Bar $pct; Pump
+                }
+            } finally { $out.Dispose() }
+            if ($baseZipName -and $shaMap.ContainsKey($baseZipName)) {
+                $want = $shaMap[$baseZipName]
+                $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($got -ne $want) { throw "SHA256 ZIP non valido ($baseZipName)" }
+            }
+            $needExtract = $true
+        } elseif ($asset) {
+            $zip = Join-Path $env:TEMP ('bogdy-' + [guid]::NewGuid().ToString('N') + '.zip')
+            $stage = Join-Path $env:TEMP ('bogdy-' + [guid]::NewGuid().ToString('N'))
+            $zsha = Get-AssetSha $asset
+            if (-not $zsha -and $shaMap.ContainsKey(([string]$asset.name).ToLowerInvariant())) { $zsha = $shaMap[([string]$asset.name).ToLowerInvariant()] }
+            Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name $zsha
+            $needExtract = $true
+        } elseif ($exeAsset) {
+            $target = Join-Path $dest 'victory-amd.exe'
+            $esha = Get-AssetSha $exeAsset
+            if (-not $esha -and $shaMap.ContainsKey(([string]$exeAsset.name).ToLowerInvariant())) { $esha = $shaMap[([string]$exeAsset.name).ToLowerInvariant()] }
+            Invoke-DownloadWithProgress $exeAsset.browser_download_url $target $exeAsset.name $esha
+        } else {
+            throw 'nessun asset ZIP o EXE nella release'
+        }
+        if ($needExtract) {
+            Set-Bar 58; Pump
             Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
             $srcRoot = $stage
             if (-not (Get-ChildItem -LiteralPath $srcRoot -File -Filter 'victory*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1)) {
@@ -8069,11 +8353,6 @@ function Install-BogdyBuild($b) {
                     Copy-Item -LiteralPath $_.FullName -Destination $target -Force
                 }
             }
-        } elseif ($exeAsset) {
-            $target = Join-Path $dest 'victory-amd.exe'
-            Invoke-DownloadWithProgress $exeAsset.browser_download_url $target $exeAsset.name (Get-AssetSha $exeAsset)
-        } else {
-            throw 'nessun asset ZIP o EXE nella release'
         }
 
         $exeFile = Get-ChildItem -LiteralPath $dest -Recurse -File -Filter 'victory*.exe' -ErrorAction SilentlyContinue |
@@ -8103,9 +8382,9 @@ function Install-BogdyBuild($b) {
     } finally {
         if ($zip) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
         if ($stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+        if ($partsDir) { Remove-Item -LiteralPath $partsDir -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
-
 
 function Get-VodkaRuntimeMissingFiles($b) {
     $repo = Get-RepoPath $b
@@ -9177,6 +9456,7 @@ $ui.BtnNavCustom.Add_Click({ Show-Page 'custom'; Update-CustomList })
 $ui.BtnNavLaunch.Add_Click({ Show-Page 'launch'; Refresh-LaunchOptions })
 $ui.BtnNavOptimize.Add_Click({ Show-Page 'optimize'; Refresh-OptimizePage })
 $ui.BtnNavMods.Add_Click({ Show-Page 'mods'; Refresh-ModsPage })
+$ui.BtnNavOverlay.Add_Click({ Show-Page 'overlay'; Update-Status })
 $ui.BtnNavSaves.Add_Click({ Show-Page 'saves' })
 $ui.BtnNavUpdates.Add_Click({ Show-Page 'updates' })
 $ui.BtnNavPipes.Add_Click({ Show-Page 'pipes' })
@@ -9302,6 +9582,46 @@ if ($ui.CmbTelemetryScale) {
         $scaleList = @(0.8, 1.0, 1.25, 1.5)
         if ($ui.CmbTelemetryScale.SelectedIndex -ge 0 -and $ui.CmbTelemetryScale.SelectedIndex -lt $scaleList.Count) {
             $script:cfg | Add-Member -NotePropertyName telemetryScale -NotePropertyValue $scaleList[$ui.CmbTelemetryScale.SelectedIndex] -Force
+            Save-Config
+            Write-TelemetryLayout
+        }
+    })
+}
+if ($ui.ChkTelemetry) {
+    $ui.ChkTelemetry.Add_Click({
+        $enabled = [bool]$ui.ChkTelemetry.IsChecked
+        $script:cfg | Add-Member -NotePropertyName telemetryEnabled -NotePropertyValue $enabled -Force
+        Save-Config
+        Write-TelemetryLayout
+        $b = Get-Build
+        if ($enabled -and $b -and (Get-Process -Name $b.process -ErrorAction SilentlyContinue)) {
+            try { Start-TelemetryOverlay $b } catch { }
+        }
+    })
+}
+if ($ui.ChkSpeedometer) {
+    $ui.ChkSpeedometer.Add_Click({
+        $enabled = [bool]$ui.ChkSpeedometer.IsChecked
+        $script:cfg | Add-Member -NotePropertyName speedometerEnabled -NotePropertyValue $enabled -Force
+        Save-Config
+        Write-TelemetryLayout
+        $b = Get-Build
+        if ($enabled -and $b) {
+            if (-not [bool]$b.modMenu) {
+                Show-Notification (T 'app.title') (T 'overlay.speedNeedMod') 'warning' 8
+            }
+            if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
+                try { Start-TelemetryOverlay $b } catch { }
+            }
+        }
+    })
+}
+if ($ui.CmbSpeedUnit) {
+    $ui.CmbSpeedUnit.Add_SelectionChanged({
+        if ($script:suppressComboEvents) { return }
+        $speedUnits = @('kmh', 'mph')
+        if ($ui.CmbSpeedUnit.SelectedIndex -ge 0 -and $ui.CmbSpeedUnit.SelectedIndex -lt $speedUnits.Count) {
+            $script:cfg | Add-Member -NotePropertyName speedometerUnit -NotePropertyValue $speedUnits[$ui.CmbSpeedUnit.SelectedIndex] -Force
             Save-Config
             Write-TelemetryLayout
         }

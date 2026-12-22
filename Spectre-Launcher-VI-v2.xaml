@@ -412,6 +412,7 @@
 
             <TextBlock Style="{StaticResource NavGroup}" Tag="nav.group.content" Text="CONTENUTI"/>
             <Button x:Name="BtnNavMods" Style="{StaticResource Nav}" Tag="nav.mods" Content="Mods"/>
+            <Button x:Name="BtnNavOverlay" Style="{StaticResource Nav}" Tag="nav.overlay" Content="Overlay"/>
             <Button x:Name="BtnNavSaves" Style="{StaticResource Nav}" Tag="nav.saves" Content="Salvataggi"/>
             <Button x:Name="BtnNavUpdates" Style="{StaticResource Nav}" Tag="nav.updates" Content="Aggiornamenti"/>
 
@@ -699,6 +700,43 @@
               <TextBlock Style="{StaticResource Desc}" Tag="launcher.manualUpdateDesc" Text=""/>
             </StackPanel>
 
+            <StackPanel x:Name="PageOverlay" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Section}" Tag="overlay.title" Text="Overlay e HUD"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="overlay.subtitle" Text=""/>
+              <Border Style="{StaticResource Card}" Margin="0,4,0,12">
+                <StackPanel>
+                  <TextBlock Tag="overlay.telemetryTitle" Text="Telemetria" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="13" FontWeight="Bold"/>
+                  <CheckBox x:Name="ChkTelemetry" Style="{StaticResource Toggle}" Tag="settings.telemetry" Content="Telemetria F8" Margin="0,6,0,4"/>
+                  <TextBlock Style="{StaticResource Desc}" Tag="settings.telemetryDesc" Text="" Margin="0,0,0,10"/>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Tag="settings.telemetryPos" Text="Posizione:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="CmbTelemetryPos" Style="{StaticResource Combo}" Width="170" Margin="0,0,18,0"/>
+                    <TextBlock Tag="settings.telemetryScale" Text="Scala:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="CmbTelemetryScale" Style="{StaticResource Combo}" Width="100"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                  <TextBlock Tag="overlay.modMenuTitle" Text="Mod menu" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="13" FontWeight="Bold"/>
+                  <CheckBox x:Name="ChkModMenu" Style="{StaticResource Toggle}" Tag="settings.modMenu" Content="Mod menu (sperimentale)" Margin="0,6,0,4"/>
+                  <TextBlock Style="{StaticResource Desc}" Tag="settings.modMenuDesc" Text="" Margin="0,0,0,6"/>
+                  <TextBlock x:Name="TxtModMenuStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="10.5" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                  <TextBlock Tag="overlay.speedTitle" Text="Tachimetro" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="13" FontWeight="Bold"/>
+                  <CheckBox x:Name="ChkSpeedometer" Style="{StaticResource Toggle}" Tag="overlay.speed" Content="Mostra tachimetro in auto" Margin="0,6,0,4"/>
+                  <TextBlock Style="{StaticResource Desc}" Tag="overlay.speedDesc" Text="" Margin="0,0,0,10"/>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Tag="overlay.speedUnit" Text="Unità:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="CmbSpeedUnit" Style="{StaticResource Combo}" Width="110"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
             <StackPanel x:Name="PageSettings" Visibility="Collapsed">
               <TextBlock Style="{StaticResource Section}" Tag="settings.title" Text="Impostazioni launcher"/>
               <TextBlock Style="{StaticResource Desc}" Tag="settings.subtitle" Text=""/>
@@ -716,17 +754,6 @@
                 <Button x:Name="BtnClearBcpack" Style="{StaticResource Btn}" Tag="settings.clearBcpack" Content="Rimuovi"/>
               </StackPanel>
               <TextBlock Style="{StaticResource Desc}" Tag="settings.bcpackDesc" Text="" Margin="0,6,0,12"/>
-              <CheckBox x:Name="ChkTelemetry" Style="{StaticResource Toggle}" Tag="settings.telemetry" Content="Telemetria F8" Margin="0,0,0,4"/>
-              <TextBlock Style="{StaticResource Desc}" Tag="settings.telemetryDesc" Text="" Margin="0,0,0,12"/>
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                <TextBlock Tag="settings.telemetryPos" Text="Posizione:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="CmbTelemetryPos" Style="{StaticResource Combo}" Width="170" Margin="0,0,18,0"/>
-                <TextBlock Tag="settings.telemetryScale" Text="Scala:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="CmbTelemetryScale" Style="{StaticResource Combo}" Width="100"/>
-              </StackPanel>
-              <CheckBox x:Name="ChkModMenu" Style="{StaticResource Toggle}" Tag="settings.modMenu" Content="Mod menu (sperimentale)" Margin="0,0,0,4"/>
-              <TextBlock Style="{StaticResource Desc}" Tag="settings.modMenuDesc" Text="" Margin="0,0,0,6"/>
-              <TextBlock x:Name="TxtModMenuStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,12"/>
               <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                 <TextBlock x:Name="TxtSettingsInfo" Foreground="#CFCBE6" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"/>
               </Border>

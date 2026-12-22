@@ -4,7 +4,11 @@ param(
     [string]$LogPath = '',
     [string]$Position = 'bottom-right',
     [double]$Scale = 1.0,
-    [switch]$Extended
+    [switch]$Extended,
+    [string]$SpeedPath = '',
+    [int]$TelemetryEnabled = 1,
+    [int]$Speedometer = 0,
+    [string]$SpeedUnit = 'kmh'
 )
 $ErrorActionPreference = 'SilentlyContinue'
 $log = Join-Path $env:TEMP 'spectre-telemetry.log'
@@ -41,7 +45,7 @@ public class SpectreTelemetry
     const uint VK_F8 = 0x77;
     static readonly bool DebugOn = Environment.GetEnvironmentVariable("SPECTRE_TELEMETRY_DEBUG") == "1";
 
-    public static void Run(string procName, string settingsPath, string logPath, string position, double scale, bool extended)
+    public static void Run(string procName, string settingsPath, string logPath, string position, double scale, bool extended, string speedPath, bool telemetryEnabled, bool speedometer, string speedUnit)
     {
         bool created;
         using (var mutex = new Mutex(true, "Local\\SpectreTelemetryVI", out created))
@@ -51,7 +55,7 @@ public class SpectreTelemetry
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new Overlay(procName, settingsPath, logPath, position, scale, extended));
+                Application.Run(new Overlay(procName, settingsPath, logPath, position, scale, extended, speedPath, telemetryEnabled, speedometer, speedUnit));
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.IsBackground = true;
@@ -73,6 +77,11 @@ public class SpectreTelemetry
         Font subFont;
         Font extFont;
         readonly string layoutPath;
+        readonly string speedPath;
+        bool telemetryEnabled;
+        bool lastSpeedometerEnabled;
+        string lastSpeedUnit;
+        SpeedoForm speedForm;
         string lastPos;
         double lastScale;
         volatile bool extended;
@@ -98,12 +107,16 @@ public class SpectreTelemetry
         int seen;
         int hotkey;
 
-        public Overlay(string procName, string settingsPath, string logPath, string position, double scale, bool extended)
+        public Overlay(string procName, string settingsPath, string logPath, string position, double scale, bool extended, string speedPath, bool telemetryEnabled, bool speedometer, string speedUnit)
         {
             this.procName = procName;
             this.settingsPath = settingsPath;
             this.logPath = logPath;
             this.extended = extended;
+            this.speedPath = speedPath ?? "";
+            this.telemetryEnabled = telemetryEnabled;
+            this.lastSpeedometerEnabled = speedometer;
+            this.lastSpeedUnit = string.Equals(speedUnit, "mph", StringComparison.OrdinalIgnoreCase) ? "mph" : "kmh";
             this.layoutPath = Path.Combine(Path.GetTempPath(), "spectre-telemetry-overlay.txt");
             this.lastPos = (position ?? "bottom-right").ToLowerInvariant();
             this.lastScale = scale <= 0 ? 1.0 : scale;
@@ -116,6 +129,10 @@ public class SpectreTelemetry
             AutoScaleMode = AutoScaleMode.None;
             Opacity = 0.72;
             ApplyLayout(this.lastPos, this.lastScale);
+            if (!string.IsNullOrEmpty(this.speedPath))
+            {
+                speedForm = new SpeedoForm(procName, this.speedPath, speedometer, this.lastSpeedUnit, this.lastScale, () => gameForeground, () => { try { UpdateVisibility(); } catch { } });
+            }
             hotkeyTimer = new System.Windows.Forms.Timer();
             hotkeyTimer.Interval = 260;
             hotkeyTimer.Tick += (s, e) =>
@@ -208,6 +225,12 @@ public class SpectreTelemetry
             Invalidate();
         }
 
+        static bool IsTruthy(string raw)
+        {
+            string v = (raw ?? "").Trim().ToLowerInvariant();
+            return v == "1" || v == "true" || v == "on" || v == "yes";
+        }
+
         void ReloadLayout()
         {
             try
@@ -215,6 +238,9 @@ public class SpectreTelemetry
                 if (!File.Exists(layoutPath)) return;
                 string pos = lastPos;
                 double sc = lastScale;
+                bool tel = telemetryEnabled;
+                bool sp = lastSpeedometerEnabled;
+                string spUnit = lastSpeedUnit;
                 foreach (var line in File.ReadAllLines(layoutPath))
                 {
                     var t = line.Trim();
@@ -224,13 +250,32 @@ public class SpectreTelemetry
                         double v;
                         if (double.TryParse(t.Substring(6).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v)) sc = v;
                     }
+                    else if (t.StartsWith("telemetry=", StringComparison.OrdinalIgnoreCase)) tel = IsTruthy(t.Substring(10));
+                    else if (t.StartsWith("speedometer=", StringComparison.OrdinalIgnoreCase)) sp = IsTruthy(t.Substring(12));
+                    else if (t.StartsWith("speedunit=", StringComparison.OrdinalIgnoreCase)) spUnit = t.Substring(10).Trim();
                 }
                 if (string.IsNullOrEmpty(pos)) pos = lastPos;
-                if (!string.Equals(pos, lastPos, StringComparison.OrdinalIgnoreCase) || Math.Abs(sc - lastScale) > 0.001)
+                if (string.IsNullOrEmpty(spUnit)) spUnit = lastSpeedUnit;
+                spUnit = string.Equals(spUnit, "mph", StringComparison.OrdinalIgnoreCase) ? "mph" : "kmh";
+                bool layoutChanged = !string.Equals(pos, lastPos, StringComparison.OrdinalIgnoreCase) || Math.Abs(sc - lastScale) > 0.001 || sp != lastSpeedometerEnabled;
+                bool otherChanged = tel != telemetryEnabled || sp != lastSpeedometerEnabled || !string.Equals(spUnit, lastSpeedUnit, StringComparison.OrdinalIgnoreCase);
+                if (otherChanged)
+                {
+                    telemetryEnabled = tel;
+                    lastSpeedUnit = spUnit;
+                    UpdateVisibility();
+                }
+                if (layoutChanged)
                 {
                     lastPos = pos;
                     lastScale = sc;
+                    lastSpeedometerEnabled = sp;
                     ApplyLayout(pos, sc);
+                    if (speedForm != null) speedForm.Configure(lastSpeedometerEnabled, lastSpeedUnit, sc);
+                }
+                else if (otherChanged && speedForm != null)
+                {
+                    speedForm.Configure(lastSpeedometerEnabled, lastSpeedUnit, lastScale);
                 }
             }
             catch { }
@@ -263,6 +308,8 @@ public class SpectreTelemetry
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            if (!telemetryEnabled) { try { Visible = false; } catch { } }
+            if (speedForm != null) speedForm.StartMonitoring();
             var sampler = new Thread(SampleLoop);
             sampler.IsBackground = true;
             sampler.Start();
@@ -272,6 +319,7 @@ public class SpectreTelemetry
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             closeRequested = true;
+            try { if (speedForm != null) { speedForm.StopMonitoring(); speedForm.Close(); speedForm.Dispose(); } } catch { }
             try { if (hotkey == 1) UnregisterHotKey(Handle, 1); } catch { }
             try { timer.Stop(); timer.Dispose(); } catch { }
             try { hotkeyTimer.Stop(); hotkeyTimer.Dispose(); } catch { }
@@ -311,7 +359,11 @@ public class SpectreTelemetry
         {
             try
             {
-                bool show = userVisible && gameForeground;
+                // While the in-vehicle speedometer is on screen, keep the telemetry bar hidden.
+                // Hide both overlays during cutscenes / cinematic camera.
+                bool speedShowing = speedForm != null && speedForm.IsShowing;
+                bool cutHide = speedForm != null && speedForm.InCutscene;
+                bool show = telemetryEnabled && userVisible && gameForeground && !speedShowing && !cutHide;
                 if (Visible != show) { Visible = show; }
             }
             catch { }
@@ -677,6 +729,978 @@ public class SpectreTelemetry
             }
         }
     }
+
+    class SpeedoForm : Form
+    {
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        readonly string procName;
+        readonly string speedPath;
+        readonly Func<bool> gameActive;
+        readonly Action visibilityChanged;
+        readonly System.Windows.Forms.Timer timer;
+        readonly Regex inCarRe = new Regex("\"inCar\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex speedRe = new Regex("\"speed\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex gearRe = new Regex("\"gear\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex rpmRe = new Regex("\"rpm\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex kindRe = new Regex("\"kind\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex gpsRe = new Regex("\"gps\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex altRe = new Regex("\"alt\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex hdgRe = new Regex("\"hdg\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex fuelRe = new Regex("\"fuel\"\\s*:\\s*(-?[0-9]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex engRe = new Regex("\"eng\"\\s*:\\s*(-?[0-9]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex engOnRe = new Regex("\"engOn\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex tempRe = new Regex("\"temp\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex timeRe = new Regex("\"time\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex odoRe = new Regex("\"odo\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex cutRe = new Regex("\"cut\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        volatile bool inCutscene;
+        bool enabled;
+        string unit;
+        double scale;
+        Font bigFont;
+        Font unitFont;
+        Font gearFont;
+        Font gearSmallFont;
+        Font badgeFont;
+        Font smallFont;
+        Font tinyFont;
+        Font dialFont;
+        Font headingFont;
+        Font compassFont;
+        Font altFont;
+        int shownValue = -1;
+        string shownUnit;
+        string shownGear = "-";
+        int shownRpm = 0;
+        string shownKind = "car";
+        int shownGps = -1;
+        int shownAlt = 0;
+        int shownHdg = 0;
+        int shownFuel = -1;
+        int shownEng = -1;
+        bool shownEngOn = false;
+        int shownTempHalf = -198;
+        string shownTime = "";
+        int shownOdoDeci = 0;
+        double needleRpm = 0.0;
+        int flashTick = 0;
+        bool dirty;
+        bool started;
+        string lastDebug = "";
+
+        static void SpeedoDebug(string msg)
+        {
+            if (!DebugOn) return;
+            try
+            {
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "spectre-telemetry-speed.log"),
+                    DateTime.Now.ToString("HH:mm:ss.fff") + " " + msg + Environment.NewLine);
+            }
+            catch { }
+        }
+
+        public SpeedoForm(string procName, string speedPath, bool enabled, string unit, double scale, Func<bool> gameActive, Action visibilityChanged)
+        {
+            this.procName = procName ?? "";
+            this.speedPath = speedPath ?? "";
+            this.gameActive = gameActive;
+            this.visibilityChanged = visibilityChanged;
+            this.enabled = enabled;
+            this.unit = NormalizeUnit(unit);
+            this.shownUnit = this.unit;
+            this.scale = scale <= 0 ? 1.0 : scale;
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            ShowInTaskbar = false;
+            TopMost = true;
+            BackColor = Color.FromArgb(10, 14, 24);
+            DoubleBuffered = true;
+            AutoScaleMode = AutoScaleMode.None;
+            Opacity = 0.88;
+            Visible = false;
+            ApplyGeometry();
+            timer = new System.Windows.Forms.Timer();
+            timer.Interval = 100;
+            timer.Tick += (s, e) => { SpeedoTick(); };
+        }
+
+        public bool IsShowing
+        {
+            get { return Visible; }
+        }
+
+        public bool InCutscene
+        {
+            get { return inCutscene; }
+        }
+
+        static string NormalizeUnit(string value)
+        {
+            return string.Equals(value, "mph", StringComparison.OrdinalIgnoreCase) ? "mph" : "kmh";
+        }
+
+        static string NormalizeKind(string value)
+        {
+            string k = (value ?? "").Trim().ToLowerInvariant();
+            if (k == "moto" || k == "air" || k == "boat" || k == "jetski" || k == "car") return k;
+            return "car";
+        }
+
+        static Color AccentFor(string kind)
+        {
+            if (kind == "moto") return Color.FromArgb(255, 138, 61);
+            if (kind == "air") return Color.FromArgb(79, 195, 247);
+            if (kind == "boat") return Color.FromArgb(45, 212, 191);
+            if (kind == "jetski") return Color.FromArgb(163, 230, 53);
+            return Color.FromArgb(255, 61, 139);
+        }
+
+        static double RpmScaleFor(string kind)
+        {
+            if (kind == "moto") return 8200.0;
+            if (kind == "boat") return 6800.0;
+            if (kind == "jetski") return 8000.0;
+            if (kind == "air") return 7600.0;
+            return 8000.0;
+        }
+
+        protected override bool ShowWithoutActivation
+        {
+            get { return true; }
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                // click-through, layered, toolwindow, never activate (does not steal focus from the game)
+                cp.ExStyle |= 0x20 | 0x80000 | 0x80 | 0x08000000;
+                return cp;
+            }
+        }
+
+        void DisposeFonts()
+        {
+            try { if (bigFont != null) bigFont.Dispose(); } catch { }
+            try { if (unitFont != null) unitFont.Dispose(); } catch { }
+            try { if (gearFont != null) gearFont.Dispose(); } catch { }
+            try { if (gearSmallFont != null) gearSmallFont.Dispose(); } catch { }
+            try { if (badgeFont != null) badgeFont.Dispose(); } catch { }
+            try { if (smallFont != null) smallFont.Dispose(); } catch { }
+            try { if (tinyFont != null) tinyFont.Dispose(); } catch { }
+            try { if (dialFont != null) dialFont.Dispose(); } catch { }
+            try { if (headingFont != null) headingFont.Dispose(); } catch { }
+            try { if (compassFont != null) compassFont.Dispose(); } catch { }
+            try { if (altFont != null) altFont.Dispose(); } catch { }
+            bigFont = null;
+            unitFont = null;
+            gearFont = null;
+            gearSmallFont = null;
+            badgeFont = null;
+            smallFont = null;
+            tinyFont = null;
+            dialFont = null;
+            headingFont = null;
+            compassFont = null;
+            altFont = null;
+        }
+
+        static GraphicsPath RoundedPath(Rectangle bounds, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = Math.Max(1, radius * 2);
+            if (d > bounds.Width) d = bounds.Width;
+            if (d > bounds.Height) d = bounds.Height;
+            path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+            path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+            path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+            path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        void ApplyGeometry()
+        {
+            double sc = scale;
+            if (sc <= 0) sc = 1.0;
+            if (sc < 0.6) sc = 0.6;
+            if (sc > 2.0) sc = 2.0;
+            scale = sc;
+            DisposeFonts();
+            float s = (float)scale;
+            string kind = NormalizeKind(shownKind);
+            bool car = kind == "car";
+            bigFont = new Font(car ? "Consolas" : "Segoe UI", (car ? 30f : 26f) * s, FontStyle.Bold, GraphicsUnit.Point);
+            unitFont = new Font("Segoe UI", (car ? 10f : 9f) * s, FontStyle.Bold, GraphicsUnit.Point);
+            gearFont = new Font(car ? "Consolas" : "Segoe UI", (car ? 20f : 26f) * s, FontStyle.Bold, GraphicsUnit.Point);
+            gearSmallFont = new Font("Segoe UI", 15f * s, FontStyle.Bold, GraphicsUnit.Point);
+            badgeFont = new Font("Segoe UI", 10f * s, FontStyle.Bold, GraphicsUnit.Point);
+            smallFont = new Font(car ? "Consolas" : "Segoe UI", (car ? 8.6f : 8.2f) * s, FontStyle.Bold, GraphicsUnit.Point);
+            tinyFont = new Font("Segoe UI", 7f * s, FontStyle.Bold, GraphicsUnit.Point);
+            dialFont = new Font("Segoe UI", 7.5f * s, FontStyle.Bold, GraphicsUnit.Point);
+            headingFont = new Font("Segoe UI", 9.5f * s, FontStyle.Bold, GraphicsUnit.Point);
+            compassFont = new Font("Segoe UI", 17f * s, FontStyle.Bold, GraphicsUnit.Point);
+            altFont = new Font("Segoe UI", 14f * s, FontStyle.Bold, GraphicsUnit.Point);
+            float bw = 360f;
+            float bh = 112f;
+            if (kind == "moto" || kind == "jetski") { bw = 240f; bh = 112f; }
+            else if (kind == "air") { bw = 244f; bh = 122f; }
+            else if (kind == "boat") { bw = 244f; bh = 116f; }
+            Width = (int)Math.Ceiling(bw * scale);
+            Height = (int)Math.Ceiling(bh * scale);
+            var area = Screen.PrimaryScreen.WorkingArea;
+            if (car)
+            {
+                // Car dashboard sits at the bottom-centre and stays semi-transparent so it does not cover the HUD.
+                Left = area.Left + (area.Width - Width) / 2;
+                Top = area.Bottom - Height - (int)(26 * scale);
+                Opacity = 0.80;
+            }
+            else
+            {
+                Left = area.Right - Width - (int)(18 * scale);
+                // Keep the bottom-right corner clear for the in-game HUD (character avatars/portraits).
+                Top = area.Bottom - Height - (int)(150 * scale);
+                Opacity = 0.86;
+            }
+            try
+            {
+                int radius = Math.Max(8, (int)((car ? 16 : 18) * scale));
+                GraphicsPath path = RoundedPath(new Rectangle(0, 0, Width, Height), radius);
+                using (path)
+                {
+                    var old = Region;
+                    Region = new Region(path);
+                    if (old != null) old.Dispose();
+                }
+            }
+            catch { }
+        }
+
+        public void StartMonitoring()
+        {
+            if (started) return;
+            started = true;
+            timer.Start();
+            SpeedoTick();
+        }
+
+        public void StopMonitoring()
+        {
+            try { timer.Stop(); timer.Dispose(); } catch { }
+            started = false;
+        }
+
+        public void Configure(bool isEnabled, string newUnit, double newScale)
+        {
+            if (newScale <= 0) newScale = 1.0;
+            string norm = NormalizeUnit(newUnit);
+            if (norm != unit) { unit = norm; dirty = true; }
+            enabled = isEnabled;
+            if (Math.Abs(newScale - scale) > 0.001)
+            {
+                scale = newScale;
+                ApplyGeometry();
+                dirty = true;
+            }
+            bool wasVisible = Visible;
+            if (!enabled) HideNow();
+            if (wasVisible != Visible && visibilityChanged != null) { try { visibilityChanged(); } catch { } }
+        }
+
+        void HideNow()
+        {
+            shownValue = -1;
+            needleRpm = 0.0;
+            if (Visible) Visible = false;
+        }
+
+        bool IsGameProcessForeground()
+        {
+            try
+            {
+                if (gameActive != null && !gameActive()) return false;
+                IntPtr h = GetForegroundWindow();
+                if (h == IntPtr.Zero) return false;
+                uint fgPid;
+                GetWindowThreadProcessId(h, out fgPid);
+                if (fgPid == 0) return false;
+                using (var p = Process.GetProcessById((int)fgPid))
+                {
+                    return string.Equals(p.ProcessName, procName, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch { return false; }
+        }
+
+        void SpeedoTick()
+        {
+            try
+            {
+                bool wasVisible = Visible;
+                bool wasCut = inCutscene;
+                bool cutParsed = false;
+                bool fg = IsGameProcessForeground();
+                bool shouldShow = enabled && !string.IsNullOrEmpty(speedPath) && fg;
+                int value = 0;
+                string gearOut = "-";
+                int rpmOut = 0;
+                string kindOut = "car";
+                int gpsOut = -1;
+                int altOut = 0;
+                int hdgOut = 0;
+                int fuelOut = -1;
+                int engOut = -1;
+                bool engOnOut = false;
+                int tempHalfOut = -198;
+                string timeOut = "";
+                int odoDeciOut = 0;
+                bool haveData = false;
+                bool fileExists = false;
+                bool fresh = false;
+                if (shouldShow)
+                {
+                    try
+                    {
+                        if (File.Exists(speedPath))
+                        {
+                            fileExists = true;
+                            DateTime mtime = File.GetLastWriteTimeUtc(speedPath);
+                            fresh = (DateTime.UtcNow - mtime).TotalSeconds <= 3.0;
+                            if (fresh)
+                            {
+                                string raw = "";
+                                using (var fs = new FileStream(speedPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                                using (var sr = new StreamReader(fs, Encoding.UTF8))
+                                {
+                                    raw = sr.ReadToEnd();
+                                }
+                                var mcut = cutRe.Match(raw ?? "");
+                                inCutscene = mcut.Success && string.Equals(mcut.Groups[1].Value, "true", StringComparison.OrdinalIgnoreCase);
+                                cutParsed = true;
+                                var mc = inCarRe.Match(raw ?? "");
+                                var ms = speedRe.Match(raw ?? "");
+                                if (mc.Success && ms.Success)
+                                {
+                                    bool inCar = string.Equals(mc.Groups[1].Value, "true", StringComparison.OrdinalIgnoreCase);
+                                    double mps = 0;
+                                    double.TryParse(ms.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out mps);
+                                    if (inCar && mps >= 0 && !inCutscene)
+                                    {
+                                        double converted = unit == "mph" ? mps * 2.2369362920544 : mps * 3.6;
+                                        value = (int)Math.Round(converted);
+                                        if (value < 0) value = 0;
+                                        if (value > 999) value = 999;
+                                        var mg = gearRe.Match(raw ?? "");
+                                        if (mg.Success)
+                                        {
+                                            string g = (mg.Groups[1].Value ?? "").Trim();
+                                            if (g.Length >= 1 && g.Length <= 2) gearOut = g.ToUpperInvariant();
+                                        }
+                                        var mr = rpmRe.Match(raw ?? "");
+                                        if (mr.Success)
+                                        {
+                                            double rpmVal = 0;
+                                            double.TryParse(mr.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out rpmVal);
+                                            if (rpmVal > 0) rpmOut = (int)Math.Round(rpmVal);
+                                            if (rpmOut > 9999) rpmOut = 9999;
+                                        }
+                                        var mk = kindRe.Match(raw ?? "");
+                                        if (mk.Success) kindOut = NormalizeKind(mk.Groups[1].Value);
+                                        var mgp = gpsRe.Match(raw ?? "");
+                                        if (mgp.Success)
+                                        {
+                                            double gpsVal = -1;
+                                            double.TryParse(mgp.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out gpsVal);
+                                            if (gpsVal >= 0) gpsOut = (int)Math.Round(gpsVal);
+                                            if (gpsOut > 99999999) gpsOut = 99999999;
+                                        }
+                                        var ma = altRe.Match(raw ?? "");
+                                        if (ma.Success)
+                                        {
+                                            double av = 0;
+                                            double.TryParse(ma.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out av);
+                                            if (av > -1000 && av < 100000) altOut = (int)Math.Round(av);
+                                        }
+                                        var mh = hdgRe.Match(raw ?? "");
+                                        if (mh.Success)
+                                        {
+                                            double hv = 0;
+                                            double.TryParse(mh.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out hv);
+                                            hdgOut = (((int)Math.Round(hv) % 360) + 360) % 360;
+                                        }
+                                        var mfl = fuelRe.Match(raw ?? "");
+                                        if (mfl.Success)
+                                        {
+                                            int fv = -1;
+                                            int.TryParse(mfl.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out fv);
+                                            fuelOut = fv < 0 ? -1 : Math.Min(100, fv);
+                                        }
+                                        var men = engRe.Match(raw ?? "");
+                                        if (men.Success)
+                                        {
+                                            int ev = -1;
+                                            int.TryParse(men.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out ev);
+                                            engOut = ev < 0 ? -1 : Math.Min(100, ev);
+                                        }
+                                        var meo = engOnRe.Match(raw ?? "");
+                                        if (meo.Success) engOnOut = string.Equals(meo.Groups[1].Value, "true", StringComparison.OrdinalIgnoreCase);
+                                        var mtp = tempRe.Match(raw ?? "");
+                                        if (mtp.Success)
+                                        {
+                                            double tv = -99;
+                                            double.TryParse(mtp.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out tv);
+                                            if (tv > -90 && tv < 80) tempHalfOut = (int)Math.Round(tv * 2.0);
+                                        }
+                                        var mti = timeRe.Match(raw ?? "");
+                                        if (mti.Success)
+                                        {
+                                            string tv2 = (mti.Groups[1].Value ?? "").Trim();
+                                            if (tv2.Length >= 4 && tv2.Length <= 5) timeOut = tv2;
+                                        }
+                                        var mod = odoRe.Match(raw ?? "");
+                                        if (mod.Success)
+                                        {
+                                            double ov = 0;
+                                            double.TryParse(mod.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out ov);
+                                            if (ov >= 0) odoDeciOut = (int)Math.Round(ov * 10.0);
+                                        }
+                                        haveData = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch { }
+                }
+                if (!cutParsed) inCutscene = false;
+                shouldShow = shouldShow && haveData;
+                if (shouldShow)
+                {
+                    bool geometryChanged = !string.Equals(shownKind, kindOut, StringComparison.Ordinal);
+                    bool changed = geometryChanged || shownValue != value || !string.Equals(shownUnit, unit, StringComparison.OrdinalIgnoreCase) || !string.Equals(shownGear, gearOut, StringComparison.Ordinal) || shownRpm != rpmOut || shownGps != gpsOut || shownAlt != altOut || shownHdg != hdgOut || shownFuel != fuelOut || shownEng != engOut || shownEngOn != engOnOut || shownTempHalf != tempHalfOut || !string.Equals(shownTime, timeOut, StringComparison.Ordinal) || shownOdoDeci != odoDeciOut;
+                    shownValue = value;
+                    shownUnit = unit;
+                    shownGear = gearOut;
+                    shownRpm = rpmOut;
+                    shownGps = gpsOut;
+                    shownAlt = altOut;
+                    shownHdg = hdgOut;
+                    shownFuel = fuelOut;
+                    shownEng = engOut;
+                    shownEngOn = engOnOut;
+                    shownTempHalf = tempHalfOut;
+                    shownTime = timeOut;
+                    shownOdoDeci = odoDeciOut;
+                    if (geometryChanged)
+                    {
+                        shownKind = kindOut;
+                        ApplyGeometry();
+                        needleRpm = rpmOut;
+                        changed = true;
+                    }
+                    bool becameVisible = !Visible;
+                    if (becameVisible)
+                    {
+                        needleRpm = rpmOut;
+                    }
+                    else
+                    {
+                        double target = rpmOut;
+                        double diff = target - needleRpm;
+                        if (Math.Abs(diff) <= 12.0) needleRpm = target;
+                        else needleRpm += diff * 0.42;
+                        if (Math.Abs(needleRpm - target) >= 6.0) changed = true;
+                    }
+                    flashTick++;
+                    if ((shownKind == "moto" || shownKind == "jetski") && shownRpm >= 0.94 * RpmScaleFor(shownKind)) changed = true;
+                    if (changed)
+                    {
+                        dirty = true;
+                    }
+                    if (!Visible) Visible = true;
+                    if (dirty) { dirty = false; Invalidate(); }
+                }
+                else
+                {
+                    HideNow();
+                }
+                string dbg = "enabled=" + enabled + " fg=" + fg + " file=" + fileExists + " fresh=" + fresh + " data=" + haveData + " value=" + value + " gear=" + gearOut + " rpm=" + rpmOut + " kind=" + kindOut + " gps=" + gpsOut + " alt=" + altOut + " hdg=" + hdgOut + " fuel=" + fuelOut + " eng=" + engOut + " on=" + engOnOut + " tempHalf=" + tempHalfOut + " time=" + timeOut + " odoDeci=" + odoDeciOut + " show=" + shouldShow + " visible=" + Visible + " unit=" + unit + " scale=" + scale;
+                if (dbg != lastDebug) { lastDebug = dbg; SpeedoDebug(dbg); }
+                if ((wasVisible != Visible || wasCut != inCutscene) && visibilityChanged != null) { try { visibilityChanged(); } catch { } }
+            }
+            catch (Exception ex) { SpeedoDebug("error " + ex.Message); }
+        }
+
+        static Color RpmColor(int rpm, int maxRpm, Color accent)
+        {
+            double frac = maxRpm > 0 ? (double)rpm / maxRpm : 0.0;
+            if (frac >= 0.93) return Color.FromArgb(255, 92, 92);
+            if (frac >= 0.86) return Color.FromArgb(255, 177, 92);
+            return accent;
+        }
+
+        static PointF Polar(PointF c, float r, double deg)
+        {
+            double rad = deg * Math.PI / 180.0;
+            return new PointF(c.X + (float)Math.Cos(rad) * r, c.Y + (float)Math.Sin(rad) * r);
+        }
+
+        static string CompassLetter(int deg)
+        {
+            string[] dirs = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+            int d = ((deg % 360) + 360) % 360;
+            int idx = (int)Math.Round(d / 45.0) % 8;
+            if (idx < 0) idx += 8;
+            return dirs[idx];
+        }
+
+        static string HeadingText(int deg)
+        {
+            int d = ((deg % 360) + 360) % 360;
+            return d.ToString("000", CultureInfo.InvariantCulture) + "\u00B0 " + CompassLetter(d);
+        }
+
+        static string FormatGps(int meters, string unit)
+        {
+            if (meters < 0) return "";
+            if (unit == "mph")
+            {
+                double miles = meters / 1609.344;
+                if (miles >= 10.0) return miles.ToString("0", CultureInfo.InvariantCulture) + " mi";
+                if (miles >= 0.1) return miles.ToString("0.0", CultureInfo.InvariantCulture) + " mi";
+                return ((int)Math.Round(meters * 3.28084)).ToString(CultureInfo.InvariantCulture) + " ft";
+            }
+            if (meters >= 10000) return (meters / 1000.0).ToString("0", CultureInfo.InvariantCulture) + " km";
+            if (meters >= 1000) return (meters / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " km";
+            return meters.ToString(CultureInfo.InvariantCulture) + " m";
+        }
+
+        static string FormatAlt(int meters, string unit)
+        {
+            if (unit == "mph") return ((int)Math.Round(meters * 3.28084)).ToString(CultureInfo.InvariantCulture) + " ft";
+            return meters.ToString(CultureInfo.InvariantCulture) + " m";
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            float s = (float)scale;
+            string kind = NormalizeKind(shownKind);
+            Color accent = AccentFor(kind);
+            if (kind == "car") DrawCarDash(g, s, accent);
+            else if (kind == "moto" || kind == "jetski") DrawStripDash(g, s, accent, kind == "jetski");
+            else if (kind == "air") DrawAirDash(g, s, accent);
+            else DrawBoatDash(g, s, accent);
+        }
+
+        void FillPanel(Graphics g, RectangleF rect, int radius, Color accent)
+        {
+            using (var path = RoundedPath(Rectangle.Round(rect), radius))
+            {
+                Color top = Color.FromArgb(Math.Min(255, 14 + accent.R / 14), Math.Min(255, 20 + accent.G / 14), Math.Min(255, 34 + accent.B / 14));
+                using (var bg = new LinearGradientBrush(rect, top, Color.FromArgb(8, 12, 21), LinearGradientMode.Vertical))
+                {
+                    g.FillPath(bg, path);
+                }
+                using (var border = new Pen(Color.FromArgb(110, accent.R, accent.G, accent.B), Math.Max(1f, (float)(1.2 * scale))))
+                {
+                    g.DrawPath(border, path);
+                }
+            }
+        }
+
+        void DrawCarDash(Graphics g, float s, Color accent)
+        {
+            FillPanel(g, new RectangleF(0, 0, Width, Height), (int)Math.Max(8, 16 * scale), accent);
+            using (var white = new SolidBrush(Color.FromArgb(244, 248, 255)))
+            using (var accentBrush = new SolidBrush(accent))
+            using (var muted = new SolidBrush(Color.FromArgb(198, 208, 226)))
+            using (var faint = new SolidBrush(Color.FromArgb(118, 214, 224, 240)))
+            using (var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfRight = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            {
+                // ---- Left column: fuel, engine state, odometer ----
+                float lx = 14f * s;
+                if (tinyFont != null)
+                {
+                    g.DrawString("BENZINA", tinyFont, accentBrush, new RectangleF(lx, 9f * s, 90f * s, 12f * s), sfLeft);
+                    g.DrawString("MOTORE", tinyFont, accentBrush, new RectangleF(lx, 37f * s, 90f * s, 12f * s), sfLeft);
+                    g.DrawString("PERCORSI", tinyFont, accentBrush, new RectangleF(lx, 73f * s, 90f * s, 12f * s), sfLeft);
+                }
+                RectangleF fuelBar = new RectangleF(lx, 22f * s, 58f * s, 6f * s);
+                using (var barBg = new SolidBrush(Color.FromArgb(44, 148, 163, 184)))
+                using (var bp = RoundedPath(Rectangle.Round(fuelBar), (int)Math.Max(2, 3 * scale)))
+                {
+                    g.FillPath(barBg, bp);
+                }
+                if (shownFuel >= 0)
+                {
+                    double ff = Math.Min(1.0, Math.Max(0.0, shownFuel / 100.0));
+                    if (ff > 0.005)
+                    {
+                        Color fc = shownFuel <= 15 ? Color.FromArgb(248, 90, 90) : (shownFuel <= 30 ? Color.FromArgb(251, 191, 36) : Color.FromArgb(74, 222, 128));
+                        RectangleF fill = new RectangleF(fuelBar.X, fuelBar.Y, (float)(fuelBar.Width * ff), fuelBar.Height);
+                        using (var fb = new SolidBrush(fc))
+                        using (var fp = RoundedPath(Rectangle.Round(fill), (int)Math.Max(2, 3 * scale)))
+                        {
+                            g.FillPath(fb, fp);
+                        }
+                    }
+                    if (smallFont != null) g.DrawString(shownFuel.ToString(CultureInfo.InvariantCulture) + "%", smallFont, white, new RectangleF(lx + 62f * s, 17f * s, 36f * s, 16f * s), sfLeft);
+                }
+                else if (smallFont != null)
+                {
+                    g.DrawString("--%", smallFont, muted, new RectangleF(lx + 62f * s, 17f * s, 36f * s, 16f * s), sfLeft);
+                }
+                if (smallFont != null)
+                {
+                    string engText;
+                    Color engColor = Color.FromArgb(226, 234, 246);
+                    if (!shownEngOn)
+                    {
+                        engText = "SPENTO";
+                        engColor = Color.FromArgb(150, 160, 178);
+                    }
+                    else if (shownEng >= 0)
+                    {
+                        if (shownEng >= 70)
+                        {
+                            engText = "OK " + shownEng.ToString(CultureInfo.InvariantCulture) + "%";
+                        }
+                        else if (shownEng >= 35)
+                        {
+                            engText = "DANNO " + shownEng.ToString(CultureInfo.InvariantCulture) + "%";
+                            engColor = Color.FromArgb(251, 191, 36);
+                        }
+                        else
+                        {
+                            engText = "CRITICO " + shownEng.ToString(CultureInfo.InvariantCulture) + "%";
+                            engColor = Color.FromArgb(248, 90, 90);
+                        }
+                    }
+                    else
+                    {
+                        engText = "OK";
+                    }
+                    using (var eb = new SolidBrush(engColor))
+                    {
+                        g.DrawString(engText, smallFont, eb, new RectangleF(lx, 50f * s, 94f * s, 16f * s), sfLeft);
+                    }
+                    double odoKm = shownOdoDeci / 10.0;
+                    string odoText = unit == "mph"
+                        ? (odoKm * 0.621371).ToString("0.0", CultureInfo.InvariantCulture) + " mi"
+                        : odoKm.ToString("0.0", CultureInfo.InvariantCulture) + " km";
+                    g.DrawString(odoText, smallFont, white, new RectangleF(lx, 86f * s, 94f * s, 16f * s), sfLeft);
+                }
+
+                // ---- Center column: speed, GPS, heading in transparency ----
+                string numberText = shownValue >= 0 ? shownValue.ToString(CultureInfo.InvariantCulture) : "0";
+                if (bigFont != null)
+                {
+                    g.DrawString(numberText, bigFont, white, new RectangleF(120f * s, 7f * s, 120f * s, 46f * s), sfCenter);
+                }
+                if (unitFont != null)
+                {
+                    g.DrawString(unit == "mph" ? "MPH" : "km/h", unitFont, accentBrush, new RectangleF(140f * s, 49f * s, 80f * s, 17f * s), sfCenter);
+                }
+                if (smallFont != null)
+                {
+                    if (shownGps >= 0)
+                    {
+                        g.DrawString("GPS " + FormatGps(shownGps, unit), smallFont, muted, new RectangleF(118f * s, 69f * s, 124f * s, 16f * s), sfCenter);
+                    }
+                    g.DrawString(HeadingText(shownHdg), smallFont, faint, new RectangleF(118f * s, 87f * s, 124f * s, 16f * s), sfCenter);
+                }
+
+                // ---- Right column: time, temperature, gear, RPM bar ----
+                if (tinyFont != null)
+                {
+                    g.DrawString("ORA", tinyFont, accentBrush, new RectangleF(254f * s, 9f * s, 40f * s, 12f * s), sfLeft);
+                    g.DrawString("TEMP", tinyFont, accentBrush, new RectangleF(254f * s, 25f * s, 40f * s, 12f * s), sfLeft);
+                    g.DrawString("RPM", tinyFont, accentBrush, new RectangleF(298f * s, 42f * s, 48f * s, 12f * s), sfLeft);
+                }
+                if (headingFont != null)
+                {
+                    string timeText = string.IsNullOrEmpty(shownTime) ? "--:--" : shownTime;
+                    g.DrawString(timeText, headingFont, white, new RectangleF(286f * s, 8f * s, 60f * s, 16f * s), sfRight);
+                }
+                if (smallFont != null)
+                {
+                    string tempText = "--";
+                    if (shownTempHalf > -180)
+                    {
+                        if (unit == "mph")
+                        {
+                            tempText = ((int)Math.Round(shownTempHalf / 2.0 * 9.0 / 5.0 + 32.0)).ToString(CultureInfo.InvariantCulture) + "\u00B0F";
+                        }
+                        else
+                        {
+                            tempText = ((int)Math.Round(shownTempHalf / 2.0)).ToString(CultureInfo.InvariantCulture) + "\u00B0C";
+                        }
+                    }
+                    g.DrawString(tempText, smallFont, white, new RectangleF(286f * s, 24f * s, 60f * s, 16f * s), sfRight);
+                }
+                RectangleF gearRect = new RectangleF(254f * s, 46f * s, 38f * s, 36f * s);
+                using (var gBg = new SolidBrush(Color.FromArgb(60, accent.R, accent.G, accent.B)))
+                using (var gBorder = new Pen(Color.FromArgb(210, accent.R, accent.G, accent.B), Math.Max(1f, 1.3f * s)))
+                using (var gp = RoundedPath(Rectangle.Round(gearRect), (int)Math.Max(4, 8 * scale)))
+                {
+                    g.FillPath(gBg, gp);
+                    g.DrawPath(gBorder, gp);
+                }
+                if (gearFont != null)
+                {
+                    g.DrawString(string.IsNullOrEmpty(shownGear) ? "-" : shownGear, gearFont, white, gearRect, sfCenter);
+                }
+                double maxRpm = 8000.0;
+                double frac = Math.Max(0.0, Math.Min(1.0, (double)shownRpm / maxRpm));
+                int segs = 8;
+                float barX = 298f * s;
+                float barW = 48f * s;
+                float segStep = barW / segs;
+                float segW = Math.Max(2f, segStep - 2f * s);
+                float segH = 8f * s;
+                float barY = 56f * s;
+                int litSegs = (int)Math.Round(frac * segs);
+                bool flash = (flashTick % 2) == 0;
+                using (var segOff = new SolidBrush(Color.FromArgb(38, 148, 163, 184)))
+                using (var segGreen = new SolidBrush(accent))
+                using (var segAmber = new SolidBrush(Color.FromArgb(251, 191, 36)))
+                using (var segRed = new SolidBrush(Color.FromArgb(248, 90, 90)))
+                {
+                    for (int i = 0; i < segs; i++)
+                    {
+                        RectangleF r = new RectangleF(barX + i * segStep, barY, segW, segH);
+                        using (var bgp = RoundedPath(Rectangle.Round(r), (int)Math.Max(1, 1.5 * scale)))
+                        {
+                            g.FillPath(segOff, bgp);
+                        }
+                        bool on = i < litSegs;
+                        if (shownRpm >= 0.94 * maxRpm && i >= segs - 2) on = flash;
+                        if (on)
+                        {
+                            Brush b = segGreen;
+                            if (i >= segs - 2) b = segRed;
+                            else if (i >= segs - 4) b = segAmber;
+                            using (var fp = RoundedPath(Rectangle.Round(r), (int)Math.Max(1, 1.5 * scale)))
+                            {
+                                g.FillPath(b, fp);
+                            }
+                        }
+                    }
+                }
+                if (smallFont != null)
+                {
+                    using (var rpmBrush = new SolidBrush(shownRpm >= 0.86 * maxRpm ? RpmColor(shownRpm, (int)maxRpm, accent) : Color.FromArgb(206, 216, 232)))
+                    {
+                        g.DrawString(Math.Max(0, shownRpm).ToString(CultureInfo.InvariantCulture), smallFont, rpmBrush, new RectangleF(298f * s, 68f * s, 48f * s, 16f * s), sfRight);
+                    }
+                }
+            }
+        }
+
+        void DrawStripDash(Graphics g, float s, Color accent, bool isJetski)
+        {
+            FillPanel(g, new RectangleF(0, 0, Width, Height), (int)Math.Max(8, 18 * scale), accent);
+            string kind = isJetski ? "jetski" : "moto";
+            double maxRpm = RpmScaleFor(kind);
+            double frac = Math.Max(0.0, Math.Min(1.0, (double)shownRpm / maxRpm));
+            int leds = 16;
+            int lit = (int)Math.Round(frac * leds);
+            bool flash = (flashTick % 2) == 0;
+            float startX = 16f * s;
+            float span = Width - 32f * s;
+            float step = span / leds;
+            float ledW = Math.Max(4f, step - 4f * s);
+            float ledH = 6f * s;
+            float ledY = 12f * s;
+            using (var off = new SolidBrush(Color.FromArgb(46, 148, 163, 184)))
+            using (var green = new SolidBrush(isJetski ? Color.FromArgb(163, 230, 53) : Color.FromArgb(74, 222, 128)))
+            using (var amber = new SolidBrush(Color.FromArgb(251, 191, 36)))
+            using (var red = new SolidBrush(Color.FromArgb(248, 113, 113)))
+            using (var hot = new SolidBrush(Color.FromArgb(125, 211, 252)))
+            {
+                for (int i = 0; i < leds; i++)
+                {
+                    RectangleF r = new RectangleF(startX + i * step, ledY, ledW, ledH);
+                    g.FillRectangle(off, r);
+                    bool on = i < lit;
+                    if (shownRpm >= 0.94 * maxRpm && i >= leds - 2 && !flash) on = false;
+                    if (on)
+                    {
+                        Brush b = green;
+                        if (i >= leds - 3) b = (shownRpm >= 0.97 * maxRpm && flash) ? hot : red;
+                        else if (i >= leds - 6) b = amber;
+                        using (var p = RoundedPath(Rectangle.Round(r), (int)Math.Max(1, 2 * scale)))
+                        {
+                            g.FillPath(b, p);
+                        }
+                    }
+                }
+            }
+            RectangleF boxRect = new RectangleF(14f * s, 34f * s, 56f * s, 62f * s);
+            using (var boxBg = new SolidBrush(Color.FromArgb(60, accent.R, accent.G, accent.B)))
+            using (var boxBorder = new Pen(Color.FromArgb(205, accent.R, accent.G, accent.B), Math.Max(1f, 1.4f * s)))
+            using (var bp = RoundedPath(Rectangle.Round(boxRect), (int)Math.Max(5, 12 * scale)))
+            {
+                g.FillPath(boxBg, bp);
+                g.DrawPath(boxBorder, bp);
+            }
+            using (var white = new SolidBrush(Color.FromArgb(242, 247, 255)))
+            using (var accentBrush = new SolidBrush(accent))
+            using (var muted = new SolidBrush(Color.FromArgb(198, 208, 226)))
+            using (var rpmBrush = new SolidBrush(shownRpm >= 0.86 * maxRpm ? RpmColor(shownRpm, (int)maxRpm, accent) : Color.FromArgb(198, 208, 226)))
+            using (var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfRight = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            {
+                if (isJetski)
+                {
+                    if (badgeFont != null) g.DrawString("JET", badgeFont, white, boxRect, sfCenter);
+                }
+                else
+                {
+                    if (gearFont != null) g.DrawString(string.IsNullOrEmpty(shownGear) ? "-" : shownGear, gearFont, white, boxRect, sfCenter);
+                }
+                if (bigFont != null)
+                {
+                    string numberText = shownValue >= 0 ? shownValue.ToString(CultureInfo.InvariantCulture) : "0";
+                    g.DrawString(numberText, bigFont, white, new RectangleF(80f * s, 26f * s, 102f * s, 52f * s), sfRight);
+                }
+                if (unitFont != null)
+                {
+                    string unitText = unit == "mph" ? "MPH" : "km/h";
+                    g.DrawString(unitText, unitFont, accentBrush, new RectangleF(184f * s, 50f * s, 46f * s, 24f * s), sfLeft);
+                }
+                float rowY = 82f * s;
+                if (smallFont != null)
+                {
+                    if (shownGps >= 0)
+                    {
+                        g.DrawString("GPS " + FormatGps(shownGps, unit), smallFont, muted, new RectangleF(80f * s, rowY, 92f * s, 18f * s), sfLeft);
+                    }
+                    g.DrawString(Math.Max(0, shownRpm).ToString(CultureInfo.InvariantCulture) + " RPM", smallFont, rpmBrush, new RectangleF(150f * s, rowY, Width - 166f * s, 18f * s), sfRight);
+                }
+            }
+        }
+
+        void DrawBottomRow(Graphics g, float s, Color accent, double maxRpm, float rowY, float barY, float leftX, float rightX)
+        {
+            float width = rightX - leftX;
+            using (var muted = new SolidBrush(Color.FromArgb(198, 208, 226)))
+            using (var rpmBrush = new SolidBrush(shownRpm >= 0.86 * maxRpm ? RpmColor(shownRpm, (int)maxRpm, accent) : Color.FromArgb(198, 208, 226)))
+            using (var sfRight = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            {
+                if (smallFont != null)
+                {
+                    if (shownGps >= 0)
+                    {
+                        g.DrawString("GPS " + FormatGps(shownGps, unit), smallFont, muted, new RectangleF(leftX, rowY * s, width * 0.56f, 16f * s), sfLeft);
+                    }
+                    g.DrawString(Math.Max(0, shownRpm).ToString(CultureInfo.InvariantCulture) + " RPM", smallFont, rpmBrush, new RectangleF(leftX + width * 0.44f, rowY * s, width * 0.56f, 16f * s), sfRight);
+                }
+            }
+            RectangleF barRect = new RectangleF(leftX, barY * s, width, 5f * s);
+            using (var barBg = new SolidBrush(Color.FromArgb(44, 148, 163, 184)))
+            using (var bp = RoundedPath(Rectangle.Round(barRect), (int)Math.Max(2, 3 * scale)))
+            {
+                g.FillPath(barBg, bp);
+            }
+            double frac = Math.Max(0.0, Math.Min(1.0, (double)shownRpm / maxRpm));
+            if (frac > 0.002)
+            {
+                RectangleF fill = new RectangleF(barRect.X, barRect.Y, (float)(barRect.Width * frac), barRect.Height);
+                using (var fb = new SolidBrush(RpmColor(shownRpm, (int)maxRpm, accent)))
+                using (var fp = RoundedPath(Rectangle.Round(fill), (int)Math.Max(2, 3 * scale)))
+                {
+                    g.FillPath(fb, fp);
+                }
+            }
+        }
+
+        void DrawAirDash(Graphics g, float s, Color accent)
+        {
+            FillPanel(g, new RectangleF(0, 0, Width, Height), (int)Math.Max(8, 18 * scale), accent);
+            double maxRpm = RpmScaleFor("air");
+            using (var white = new SolidBrush(Color.FromArgb(242, 247, 255)))
+            using (var accentBrush = new SolidBrush(accent))
+            using (var muted = new SolidBrush(Color.FromArgb(198, 208, 226)))
+            using (var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfRight = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            {
+                RectangleF badgeRect = new RectangleF(14f * s, 11f * s, 46f * s, 22f * s);
+                using (var bbg = new SolidBrush(Color.FromArgb(60, accent.R, accent.G, accent.B)))
+                using (var bborder = new Pen(Color.FromArgb(205, accent.R, accent.G, accent.B), Math.Max(1f, 1.3f * s)))
+                using (var bp = RoundedPath(Rectangle.Round(badgeRect), (int)Math.Max(4, 7 * scale)))
+                {
+                    g.FillPath(bbg, bp);
+                    g.DrawPath(bborder, bp);
+                }
+                if (badgeFont != null) g.DrawString("VOL", badgeFont, white, badgeRect, sfCenter);
+                if (headingFont != null)
+                {
+                    g.DrawString("HDG " + HeadingText(shownHdg), headingFont, muted, new RectangleF(110f * s, 11f * s, Width - 124f * s, 22f * s), sfRight);
+                }
+                string numberText = shownValue >= 0 ? shownValue.ToString(CultureInfo.InvariantCulture) : "0";
+                if (bigFont != null) g.DrawString(numberText, bigFont, white, new RectangleF(14f * s, 38f * s, 96f * s, 48f * s), sfRight);
+                if (unitFont != null) g.DrawString(unit == "mph" ? "MPH" : "km/h", unitFont, accentBrush, new RectangleF(114f * s, 60f * s, 44f * s, 22f * s), sfLeft);
+                if (tinyFont != null) g.DrawString("ALT", tinyFont, accentBrush, new RectangleF(158f * s, 38f * s, Width - 172f * s, 14f * s), sfRight);
+                if (altFont != null) g.DrawString(FormatAlt(shownAlt, unit), altFont, white, new RectangleF(146f * s, 52f * s, Width - 160f * s, 28f * s), sfRight);
+                DrawBottomRow(g, s, accent, maxRpm, 90f, 109f, 14f * s, Width - 14f * s);
+            }
+        }
+
+        void DrawBoatDash(Graphics g, float s, Color accent)
+        {
+            FillPanel(g, new RectangleF(0, 0, Width, Height), (int)Math.Max(8, 18 * scale), accent);
+            double maxRpm = RpmScaleFor("boat");
+            using (var white = new SolidBrush(Color.FromArgb(242, 247, 255)))
+            using (var accentBrush = new SolidBrush(accent))
+            using (var muted = new SolidBrush(Color.FromArgb(198, 208, 226)))
+            using (var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfRight = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            {
+                RectangleF badgeRect = new RectangleF(14f * s, 11f * s, 46f * s, 22f * s);
+                using (var bbg = new SolidBrush(Color.FromArgb(60, accent.R, accent.G, accent.B)))
+                using (var bborder = new Pen(Color.FromArgb(205, accent.R, accent.G, accent.B), Math.Max(1f, 1.3f * s)))
+                using (var bp = RoundedPath(Rectangle.Round(badgeRect), (int)Math.Max(4, 7 * scale)))
+                {
+                    g.FillPath(bbg, bp);
+                    g.DrawPath(bborder, bp);
+                }
+                if (badgeFont != null) g.DrawString("SEA", badgeFont, white, badgeRect, sfCenter);
+                if (headingFont != null)
+                {
+                    g.DrawString("HDG " + HeadingText(shownHdg), headingFont, muted, new RectangleF(110f * s, 11f * s, Width - 124f * s, 22f * s), sfRight);
+                }
+                string numberText = shownValue >= 0 ? shownValue.ToString(CultureInfo.InvariantCulture) : "0";
+                if (bigFont != null) g.DrawString(numberText, bigFont, white, new RectangleF(14f * s, 36f * s, 96f * s, 48f * s), sfRight);
+                if (unitFont != null) g.DrawString(unit == "mph" ? "MPH" : "km/h", unitFont, accentBrush, new RectangleF(114f * s, 58f * s, 44f * s, 22f * s), sfLeft);
+                if (compassFont != null)
+                {
+                    g.DrawString(CompassLetter(shownHdg), compassFont, accentBrush, new RectangleF(154f * s, 36f * s, Width - 168f * s, 26f * s), sfRight);
+                }
+                if (headingFont != null)
+                {
+                    int d = ((shownHdg % 360) + 360) % 360;
+                    g.DrawString(d.ToString("000", CultureInfo.InvariantCulture) + "\u00B0", headingFont, muted, new RectangleF(154f * s, 62f * s, Width - 168f * s, 16f * s), sfRight);
+                }
+                DrawBottomRow(g, s, accent, maxRpm, 86f, 103f, 14f * s, Width - 14f * s);
+            }
+        }
+    }
 }
 
 public class TempInfo
@@ -917,7 +1941,7 @@ try {
     if (-not ('SpectreTelemetry' -as [type])) {
         Add-Type -TypeDefinition $source -Language CSharp -ReferencedAssemblies 'System.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Management.dll'
     }
-    [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath, $Position, $Scale, [bool]$Extended)
+    [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath, $Position, $Scale, [bool]$Extended, $SpeedPath, ($TelemetryEnabled -ne 0), ($Speedometer -ne 0), $SpeedUnit)
 } catch {
     try { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 's'), $_.Exception.Message) } catch { }
     exit 1

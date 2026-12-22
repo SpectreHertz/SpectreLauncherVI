@@ -11,6 +11,9 @@ local STASH = 0xA1768710 -- PATHSET_PLAYER_CURRENCY_STASH
 local SPAWN_MODEL = "0xBF0A70C52349C98F" -- vise-validate: model-hash (verified four-door sedan, VISE 0.5.0 cookbook)
 local MODEL_KEEP_S = 3.0
 local MODEL_TIMEOUT_S = 5.0
+local TRACKER_SLOT = 0x8C570222 -- tracker slot
+local TRACKER_ITEMS = { 0x8BC8BE8D, 0x3A402C7E, 0xBCD8A25F, 0x6CFDDD3E, 0x2147F71C }
+local TRACKER_CLEANUP_TIMES = { 0.10, 0.45, 1.60, 5.00 }
 local FOG_MAP = 0x36548962 -- fog layer read from the running game (GTA VI 1.0.2.1)
 local REVEAL_STEP = 25.0
 local REVEAL_X0 = -10500.0
@@ -316,6 +319,7 @@ local weather_label = "Dynamic"
 local weather_index = #WEATHER
 
 local spawn_state: { phase: string, waited: number, model: string, loading: string, done: string }? = nil
+local tracker_jobs = {}
 
 local function fmt_money(value: number): string
     local out = tostring(math.max(0, math.floor(value + 0.5)))
@@ -355,6 +359,371 @@ local function get_vehicle(ped)
         return veh
     end
     return nil
+end
+
+-- Publishes in-vehicle state, speed (m/s), gear, RPM and vehicle kind to VISE storage
+-- so the launcher telemetry overlay can render a speedometer that adapts to the vehicle.
+-- The native profile has no live gear/RPM getter, so both are estimated from the speed,
+-- reverse direction and the estimated top speed:
+--   car/moto       -> 6-speed gearbox with gear drop on shifts
+--   air/boat/jetski -> continuous engine/turbine RPM (no gears)
+-- (VEHICLE::_GET_NUM_AVAILABLE_VEHICLE_GEARS is deliberately NOT called: it faults
+-- inside the game image and freezes/crashes the game.)
+local SPEED_HUD_KEY = "speed_hud"
+local SPEED_HUD_INTERVAL = 0.15
+local SPEED_HUD_HEARTBEAT = 0.6
+local SPEED_HUD_IDLE_RPM = 850.0
+local SPEED_HUD_REDLINE_RPM = 7200.0
+local SPEED_HUD_MOTO_REDLINE_RPM = 7800.0
+local SPEED_HUD_CONTINUOUS = {
+    air = { idle = 1400.0, redline = 7200.0 },
+    boat = { idle = 900.0, redline = 6400.0 },
+    jetski = { idle = 1100.0, redline = 7600.0 },
+}
+local speed_hud_timer = 0.0
+local speed_hud_heartbeat = 0.0
+local speed_hud_in_car = false
+local speed_hud_last_sig = nil
+local speed_hud_gear_veh = nil
+local speed_hud_gears = 6
+local speed_hud_max_mps = 50.0
+local speed_hud_kind = "car"
+local speed_hud_model = "unknown"
+local SPEED_HUD_GPS_SLOTS = { 0, 1, 2, 3, 4 }
+local SPEED_HUD_ODO_KEY = "speed_odo"
+local speed_odo_store = nil
+local speed_hud_odo_veh = nil
+local speed_hud_odo_key = nil
+local speed_hud_odo_km = 0.0
+local speed_hud_odo_saved = 0.0
+local speed_buf_cap = nil
+local speed_buf_level = nil
+local speed_buf_w1 = nil
+local speed_buf_w2 = nil
+local speed_buf_w3 = nil
+if type(buffer) == "table" and type(buffer.create) == "function" then
+    speed_buf_cap = buffer.create(16)
+    speed_buf_level = buffer.create(16)
+    speed_buf_w1 = buffer.create(16)
+    speed_buf_w2 = buffer.create(16)
+    speed_buf_w3 = buffer.create(16)
+end
+
+local speed_hud_idle_cut = false
+
+local function speed_hud_sig(speed: number, gear: string, rpm: number, kind: string, gps: number, hdg: number, alt: number, fuel: number, eng: number, eng_on: boolean, temp_half: number, clock_text: string, odo: number, cut: boolean): string
+    return string.format("%.2f|%s|%.0f|%s|%.0f|%d|%d|%d|%d|%s|%d|%s|%.1f|%s", speed, gear, rpm, kind, gps, hdg, alt, fuel, eng, tostring(eng_on), temp_half, clock_text, odo, tostring(cut))
+end
+
+local function speed_hud_idle_payload(cut: boolean)
+    return { inCar = false, speed = 0, gear = "", rpm = 0, kind = "", gps = -1, hdg = 0, alt = 0, fuel = -1, eng = -1, engOn = false, temp = -99.0, time = "", odo = 0, cut = cut }
+end
+
+-- True during cutscenes / cinematic camera so the overlay can hide the HUD.
+local function is_cutscene_active(): boolean
+    local ok1, cut = pcall(vise.native.call, "ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b")
+    if ok1 and cut == true then
+        return true
+    end
+    local ok2, cine = pcall(vise.native.call, "CAMERA::IS_CINEMATIC_CAM_RENDERING", "->b")
+    return ok2 and cine == true
+end
+
+local function read_heading(veh): number
+    local ok, h = pcall(vise.native.call, "ENTITY::GET_ENTITY_HEADING", "h->f32", veh)
+    if ok and type(h) == "number" and h == h then
+        return math.floor(h + 0.5) % 360
+    end
+    return 0
+end
+
+local function read_altitude(veh): number
+    local ok, x, y, z = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, true)
+    if ok and type(z) == "number" and z == z then
+        return math.floor(z + 0.5)
+    end
+    return 0
+end
+
+local function read_clock_text(): string
+    local ok_h, hh = pcall(vise.native.call, "CLOCK::GET_CLOCK_HOURS", "->i32")
+    local ok_m, mm = pcall(vise.native.call, "CLOCK::GET_CLOCK_MINUTES", "->i32")
+    if ok_h and ok_m and type(hh) == "number" and type(mm) == "number" then
+        return string.format("%02d:%02d", math.floor(hh) % 24, math.floor(mm) % 60)
+    end
+    return ""
+end
+
+-- Outside temperature in half-degrees Celsius from the current weather hash (-198 = unavailable).
+local function read_temperature_half(): number
+    if not speed_buf_w1 then
+        return -198
+    end
+    local ok1 = pcall(vise.native.call, "MISC::GET_CURR_WEATHER_STATE", "buf,buf,buf->", speed_buf_w1, speed_buf_w2, speed_buf_w3)
+    if not ok1 then
+        return -198
+    end
+    local ok_r, weather_hash = pcall(buffer.readu32, speed_buf_w1, 0)
+    if not ok_r or type(weather_hash) ~= "number" then
+        return -198
+    end
+    local ok2, t = pcall(vise.native.call, "MISC::_GET_WEATHER_TYPE_TEMPERATURE", "u32,b->f32", weather_hash, false)
+    if ok2 and type(t) == "number" and t == t and t > -60 and t < 70 then
+        return math.floor(t * 2.0 + 0.5)
+    end
+    return -198
+end
+
+local function read_fuel_percent(veh): number
+    if not speed_buf_cap then
+        return -1
+    end
+    local ok = pcall(vise.native.call, "VEHICLE::_GET_VEHICLE_PETROL_CAPACITY_AND_LEVEL", "h,buf,buf->", veh, speed_buf_cap, speed_buf_level)
+    if not ok then
+        return -1
+    end
+    local ok_c, cap = pcall(buffer.readf32, speed_buf_cap, 0)
+    local ok_l, level = pcall(buffer.readf32, speed_buf_level, 0)
+    if ok_c and ok_l and type(cap) == "number" and type(level) == "number" and cap > 0.01 and level >= 0 then
+        return math.floor(math.clamp(level / cap, 0.0, 1.0) * 100.0 + 0.5)
+    end
+    return -1
+end
+
+local function read_engine_state(veh): (boolean, number)
+    local ok_on, on = pcall(vise.native.call, "VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING", "h->b", veh)
+    local running = ok_on and on == true
+    local ok_h, hp = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_ENGINE_HEALTH", "h->f32", veh)
+    local pct = -1
+    if ok_h and type(hp) == "number" and hp == hp then
+        local norm = hp
+        if norm > 1.5 then
+            norm = norm / 1000.0
+        end
+        pct = math.floor(math.clamp(norm, 0.0, 1.0) * 100.0 + 0.5)
+    end
+    return running, pct
+end
+
+local function get_odo_store(): { [string]: number }
+    if type(speed_odo_store) == "table" then
+        return speed_odo_store
+    end
+    speed_odo_store = {}
+    if type(vise.storage) == "table" then
+        local ok, data = pcall(vise.storage.get, SPEED_HUD_ODO_KEY)
+        if ok and type(data) == "table" then
+            for k, v in pairs(data) do
+                if type(k) == "string" and type(v) == "number" and v == v and v >= 0 then
+                    speed_odo_store[k] = v
+                end
+            end
+        end
+    end
+    return speed_odo_store
+end
+
+local function flush_odo_store(force: boolean)
+    if type(speed_odo_store) ~= "table" or type(vise.storage) ~= "table" then
+        return
+    end
+    if force or (speed_hud_odo_km - speed_hud_odo_saved >= 0.2) then
+        speed_hud_odo_saved = speed_hud_odo_km
+        pcall(vise.storage.set, SPEED_HUD_ODO_KEY, speed_odo_store)
+    end
+end
+
+-- Remaining GPS distance in meters (-1 when no route/waypoint is set).
+-- Slot 0 is the player's waypoint route; fall back to other active slots and to
+-- the straight-line waypoint distance if the route length is unavailable.
+local function get_gps_remaining_m(veh): number
+    for _, slot in ipairs(SPEED_HUD_GPS_SLOTS) do
+        local ok_has, has = pcall(vise.native.call, "PATH::_HAS_ROUTE_IN_GPS_SLOT", "i32->b", slot)
+        if ok_has and has == true then
+            local ok_len, len = pcall(vise.native.call, "PATH::_GET_ROUTE_LENGTH_IN_GPS_SLOT", "i32->f32", slot)
+            if ok_len and type(len) == "number" and len == len and len > 0.5 then
+                return len
+            end
+        end
+    end
+    local ok_wp, active = pcall(vise.native.call, "MAP::IS_WAYPOINT_ACTIVE", "->b")
+    if ok_wp and active == true then
+        local ok_wc, wx, wy = pcall(vise.native.call, "MAP::_GET_WAYPOINT_COORDS", "->v3")
+        local ok_pc, px, py = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, true)
+        if ok_wc and ok_pc and type(wx) == "number" and type(px) == "number" and type(wy) == "number" and type(py) == "number" then
+            local dx, dy = wx - px, wy - py
+            return math.sqrt(dx * dx + dy * dy)
+        end
+    end
+    return -1.0
+end
+
+local function is_model_flag(native_name: string, model: string): boolean
+    local ok, res = pcall(vise.native.call, native_name, "u64->b", model)
+    return ok and res == true
+end
+
+local function detect_vehicle_kind(veh): string
+    local ok_model, model = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
+    if not ok_model or type(model) ~= "string" or model == "" then
+        speed_hud_model = "unknown"
+        return "car"
+    end
+    speed_hud_model = string.upper(model)
+    if is_model_flag("VEHICLE::_IS_THIS_MODEL_A_JETSKI", model) then
+        return "jetski"
+    end
+    if is_model_flag("VEHICLE::IS_THIS_MODEL_A_BOAT", model) then
+        return "boat"
+    end
+    if is_model_flag("VEHICLE::IS_THIS_MODEL_A_PLANE", model) or is_model_flag("VEHICLE::IS_THIS_MODEL_A_HELI", model) then
+        return "air"
+    end
+    if is_model_flag("VEHICLE::IS_THIS_MODEL_A_BIKE", model) or is_model_flag("VEHICLE::IS_THIS_MODEL_A_QUADBIKE", model) or is_model_flag("VEHICLE::IS_THIS_MODEL_A_BICYCLE", model) then
+        return "moto"
+    end
+    return "car"
+end
+
+local function estimate_gear_rpm(veh, speed: number): (string, number)
+    if speed_hud_gear_veh ~= veh then
+        speed_hud_gear_veh = veh
+        speed_hud_kind = detect_vehicle_kind(veh)
+        speed_hud_max_mps = 50.0
+        local ok_m, est = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED", "h->f32", veh)
+        if ok_m and type(est) == "number" and est > 5.0 and est < 150.0 then
+            speed_hud_max_mps = est
+        end
+    end
+    local continuous = SPEED_HUD_CONTINUOUS[speed_hud_kind]
+    if continuous then
+        local frac = math.clamp(speed / speed_hud_max_mps, 0.0, 1.0)
+        local rpm = continuous.idle + frac * (continuous.redline - continuous.idle)
+        return "", math.floor(rpm / 10.0 + 0.5) * 10.0
+    end
+    local reverse = false
+    if speed > 0.3 then
+        local ok_f, fx, fy, fz = pcall(vise.native.call, "ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", veh)
+        local ok_v, vx, vy, vz = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED_VECTOR", "h,b->v3", veh, false)
+        if ok_f and ok_v and type(fx) == "number" and type(vx) == "number" then
+            reverse = (fx * vx + fy * vy + fz * vz) < -0.15
+        end
+    end
+    local is_moto = speed_hud_kind == "moto"
+    local redline = if is_moto then SPEED_HUD_MOTO_REDLINE_RPM else SPEED_HUD_REDLINE_RPM
+    if reverse then
+        local frac = math.clamp(speed / 12.0, 0.0, 1.0)
+        local rpm = SPEED_HUD_IDLE_RPM + frac * 2800.0
+        return "R", math.floor(rpm / 10.0 + 0.5) * 10.0
+    end
+    local gears = speed_hud_gears
+    local ratio = math.clamp(speed / speed_hud_max_mps, 0.0, 1.0)
+    local band = 0.90 / gears
+    local gear = 1
+    if ratio > 0.0 then
+        gear = math.floor(ratio / band) + 1
+        if gear > gears then
+            gear = gears
+        end
+    end
+    local lo = (gear - 1) * band
+    local hi = if gear == gears then 1.0 else gear * band
+    local frac = 0.0
+    if hi > lo then
+        frac = math.clamp((ratio - lo) / (hi - lo), 0.0, 1.0)
+    end
+    local step = if is_moto then 450.0 else 380.0
+    local base = SPEED_HUD_IDLE_RPM + (gear - 1) * step
+    local rpm = base + frac * (redline - base)
+    return tostring(gear), math.floor(rpm / 10.0 + 0.5) * 10.0
+end
+
+local function tick_speed_hud(dt: number, ped)
+    speed_hud_timer += dt
+    speed_hud_heartbeat += dt
+    if speed_hud_timer < SPEED_HUD_INTERVAL then
+        return
+    end
+    local elapsed = speed_hud_timer
+    speed_hud_timer = 0.0
+    if type(vise.storage) ~= "table" then
+        return
+    end
+    local veh = nil
+    if ped then
+        veh = get_vehicle(ped)
+    end
+    local cut = is_cutscene_active()
+    if not veh then
+        speed_hud_gear_veh = nil
+        if speed_hud_in_car then
+            speed_hud_in_car = false
+            speed_hud_last_sig = nil
+            speed_hud_heartbeat = 0.0
+            speed_hud_idle_cut = cut
+            pcall(vise.storage.set, SPEED_HUD_KEY, speed_hud_idle_payload(cut))
+            flush_odo_store(true)
+        elseif cut ~= speed_hud_idle_cut then
+            speed_hud_idle_cut = cut
+            pcall(vise.storage.set, SPEED_HUD_KEY, speed_hud_idle_payload(cut))
+        end
+        return
+    end
+    local speed = 0.0
+    local ok, value = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", veh)
+    if ok and type(value) == "number" and value == value and value > 0 then
+        speed = math.floor(value * 100 + 0.5) / 100
+    end
+    local gear, rpm = estimate_gear_rpm(veh, speed)
+    local gps = get_gps_remaining_m(veh)
+    if gps >= 0 then
+        gps = math.floor(gps / 10 + 0.5) * 10
+    end
+    local hdg = read_heading(veh)
+    local alt = 0
+    if speed_hud_kind == "air" then
+        alt = read_altitude(veh)
+    end
+    -- per-model odometer (km) persisted in VISE storage
+    if speed_hud_odo_veh ~= veh or speed_hud_odo_key ~= speed_hud_model then
+        if speed_hud_odo_veh ~= nil and speed_hud_odo_key ~= nil then
+            flush_odo_store(true)
+        end
+        speed_hud_odo_veh = veh
+        speed_hud_odo_key = speed_hud_model
+        local store = get_odo_store()
+        speed_hud_odo_km = store[speed_hud_odo_key] or 0.0
+        speed_hud_odo_saved = speed_hud_odo_km
+    end
+    speed_hud_odo_km += speed * elapsed / 1000.0
+    local ostore = get_odo_store()
+    ostore[speed_hud_odo_key] = speed_hud_odo_km
+    if speed_hud_odo_km - speed_hud_odo_saved >= 0.2 then
+        flush_odo_store(false)
+    end
+    local odo = math.floor(speed_hud_odo_km * 10.0 + 0.5) / 10.0
+    local fuel = -1
+    local eng = -1
+    local eng_on = true
+    local temp_half = -198
+    local clock_text = ""
+    if speed_hud_kind == "car" then
+        fuel = read_fuel_percent(veh)
+        eng_on, eng = read_engine_state(veh)
+        temp_half = read_temperature_half()
+        clock_text = read_clock_text()
+    end
+    local sig = speed_hud_sig(speed, gear, rpm, speed_hud_kind, gps, hdg, alt, fuel, eng, eng_on, temp_half, clock_text, odo, cut)
+    speed_hud_in_car = true
+    if sig ~= speed_hud_last_sig or speed_hud_heartbeat >= SPEED_HUD_HEARTBEAT then
+        speed_hud_last_sig = sig
+        speed_hud_heartbeat = 0.0
+        pcall(vise.storage.set, SPEED_HUD_KEY, {
+            inCar = true, speed = speed, gear = gear, rpm = rpm, kind = speed_hud_kind, gps = gps,
+            hdg = hdg, alt = alt, fuel = fuel, eng = eng, engOn = eng_on, temp = temp_half / 2.0,
+            time = clock_text, odo = odo, cut = cut,
+        })
+    end
 end
 
 local function apply_now(ped)
@@ -742,6 +1111,130 @@ local function clamp_car_scroll()
     end
 end
 
+local function remove_vehicle_trackers(veh)
+    if not vise.native.handle_valid(veh) then
+        return
+    end
+    local ok_exist, exists = pcall(vise.native.call, "ENTITY::DOES_ENTITY_EXIST", "h->b", veh)
+    if not ok_exist or not exists then
+        return
+    end
+    local ok_slot, slot_item = pcall(
+        vise.native.call,
+        "VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE",
+        "h,u32->u32",
+        veh,
+        TRACKER_SLOT
+    )
+    if ok_slot and type(slot_item) == "number" and slot_item ~= 0 and slot_item ~= TRACKER_SLOT then
+        pcall(vise.native.call, "VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE", "h,u32->", veh, slot_item)
+    end
+    for _, item in ipairs(TRACKER_ITEMS) do
+        pcall(vise.native.call, "VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE", "h,u32->", veh, item)
+    end
+    pcall(vise.native.call, "VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE", "h,u32->", veh, TRACKER_SLOT)
+end
+
+local function find_spawned_vehicle(job)
+    local ok_set, itemset = pcall(vise.native.call, "ITEMSETS::CREATE_ITEMSET", "b->i32", true)
+    if not ok_set or type(itemset) ~= "number" or itemset == 0 then
+        return nil
+    end
+    local best_veh = nil
+    local best_dist = 1000000.0
+    local ok_fill, count = pcall(
+        vise.native.call,
+        "ENTITY::_GET_ENTITIES_NEAR_POINT",
+        "v3,f32,i32,i32->i32",
+        job.x,
+        job.y,
+        job.z,
+        8.0,
+        itemset,
+        2
+    )
+    if ok_fill and type(count) == "number" and count > 0 then
+        local ok_size, size = pcall(vise.native.call, "ITEMSETS::GET_ITEMSET_SIZE", "i32->i32", itemset)
+        if ok_size and type(size) == "number" and size > 0 then
+            for i = 0, size - 1 do
+                local ok_item, item = pcall(
+                    vise.native.call,
+                    "ITEMSETS::GET_INDEXED_ITEM_IN_ITEMSET",
+                    "i32,i32->i32",
+                    i,
+                    itemset
+                )
+                if ok_item and type(item) == "number" and item ~= 0 then
+                    local ok_veh, veh = pcall(
+                        vise.native.call,
+                        "MISC::_GET_VEHICLE_FROM_INDEXED_ITEM",
+                        "i32->h",
+                        item
+                    )
+                    if ok_veh and vise.native.handle_valid(veh) then
+                        local ok_model, model = pcall(
+                            vise.native.call,
+                            "ENTITY::GET_ENTITY_MODEL",
+                            "h->u64",
+                            veh
+                        )
+                        if ok_model and type(model) == "string" and string.upper(model) == string.upper(job.model) then
+                            local ok_pos, vx, vy, vz = pcall(
+                                vise.native.call,
+                                "ENTITY::GET_ENTITY_COORDS",
+                                "h,b->v3",
+                                veh,
+                                true
+                            )
+                            if ok_pos and type(vx) == "number" and type(vy) == "number" and type(vz) == "number" then
+                                local dx, dy, dz = vx - job.x, vy - job.y, vz - job.z
+                                local dist = dx * dx + dy * dy + dz * dz
+                                if dist < best_dist then
+                                    best_dist = dist
+                                    best_veh = veh
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    pcall(vise.native.call, "ITEMSETS::DESTROY_ITEMSET", "i32->", itemset)
+    return best_veh
+end
+
+local function tick_tracker_cleanup(dt: number)
+    if #tracker_jobs == 0 then
+        return
+    end
+    local remaining = {}
+    for _, job in ipairs(tracker_jobs) do
+        job.age += dt
+        local target = TRACKER_CLEANUP_TIMES[job.step]
+        while target ~= nil and job.age >= target do
+            if job.veh ~= nil then
+                local ok_ex, exists = pcall(vise.native.call, "ENTITY::DOES_ENTITY_EXIST", "h->b", job.veh)
+                if not ok_ex or not exists then
+                    job.veh = nil
+                end
+            end
+            if job.veh == nil then
+                job.veh = find_spawned_vehicle(job)
+            end
+            if job.veh ~= nil then
+                remove_vehicle_trackers(job.veh)
+            end
+            job.step += 1
+            target = TRACKER_CLEANUP_TIMES[job.step]
+        end
+        if job.step <= #TRACKER_CLEANUP_TIMES then
+            table.insert(remaining, job)
+        end
+    end
+    tracker_jobs = remaining
+end
+
 local function tick_spawn(ped, dt: number)
     local state = spawn_state
     if state == nil then
@@ -771,14 +1264,17 @@ local function tick_spawn(ped, dt: number)
     if not ok_pos or not ok_fv then
         return
     end
+    local spawn_x = x + fx * 6.0
+    local spawn_y = y + fy * 6.0
+    local spawn_z = z + 0.5
     local ok_make, taken = pcall(
         vise.native.call,
         "VISE::_CREATE_VEHICLE",
         "u64,v3,f32->i32",
         state.model,
-        x + fx * 6.0,
-        y + fy * 6.0,
-        z + 0.5,
+        spawn_x,
+        spawn_y,
+        spawn_z,
         math.atan2(-fx, fy)
     )
     if ok_make and taken == 1 then
@@ -789,6 +1285,15 @@ local function tick_spawn(ped, dt: number)
             loading = state.loading,
             done = state.done,
         }
+        table.insert(tracker_jobs, {
+            x = spawn_x,
+            y = spawn_y,
+            z = spawn_z,
+            model = state.model,
+            age = 0.0,
+            step = 1,
+            veh = nil,
+        })
         set_status(state.done)
     elseif ok_make and taken == 0 then
         return -- creation queue busy, retry next tick
@@ -971,6 +1476,8 @@ vise.on_tick(function(dt: number)
 
     local ped = get_ped()
 
+    tick_speed_hud(dt, ped)
+
     if menu_open then
         for _, action_hash in ipairs(MENU_BLOCKED_ACTIONS) do
             pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action_hash, true)
@@ -1082,6 +1589,7 @@ vise.on_tick(function(dt: number)
         apply_now(ped)
     end
     tick_spawn(ped, dt)
+    tick_tracker_cleanup(dt)
 
     if menu_open then
         if ticks % 30 == 0 then
@@ -1361,6 +1869,15 @@ end)
 
 vise.on_unload(function(reason: string)
     menu_open = false
+    speed_hud_in_car = false
+    speed_hud_last_sig = nil
+    speed_hud_gear_veh = nil
+    if type(vise.storage) == "table" then
+        if type(speed_odo_store) == "table" and speed_hud_odo_key ~= nil then
+            pcall(vise.storage.set, SPEED_HUD_ODO_KEY, speed_odo_store)
+        end
+        pcall(vise.storage.set, SPEED_HUD_KEY, speed_hud_idle_payload(false))
+    end
     if reason == "shutdown" then
         vise.log("spectre_menu: shutdown.")
         return
