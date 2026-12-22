@@ -419,14 +419,18 @@ local function speed_hud_idle_payload(cut: boolean)
     return { inCar = false, speed = 0, gear = "", rpm = 0, kind = "", gps = -1, hdg = 0, alt = 0, fuel = -1, eng = -1, engOn = false, temp = -99.0, time = "", odo = 0, cut = cut }
 end
 
--- True during cutscenes / cinematic camera so the overlay can hide the HUD.
+-- True during cutscenes, scripted dialogues / cinematic camera so the overlay can fade out the HUD.
 local function is_cutscene_active(): boolean
     local ok1, cut = pcall(vise.native.call, "ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b")
     if ok1 and cut == true then
         return true
     end
     local ok2, cine = pcall(vise.native.call, "CAMERA::IS_CINEMATIC_CAM_RENDERING", "->b")
-    return ok2 and cine == true
+    if ok2 and cine == true then
+        return true
+    end
+    local ok3, dialogue = pcall(vise.native.call, "AUDIO::IS_SCRIPTED_CONVERSATION_ONGOING", "->b")
+    return ok3 and dialogue == true
 end
 
 local function read_heading(veh): number

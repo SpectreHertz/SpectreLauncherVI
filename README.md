@@ -37,7 +37,7 @@ Custom builds added from a GitHub link, a ZIP or an existing folder are inspecte
 - **Mods** - curated non-launcher mods from PortWatch, installed and updated in the build's `mods` folder, with update checks at startup and a per-mod **Update** button.
 - **Mod menu (experimental, off by default)** - on LARP/VODKA builds, installs VISE, the Spectre Menu script (`HOME`) and Spectre Estates (`INSERT`). Single-player only.
 - **Overlay page** - controls the F8 telemetry bar, the mod menu and the in-game speedometer (km/h or mph) with settings saved immediately.
-- **Adaptive speedometer** - visible only in vehicles and hidden on foot and during cutscenes; F1-style digital cluster at bottom-centre for cars, MotoGP-style LEDs for motorcycles and jet skis, glass cockpit for aircraft and nautical layout for boats. Shows speed, gear and estimated RPM, GPS distance, heading/altitude, fuel, engine state, clock, temperature and trip distance. Follows the launcher language (IT/EN).
+- **Adaptive speedometer** - visible only in vehicles and hidden on foot; it fades out during dialogues and cutscenes and returns when they end. Every style sits at the bottom-right (raised to keep the corner HUD clear): F1-style digital cluster for cars, MotoGP-style LEDs for motorcycles and jet skis, glass cockpit for aircraft and nautical layout for boats. Shows speed, gear and estimated RPM, GPS distance, heading/altitude, fuel, engine state, clock, temperature and trip distance. Follows the launcher language (IT/EN).
 - **Patch page** - automatic page-file check/raise and security-software exclusions.
 - **Launcher self-update** - checks `launcher-version.json`, verifies the version and SHA-256, then updates the launcher files without touching the game folder or `launcher-config.json`.
 - **Portable paths** - everything is relative to the launcher folder; the game folder is chosen by the user.
@@ -107,7 +107,7 @@ MiniXS and VODKA expose their own launch options (window mode, resolution, frame
 
 `TELEMETRY.ps1` shows FPS, frame time, GPU/CPU load, VRAM/RAM and frame generation. **F8** shows or hides the overlay; **double F8** toggles the extended panel with GPU/CPU temperatures, hotspot or memory temperature, clocks, power, GPU/CPU names and driver. Temperature sources are AMD ADL, NVIDIA `nvidia-smi`, and Windows thermal zones for the CPU/Intel when the system exposes them; unavailable sensors show `--`.
 
-The same script draws the adaptive in-game speedometer when enabled from the **Overlay** page: it appears only in vehicles, hides on foot and during cutscenes, and uses a different layout per vehicle type (car, motorcycle, aircraft, boat, jet ski). Labels and units follow the launcher language (IT/EN). While the speedometer is visible the telemetry bar stays hidden.
+The same script draws the adaptive in-game speedometer when enabled from the **Overlay** page: it appears only in vehicles, hides on foot, fades out during dialogues and cutscenes and returns when they end, and uses a different layout per vehicle type (car, motorcycle, aircraft, boat, jet ski), all anchored at the bottom-right. Labels and units follow the launcher language (IT/EN). While the speedometer is visible the telemetry bar stays hidden.
 
 ---
 

@@ -752,6 +752,7 @@ public class SpectreTelemetry
         readonly Func<bool> gameActive;
         readonly Action visibilityChanged;
         readonly System.Windows.Forms.Timer timer;
+        readonly System.Windows.Forms.Timer fadeTimer;
         readonly Regex inCarRe = new Regex("\"inCar\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         readonly Regex speedRe = new Regex("\"speed\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         readonly Regex gearRe = new Regex("\"gear\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -801,6 +802,9 @@ public class SpectreTelemetry
         int flashTick = 0;
         bool dirty;
         bool started;
+        bool wantVisible;
+        double fadeAlpha;
+        double baseOpacity = 0.80;
         string lastDebug = "";
 
         static void SpeedoDebug(string msg)
@@ -848,6 +852,9 @@ public class SpectreTelemetry
             timer = new System.Windows.Forms.Timer();
             timer.Interval = 100;
             timer.Tick += (s, e) => { SpeedoTick(); };
+            fadeTimer = new System.Windows.Forms.Timer();
+            fadeTimer.Interval = 30;
+            fadeTimer.Tick += (s, e) => { FadeTick(); };
         }
 
         public bool IsShowing
@@ -976,20 +983,11 @@ public class SpectreTelemetry
             Width = (int)Math.Ceiling(bw * scale);
             Height = (int)Math.Ceiling(bh * scale);
             var area = Screen.PrimaryScreen.WorkingArea;
-            if (car)
-            {
-                // Car dashboard sits at the bottom-centre and stays semi-transparent so it does not cover the HUD.
-                Left = area.Left + (area.Width - Width) / 2;
-                Top = area.Bottom - Height - (int)(26 * scale);
-                Opacity = 0.80;
-            }
-            else
-            {
-                Left = area.Right - Width - (int)(18 * scale);
-                // Keep the bottom-right corner clear for the in-game HUD (character avatars/portraits).
-                Top = area.Bottom - Height - (int)(150 * scale);
-                Opacity = 0.86;
-            }
+            // Every HUD style sits at the bottom-right, raised to keep the in-game corner HUD clear.
+            Left = area.Right - Width - (int)(18 * scale);
+            Top = area.Bottom - Height - (int)(150 * scale);
+            baseOpacity = car ? 0.80 : 0.86;
+            try { Opacity = baseOpacity * fadeAlpha; } catch { }
             try
             {
                 int radius = Math.Max(8, (int)((car ? 16 : 18) * scale));
@@ -1015,6 +1013,7 @@ public class SpectreTelemetry
         public void StopMonitoring()
         {
             try { timer.Stop(); timer.Dispose(); } catch { }
+            try { if (fadeTimer != null) { fadeTimer.Stop(); fadeTimer.Dispose(); } } catch { }
             started = false;
         }
 
@@ -1032,16 +1031,101 @@ public class SpectreTelemetry
                 ApplyGeometry();
                 dirty = true;
             }
-            bool wasVisible = Visible;
+            bool wasVisible = Visible || wantVisible;
             if (!enabled) HideNow();
             if (wasVisible != Visible && visibilityChanged != null) { try { visibilityChanged(); } catch { } }
         }
 
         void HideNow()
         {
+            wantVisible = false;
             shownValue = -1;
             needleRpm = 0.0;
+            fadeAlpha = 0.0;
+            try { if (fadeTimer != null) fadeTimer.Stop(); } catch { }
+            try { Opacity = 0.0; } catch { }
             if (Visible) Visible = false;
+        }
+
+        void StartFade()
+        {
+            if (fadeTimer == null) return;
+            if (!fadeTimer.Enabled) fadeTimer.Start();
+        }
+
+        void ShowWithFade()
+        {
+            if (!wantVisible)
+            {
+                wantVisible = true;
+                if (!Visible)
+                {
+                    fadeAlpha = 0.0;
+                    try { Opacity = 0.0; } catch { }
+                    Visible = true;
+                }
+                StartFade();
+            }
+            else if (!Visible)
+            {
+                fadeAlpha = 0.0;
+                try { Opacity = 0.0; } catch { }
+                Visible = true;
+                StartFade();
+            }
+        }
+
+        void HideWithFade()
+        {
+            if (wantVisible)
+            {
+                wantVisible = false;
+                if (Visible && fadeAlpha > 0.001) StartFade();
+                else
+                {
+                    fadeAlpha = 0.0;
+                    try { if (fadeTimer != null) fadeTimer.Stop(); Opacity = 0.0; } catch { }
+                    if (Visible) Visible = false;
+                }
+            }
+            else if (Visible && fadeAlpha > 0.001)
+            {
+                StartFade();
+            }
+            else if (Visible)
+            {
+                fadeAlpha = 0.0;
+                try { Opacity = 0.0; } catch { }
+                Visible = false;
+            }
+        }
+
+        void FadeTick()
+        {
+            try
+            {
+                if (wantVisible)
+                {
+                    fadeAlpha = Math.Min(1.0, fadeAlpha + 0.085);
+                    if (!Visible) Visible = true;
+                }
+                else
+                {
+                    fadeAlpha = Math.Max(0.0, fadeAlpha - 0.065);
+                }
+                try { Opacity = Math.Max(0.0, Math.Min(1.0, baseOpacity * fadeAlpha)); } catch { }
+                if (wantVisible)
+                {
+                    if (fadeAlpha >= 1.0 && fadeTimer != null) fadeTimer.Stop();
+                }
+                else if (fadeAlpha <= 0.0)
+                {
+                    if (fadeTimer != null) fadeTimer.Stop();
+                    try { Opacity = 0.0; } catch { }
+                    if (Visible) Visible = false;
+                }
+            }
+            catch { }
         }
 
         bool IsGameProcessForeground()
@@ -1067,6 +1151,7 @@ public class SpectreTelemetry
             try
             {
                 bool wasVisible = Visible;
+                bool wasWant = wantVisible;
                 bool wasCut = inCutscene;
                 bool cutParsed = false;
                 bool fg = IsGameProcessForeground();
@@ -1228,7 +1313,7 @@ public class SpectreTelemetry
                         needleRpm = rpmOut;
                         changed = true;
                     }
-                    bool becameVisible = !Visible;
+                    bool becameVisible = !wantVisible;
                     if (becameVisible)
                     {
                         needleRpm = rpmOut;
@@ -1247,16 +1332,16 @@ public class SpectreTelemetry
                     {
                         dirty = true;
                     }
-                    if (!Visible) Visible = true;
+                    ShowWithFade();
                     if (dirty) { dirty = false; Invalidate(); }
                 }
                 else
                 {
-                    HideNow();
+                    HideWithFade();
                 }
                 string dbg = "enabled=" + enabled + " fg=" + fg + " file=" + fileExists + " fresh=" + fresh + " data=" + haveData + " value=" + value + " gear=" + gearOut + " rpm=" + rpmOut + " kind=" + kindOut + " gps=" + gpsOut + " alt=" + altOut + " hdg=" + hdgOut + " fuel=" + fuelOut + " eng=" + engOut + " on=" + engOnOut + " tempHalf=" + tempHalfOut + " time=" + timeOut + " odoDeci=" + odoDeciOut + " show=" + shouldShow + " visible=" + Visible + " unit=" + unit + " scale=" + scale;
                 if (dbg != lastDebug) { lastDebug = dbg; SpeedoDebug(dbg); }
-                if ((wasVisible != Visible || wasCut != inCutscene) && visibilityChanged != null) { try { visibilityChanged(); } catch { } }
+                if ((wasVisible != Visible || wasWant != wantVisible || wasCut != inCutscene) && visibilityChanged != null) { try { visibilityChanged(); } catch { } }
             }
             catch (Exception ex) { SpeedoDebug("error " + ex.Message); }
         }
