@@ -5694,11 +5694,53 @@ function Get-ReleaseApiBase($b) {
     }
     return (Get-ApiBase $b)
 }
-function Get-ReleasesUrl($b, [int]$limit = 50) {
+function Get-ReleaseApiCandidates($b) {
+    $cands = @()
     $base = Get-ReleaseApiBase $b
     $repo = [string]$b.updateRepo
-    if ($base -like '*github.com*') { return "$base/repos/$repo/releases?per_page=$limit" }
-    return "$base/repos/$repo/releases?limit=$limit"
+    if ($base -and $repo) { $cands += [pscustomobject]@{ Base = $base; Repo = $repo } }
+    # VODKA moved to git.vodka.build; when it is blocked/unreachable, try the official GTA Hub mirror and its read-only copy.
+    if ($repo -eq 'skuza/vodka' -and $base -notlike '*github.com*') {
+        foreach ($fb in @(
+            [pscustomobject]@{ Base = 'https://git.gtahub.st/api/v1'; Repo = 'skuza/vodka' },
+            [pscustomobject]@{ Base = 'https://git.gtahub.st/api/v1'; Repo = 'github/git.vodka.build--skuza--vodka' }
+        )) {
+            $dup = $false
+            foreach ($c in $cands) { if ($c.Base -eq $fb.Base -and $c.Repo -eq $fb.Repo) { $dup = $true; break } }
+            if (-not $dup) { $cands += $fb }
+        }
+    }
+    return $cands
+}
+function Get-ReleaseCandidateUrls($b, [string]$kind = 'list', [string]$tag = '', [int]$limit = 50) {
+    $urls = @()
+    foreach ($c in @(Get-ReleaseApiCandidates $b)) {
+        if ($kind -eq 'tag') {
+            $urls += "$($c.Base)/repos/$($c.Repo)/releases/tags/$tag"
+        } elseif ($c.Base -like '*github.com*') {
+            $urls += "$($c.Base)/repos/$($c.Repo)/releases?per_page=$limit"
+        } else {
+            $urls += "$($c.Base)/repos/$($c.Repo)/releases?limit=$limit"
+        }
+    }
+    return $urls
+}
+function Invoke-ReleaseApi($b, [string]$kind = 'list', [string]$tag = '', [int]$limit = 50) {
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
+    $lastErr = $null
+    foreach ($url in @(Get-ReleaseCandidateUrls $b $kind $tag $limit)) {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            return (Invoke-RestMethod -Uri $url -Headers $headers -TimeoutSec 20)
+        } catch { $lastErr = $_.Exception }
+    }
+    if ($lastErr) { throw $lastErr }
+    return $null
+}
+function Get-ReleasesUrl($b, [int]$limit = 50) {
+    $urls = @(Get-ReleaseCandidateUrls $b 'list' '' $limit)
+    if ($urls.Count -gt 0) { return $urls[0] }
+    return ''
 }
 function Get-ReleaseTagUrl($b, [string]$tag) {
     return "$(Get-ReleaseApiBase $b)/repos/$([string]$b.updateRepo)/releases/tags/$tag"
@@ -6443,7 +6485,7 @@ function Get-LatestRelease($b) {
     $filter = [string]$b.assetFilter
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rels = Invoke-RestMethod -Uri (Get-ReleasesUrl $b 50) -Headers $headers -TimeoutSec 20
+        $rels = Invoke-ReleaseApi $b 'list' '' 50
     } catch {
         $fb = Get-GitHubReleaseFallback $b
         if ($fb) { return $fb }
@@ -6480,7 +6522,7 @@ function Get-ReleaseList($b) {
     if ($cached -and ((Get-Date) - $cached.At).TotalMinutes -lt 10) { return @($cached.Items) }
     $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
     try {
-        $rels = Invoke-RestMethod -Uri (Get-ReleasesUrl $b 50) -Headers $headers -TimeoutSec 20
+        $rels = Invoke-ReleaseApi $b 'list' '' 50
     } catch {
         # Cache negativa breve: evita di ripetere la chiamata per ogni combo.
         $script:versionCache[$key] = @{ At = (Get-Date).AddMinutes(-8); Items = @() }
@@ -6510,7 +6552,7 @@ function Get-ReleaseByTag($b, [string]$tag) {
     $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        return (Invoke-RestMethod -Uri (Get-ReleaseTagUrl $b $tag) -Headers $headers -TimeoutSec 20)
+        return (Invoke-ReleaseApi $b 'tag' $tag 50)
     } catch {
         $fb = Get-GitHubReleaseFallback $b $tag
         if ($fb) { return $fb }
@@ -9249,14 +9291,19 @@ function Start-AutoBuildUpdateCheck {
     $repo = [string]$b.updateRepo
     $chan = if ([string]$b.channel -eq 'pre') { 'pre' } else { 'stable' }
     $filter = [string]$b.assetFilter
-    $releasesUrl = Get-ReleasesUrl $b 50
+    $releasesUrls = (@(Get-ReleaseCandidateUrls $b 'list' '' 50) -join '|')
     try {
         $script:autoBuildJob = Start-Job -ScriptBlock {
-            param($url, $chan, $filter)
+            param($urlsCsv, $chan, $filter)
             try {
                 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
                 $h = @{ 'User-Agent'='Spectre-Launcher-VI'; 'Accept'='application/json' }
-                $rels = Invoke-RestMethod -Uri $url -Headers $h -TimeoutSec 20
+                $rels = $null
+                foreach ($url in @($urlsCsv -split '\|')) {
+                    if (-not $url) { continue }
+                    try { $rels = Invoke-RestMethod -Uri $url -Headers $h -TimeoutSec 20; break } catch { }
+                }
+                if (-not $rels) { throw 'nessuna release trovata' }
                 $hasAsset = {
                     param($rel)
                     if (-not $filter) { return $true }
@@ -9284,7 +9331,7 @@ function Start-AutoBuildUpdateCheck {
             } catch {
                 [pscustomobject]@{ Tag = ''; Error = $_.Exception.Message }
             }
-        } -ArgumentList $releasesUrl, $chan, $filter
+        } -ArgumentList $releasesUrls, $chan, $filter
     } catch {
         Add-Log ('Auto build update: ' + $_.Exception.Message)
         return
