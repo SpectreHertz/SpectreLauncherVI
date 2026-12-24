@@ -294,6 +294,8 @@ local god = false
 local infinite_ammo = false
 local never_wanted = false
 local slow_mo = false
+local infinite_stamina = false
+local infinite_focus = false
 local reveal_active = false
 local reveal_done = false
 local reveal_failed = false
@@ -305,6 +307,11 @@ local applied_god = false
 local applied_ammo = false
 local applied_wanted = false
 local applied_slowmo = false
+local applied_stamina = false
+local applied_focus = false
+local inf_stamina_ped = nil
+local focus_timer = 0.0
+local STAMINA_CONFIG_INFINITE = 540
 
 local dirty = true
 local ticks = 0
@@ -730,6 +737,70 @@ local function tick_speed_hud(dt: number, ped)
     end
 end
 
+local function restore_stamina_ped(ped)
+    if ped == nil then
+        return
+    end
+    pcall(vise.native.call, "PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, STAMINA_CONFIG_INFINITE, false)
+    pcall(vise.native.call, "PED::_SET_STAMINA_DEPLETION_MULTIPLIER", "h,f32->", ped, 1.0)
+    pcall(vise.native.call, "PED::_SET_STAMINA_RECHARGE_MULTIPLIER", "h,f32->", ped, 1.0)
+end
+
+local function apply_infinite_stamina(ped)
+    if infinite_stamina then
+        if inf_stamina_ped ~= nil and inf_stamina_ped ~= ped and vise.native.handle_valid(inf_stamina_ped) then
+            restore_stamina_ped(inf_stamina_ped)
+        end
+        -- Verified 1.0.2.1: PCF_InfiniteStamina (540) + depleted 0x, recharge 10x and a full stamina restore.
+        pcall(vise.native.call, "PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, STAMINA_CONFIG_INFINITE, true)
+        pcall(vise.native.call, "PED::_RESTORE_PED_STAMINA", "h,f32->", ped, 1.0)
+        pcall(vise.native.call, "PED::_SET_STAMINA_DEPLETION_MULTIPLIER", "h,f32->", ped, 0.0)
+        pcall(vise.native.call, "PED::_SET_STAMINA_RECHARGE_MULTIPLIER", "h,f32->", ped, 10.0)
+        inf_stamina_ped = ped
+        applied_stamina = true
+    elseif applied_stamina or inf_stamina_ped ~= nil then
+        local target = inf_stamina_ped
+        if target ~= nil and target ~= ped and not vise.native.handle_valid(target) then
+            target = nil
+        end
+        restore_stamina_ped(target or ped)
+        inf_stamina_ped = nil
+        applied_stamina = false
+    end
+end
+
+local function apply_infinite_focus(ped)
+    if not infinite_focus then
+        applied_focus = false
+        return
+    end
+    local ok, enabled = pcall(vise.native.call, "PLAYER::IS_SPECIAL_ABILITY_ENABLED", "h,i32->b", ped, 0)
+    if not ok or enabled ~= true then
+        applied_focus = false
+        return
+    end
+    local okm, meter = pcall(vise.native.call, "PLAYER::_GET_PLAYER_SPECIAL_ABILITY_METER", "h,i32->f32", ped, 0)
+    if okm and type(meter) == "number" and meter >= 99.9 then
+        applied_focus = true
+        return
+    end
+    local current = if type(meter) == "number" then meter else 0.0
+    -- 1.0.2.1 caps each individual charge delta, so refill in verified 100-point steps.
+    for _ = 1, 8 do
+        pcall(vise.native.call, "PLAYER::_CHANGE_PED_SPECIAL_ABILITY_METER", "h,i32,f32,b,b->", ped, 0, 100.0, true, false)
+        local okc, cur = pcall(vise.native.call, "PLAYER::_GET_PLAYER_SPECIAL_ABILITY_METER", "h,i32->f32", ped, 0)
+        if okc and type(cur) == "number" then
+            if cur <= current + 0.01 or cur >= 99.9 then
+                break
+            end
+            current = cur
+        else
+            break
+        end
+    end
+    applied_focus = true
+end
+
 local function apply_now(ped)
     if god or applied_god then
         local ok = pcall(vise.native.call, "ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, god)
@@ -763,6 +834,9 @@ local function apply_now(ped)
             applied_slowmo = slow_mo
         end
     end
+
+    apply_infinite_stamina(ped)
+    apply_infinite_focus(ped)
 
     dirty = false
 end
@@ -1311,7 +1385,7 @@ end
 
 local function row_count_for_page(p: number): number
     if p == 1 then
-        return 4
+        return 6
     elseif p == 2 then
         return 3
     elseif p == 3 then
@@ -1409,6 +1483,15 @@ local function activate_row(p: number, row: number, ped)
             slow_mo = not slow_mo
             dirty = true
             set_status("Tempo rallentato " .. (slow_mo and "ON" or "OFF"))
+        elseif row == 5 then
+            infinite_stamina = not infinite_stamina
+            dirty = true
+            set_status("Stamina infinita " .. (infinite_stamina and "ON" or "OFF"))
+        elseif row == 6 then
+            infinite_focus = not infinite_focus
+            focus_timer = 0.0
+            dirty = true
+            set_status("Concentrazione infinita " .. (infinite_focus and "ON" or "OFF"))
         end
     elseif p == 2 then
         if row == 1 then
@@ -1592,6 +1675,15 @@ vise.on_tick(function(dt: number)
     if dirty or ticks % 30 == 0 then
         apply_now(ped)
     end
+    if infinite_focus then
+        focus_timer += dt
+        if focus_timer >= 0.25 then
+            focus_timer = 0.0
+            apply_infinite_focus(ped)
+        end
+    else
+        focus_timer = 0.0
+    end
     tick_spawn(ped, dt)
     tick_tracker_cleanup(dt)
 
@@ -1716,6 +1808,8 @@ vise.ui.on_hud(function()
                 "Munizioni infinite: " .. (infinite_ammo and "ON" or "OFF"),
                 "Mai ricercato: " .. (never_wanted and "ON" or "OFF"),
                 "Tempo rallentato (0.25x): " .. (slow_mo and "ON" or "OFF"),
+                "Stamina infinita: " .. (infinite_stamina and "ON" or "OFF"),
+                "Concentrazione infinita: " .. (infinite_focus and "ON" or "OFF"),
             }
             for i = 1, #labels do
                 local prefix = if i == selected then "> " else "  "
@@ -1900,6 +1994,13 @@ vise.on_unload(function(reason: string)
                 pcall(vise.native.call, "PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", ped, false)
             end
         end
+        if infinite_stamina or applied_stamina then
+            local sp = inf_stamina_ped
+            if sp ~= nil and sp ~= ped and not vise.native.handle_valid(sp) then
+                sp = nil
+            end
+            restore_stamina_ped(sp or ped)
+        end
         if slow_mo or applied_slowmo then
             pcall(vise.native.call, "MISC::SET_TIME_SCALE", "f32->", 1.0)
         end
@@ -1910,9 +2011,11 @@ vise.on_unload(function(reason: string)
         pcall(vise.native.call, "MISC::CLEAR_WEATHER_TYPE_PERSIST", "->")
         pcall(vise.native.call, "MISC::_SET_WEATHER_TYPE_FROZEN", "b->", false)
     end
-    god, infinite_ammo, never_wanted, slow_mo = false, false, false, false
+    god, infinite_ammo, never_wanted, slow_mo, infinite_stamina, infinite_focus = false, false, false, false, false, false
     reveal_active = false
-    applied_god, applied_ammo, applied_wanted, applied_slowmo = false, false, false, false
+    applied_god, applied_ammo, applied_wanted, applied_slowmo, applied_stamina, applied_focus = false, false, false, false, false, false
+    inf_stamina_ped = nil
+    focus_timer = 0.0
     spawn_state = nil
     vise.log("spectre_menu: unloaded (" .. tostring(reason) .. "); effects restored.")
 end)
