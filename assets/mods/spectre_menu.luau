@@ -238,6 +238,148 @@ local CAR_CATEGORIES = {
             { name = "Youga XL", make = "Bravado", hash = "0x96E180FBD7265F71", img = "spectre_cars/yougaxl.jpg" }, -- vise-validate: model-hash
         },
     },
+    {
+        label = "MOTO & BICI",
+        cars = {
+            { name = "Alvino V1", make = "Principe", hash = "0x303FCE14BF767611" }, { name = "Aphid", make = "Bravado", hash = "0x64C00B97DCD65192" },
+            { name = "Avarus", make = "LCC", hash = "0x94A0AD092C470C9D" }, { name = "BMX", make = "Tuff", hash = "0x70D54E4D43616BCB" },
+            { name = "Carbon RS", make = "Nagasaki", hash = "0x736D06980A834213" }, { name = "Cliffhanger (1972)", make = "Western", hash = "0x0664E3ECEF2012C2" },
+            { name = "Cruiser", make = "Walter", hash = "0xC90B5928E300DA7F" }, { name = "Crusher", make = "Walter", hash = "0x475005FA83394E3E" },
+            { name = "Double-T", make = "Dinka", hash = "0xBBE573F0B7DA49A8" }, { name = "FAN-E", make = "", hash = "0x8EA8FC103C513F9A" },
+            { name = "Enduro (1972)", make = "Dinka", hash = "0xC63881012176A9D4" }, { name = "Erode", make = "Del Perro", hash = "0x80E3E11FE143AFD4" },
+            { name = "Esskey", make = "Principe", hash = "0x87B6C9B709DD0B2F" }, { name = "FCR 1000", make = "Ubermacht", hash = "0xC7F646CD87F9A2F4" },
+            { name = "Lectro", make = "Principe", hash = "0x3E6C5CF47EB6609D" }, { name = "Lombike", make = "", hash = "0x51FE21298AB08763" },
+            { name = "Manchez", make = "Maibatsu", hash = "0x502184DCCEADEC47" }, { name = "Boomazoom", make = "Maibatsu", hash = "0x3CBD42C50F146E14" },
+            { name = "Nightblade", make = "Western", hash = "0xA31EFFE428B7274C" }, { name = "Nimbe", make = "Nagasaki", hash = "0xA4E829B7E368EF47" },
+            { name = "Pulsebike", make = "Western", hash = "0x036FE6FD0A3959A0" }, { name = "Ragno", make = "Taci", hash = "0x5CC62112F58B4E42" },
+            { name = "Sanchez", make = "Maibatsu", hash = "0x10D323D555AC74DB" }, { name = "Scorcher", make = "Del Perro", hash = "0xB8A9409BD69C586C" },
+            { name = "SFB 1000", make = "Nagasaki", hash = "0x074C429DDE950BC5" }, { name = "Sovereign 107", make = "Western", hash = "0x9E726DFFC8D22DEC" },
+            { name = "Aerobike", make = "", hash = "0xC6886898E7AAE4AF" }, { name = "Wheelchair", make = "Obey", hash = "0x7F6580222551992E" },
+            { name = "Zombie Bobber", make = "Western", hash = "0xABC6A0AF403D7B74" },
+        },
+    },
+    {
+        label = "BARCHE",
+        cars = {
+            { name = "Airgator", make = "", hash = "0x10880FEC5B245C35" }, { name = "Azure", make = "Seashark", hash = "0x56A1339AB42CC155" },
+            { name = "500", make = "Blade", hash = "0x0AF5430C4343839E" }, { name = "Bombora", make = "Bombora", hash = "0xC82C4ABAAC7897A2" },
+            { name = "Calder", make = "Calder", hash = "0x7929BE798B1D0469" }, { name = "Clarion", make = "Clarion", hash = "0xE8C66FF6F335D9C2" },
+            { name = "Cretacean", make = "Rugger", hash = "0xEB823EA1DAEE0460" }, { name = "Dibnah", make = "Calder", hash = "0x253F459366E7DC59" },
+            { name = "Como", make = "", hash = "0xCA0D7CD291657C2A" }, { name = "Flatdeck", make = "Hull", hash = "0xC5BD523449A93C6F" },
+            { name = "Fortune", make = "Rugger", hash = "0x14B868D41CBF2B96" }, { name = "Hemming (1985)", make = "Rugger", hash = "0x743D62FABE07D567" },
+            { name = "Inflatable Flamingo", make = "", hash = "0x3B2B126772B99471" }, { name = "Inflatable Towring", make = "", hash = "0xB65A13C589DAA389" },
+            { name = "Kayak", make = "Crest", hash = "0x590417B30B283C70" }, { name = "L35P", make = "", hash = "0x4788466D317AC90C" },
+            { name = "Marquis", make = "Calder", hash = "0xBACEFD457E065833" }, { name = "Nepa", make = "Dingus", hash = "0x32C29D59D28ACF7A" },
+            { name = "Pontoon", make = "Hulls", hash = "0x786497C08FD081F8" }, { name = "Rhode", make = "Rugger", hash = "0x9B5FFA9D722EF2D7" },
+            { name = "Seacab", make = "", hash = "0x00408EADCA42BEF4" }, { name = "Sea Enchantress", make = "Hulls", hash = "0x1D607A69053F1E1D" },
+            { name = "Seashark", make = "Seashark", hash = "0x22E9AE3CD4DC5EFF" }, { name = "Sedna", make = "Seashark", hash = "0x5C11A6E01395A464" },
+            { name = "Shasa", make = "Calder", hash = "0x59428F74A4FF74E6" }, { name = "L20S", make = "", hash = "0xAF87F68524660D3C" },
+            { name = "700 GT", make = "Speeder", hash = "0xEED924E131E0F119" }, { name = "Squalo", make = "Shitzu", hash = "0x1894B0C683E7E218" },
+            { name = "Tao", make = "Nagasaki", hash = "0xFA7E8F53297907DC" }, { name = "Torlan", make = "Calder", hash = "0x132AA45AE110FEDB" },
+            { name = "Yakuruna", make = "Calder", hash = "0x13BE53D008CE965F" }, { name = "Garda", make = "", hash = "0x12AD0BECCB5DE87C" },
+        },
+    },
+    {
+        label = "AEREI & ELICOTTERI",
+        cars = {
+            { name = "Buzzard", make = "Bottcher", hash = "0x964E35F77D2E6F77" }, { name = "Maverick", make = "Buckingham", hash = "0x7261F9EAA39B720E" },
+            { name = "Sea Sparrow", make = "Nagasaki", hash = "0xA71A14DE62ABC578" }, { name = "SuperVolito", make = "Buckingham", hash = "0x1B71D2901009EB57" },
+            { name = "Swift", make = "Buckingham", hash = "0x82DB2B6C2C21A79A" }, { name = "Volatus", make = "Buckingham", hash = "0xD1AC77F0E14DBC67" },
+            { name = "Streamer 216-C", make = "", hash = "0xA10BB1F7EDA7D841" }, { name = "Dodo", make = "Mammoth", hash = "0xAFBE251620DAF34D" },
+            { name = "Duster", make = "Bottcher", hash = "0xA44599A225B944EE" }, { name = "300-H", make = "", hash = "0x01707A893E970344" },
+            { name = "DZY 200", make = "", hash = "0xA63BAA8E11CBBCFF" }, { name = "DZY 80", make = "", hash = "0x82626DC593D0A997" },
+            { name = "020", make = "", hash = "0x719E595BD68E4625" }, { name = "015A", make = "", hash = "0xC4B9356855245200" },
+            { name = "Mallard", make = "Lapwing", hash = "0xF9C61F0E90752BED" }, { name = "Mammatus", make = "Lapwing", hash = "0x67A1CBFE0ADDFD54" },
+            { name = "Nimbus", make = "Lapwing", hash = "0xE083106878133705" }, { name = "Shamal", make = "Buckingham", hash = "0xA12D0ADFB58E0BC1" },
+            { name = "Cargobob", make = "Buckingham", hash = "0x27169B29EB40B641" }, { name = "Crake", make = "Decker", hash = "0x785D0AEFE4DFABBB" },
+            { name = "P-996 LAZER", make = "", hash = "0x6C0088BE0B1440A1" }, { name = "Police Maverick", make = "Buckingham", hash = "0x58FC7079F9A30ABA" },
+            { name = "Valkyrie", make = "Buckingham", hash = "0x8BE72B3190F3264E" },
+        },
+    },
+    {
+        label = "EMERGENZA & MILITARI",
+        cars = {
+            { name = "Ambulance", make = "Declasse", hash = "0x3B0670BEA7102573" }, { name = "Ambulance (2)", make = "", hash = "0x4987C27AFC041E6D" },
+            { name = "APC", make = "Hauners", hash = "0x3E44C05A19E2EBBD" }, { name = "Brigade", make = "Hauners", hash = "0x813B4B530E463889" },
+            { name = "Pumper", make = "MTL", hash = "0x9F174535F0776A5B" }, { name = "Patriot (1992)", make = "Mammoth", hash = "0x4F973E5E23201EB3" },
+            { name = "Rhino Tank", make = "", hash = "0x833F7939ECB6A4E3" }, { name = "Ridgway", make = "Hauners", hash = "0x4F0A932DE35A0E73" },
+            { name = "Police Riot", make = "Brute", hash = "0x0BB9FDEFC4BDE3DB" }, { name = "Stockade (1999)", make = "", hash = "0xBD6121AD56729DC4" },
+        },
+    },
+    {
+        label = "LAVORO & TRASPORTI",
+        cars = {
+            { name = "Airtug", make = "HVY", hash = "0xF5CCDB992CA0BFD0" }, { name = "Benson (1997)", make = "", hash = "0xB1AABBE379E6C06B" },
+            { name = "Biff", make = "Cartwright", hash = "0xDDEF8843112B2F92" }, { name = "Bulldozer", make = "HVY", hash = "0xDB4399E43A1C19DE" },
+            { name = "Caddy", make = "Maibatsu", hash = "0x7859CDC26928CE2D" }, { name = "Caddy (1982)", make = "Maibatsu", hash = "0xB961DE72C18EDF77" },
+            { name = "CR5013", make = "MTL", hash = "0xF93024C990FA5BEE" }, { name = "B3000 Excavator", make = "Brute", hash = "0xC5D7B9CD1CA9D5DE" },
+            { name = "Dump", make = "MTL", hash = "0x14A504B2366C4081" }, { name = "Lifta", make = "HVY", hash = "0x1E24E10BAA8F013A" },
+            { name = "Furrow TC 2350", make = "Stanley", hash = "0xEF09B242B682B9A9" }, { name = "Golfer (1932)", make = "Vapid", hash = "0xB59FFDA014CF5C1A" },
+            { name = "Guardian TX2", make = "Vapid", hash = "0xA3BA78A119B73731" }, { name = "Hauler", make = "Cartwright", hash = "0xA2D98D0BFF75BABB" },
+            { name = "Iota", make = "Maibatsu", hash = "0x585D8E38D55ED8B4" }, { name = "MB2-10", make = "JoBuilt", hash = "0x449A8943A9DA8B26" },
+            { name = "Mucker", make = "", hash = "0xF3482F1C2BBA4F6F" }, { name = "Mule", make = "Maibatsu", hash = "0x2E5F37F8732E594F" },
+            { name = "Packer", make = "MTL", hash = "0xD9DFB2A33DCC6CD0" }, { name = "Phantom Custom (1981)", make = "JoBuilt", hash = "0xEFA16C1FC306C197" },
+            { name = "Ripley", make = "Brute", hash = "0x61E7A0A5901B7F5C" }, { name = "Rubble", make = "JoBuilt", hash = "0xA8E5B3B75595F855" },
+            { name = "Sprayer", make = "", hash = "0x87B4C6DC5B0F23AE" }, { name = "Spreader", make = "", hash = "0x93081C85322F5E40" },
+            { name = "TH42 Telehandler", make = "HVY", hash = "0xE335F1738A073FEB" }, { name = "D7700", make = "Declasse", hash = "0x81641535832FBD74" },
+            { name = "Yankee (1980)", make = "", hash = "0x3F0D910B190DB6FC" }, { name = "Fieldmaster (1999)", make = "", hash = "0x384976E3228FB145" },
+            { name = "Airport Bus", make = "", hash = "0xEEBAE6AD3830E800" }, { name = "Bus", make = "", hash = "0x684A6B97B6B0AC27" },
+            { name = "Dashound", make = "", hash = "0x49BCB0CD2D5CEE43" }, { name = "Journey (1978)", make = "", hash = "0x21D5061307A28EDC" },
+            { name = "Moocher (1983)", make = "Willard", hash = "0x071F190F26C024CC" }, { name = "Rental Bus", make = "Declasse", hash = "0x8FDCF2BD589C7CA0" },
+            { name = "Taco Van", make = "Brute", hash = "0x17CBD2686317A450" }, { name = "Trotter (1995)", make = "Willard", hash = "0x2559BA9E0E35B891" },
+            { name = "Voyager", make = "", hash = "0x2D3AD15FD56BCBC0" },
+        },
+    },
+    {
+        label = "CLASSICHE & OFF-ROAD",
+        cars = {
+            { name = "Deviant (1972)", make = "Schyster", hash = "0xA6476A758597B199" }, { name = "Transgressor (1967)", make = "", hash = "0x72439F02BA1A9AC3" },
+            { name = "Bison (1995)", make = "Bravado", hash = "0x6034E585C058FD02" }, { name = "Street Blazer", make = "Nagasaki", hash = "0xF72D33977C9E3BBB" },
+            { name = "Verus", make = "Dinka", hash = "0x4B82320CC5293143" }, { name = "Riata (1970)", make = "Vapid", hash = "0xFD9FB6022CD2E727" },
+        },
+    },
+    {
+        label = "POLIZIA & TAXI",
+        cars = {
+            { name = "Police APC", make = "", hash = "0x3E44C05A19E2EBBD", preset = 0xC1445B20 },
+            { name = "Police Bison 1800", make = "Bravado", hash = "0x090032E09079F6FE", preset = 0x272B583F },
+            { name = "Police Blast", make = "", hash = "0xFDA9BEA1D416F987", preset = 0x825481B7 },
+            { name = "Police Brigade", make = "", hash = "0x813B4B530E463889", preset = 0x86A3B6ED },
+            { name = "Police Buffalo", make = "Bravado", hash = "0x006FB8715D528CAE", preset = 0x845C4327 },
+            { name = "Police Buffalo Classic", make = "Bravado", hash = "0x4A107770FE63D53A", preset = 0x1FD2CC6C },
+            { name = "Police Buzzard", make = "", hash = "0x964E35F77D2E6F77", preset = 0xFB5578D8 },
+            { name = "Police Coquette", make = "Invetero", hash = "0x96F79E5E3405B7E9", preset = 0x5E3E0034 },
+            { name = "Police Gauntlet", make = "Bravado", hash = "0x1E4C5B339626C217", preset = 0x087D0BC4 },
+            { name = "Police Granger", make = "Declasse", hash = "0x1226EFAFEE3CCE80", preset = 0xF6263CCA },
+            { name = "Police Landstalker", make = "Dundreary", hash = "0x0969E976D376E60B", preset = 0x82D4A58C },
+            { name = "Police Lowline", make = "Vapid", hash = "0xE72C86983FEF4C16", preset = 0x25A217E7 },
+            { name = "Police Lurepredator (boat)", make = "", hash = "0x4788466D317AC90C", preset = 0x283E04D0 },
+            { name = "Police Montagne", make = "Vapid", hash = "0xAB8A9425D879B1C4", preset = 0xB6213FB3 },
+            { name = "Police Riot", make = "Brute", hash = "0x0BB9FDEFC4BDE3DB", preset = 0x0948AC66 },
+            { name = "Police Stanier", make = "Vapid", hash = "0xBF0A70C52349C98F", preset = 0x8BDE041C },
+            { name = "Valiant Tempesta (Police)", make = "Pegassi", hash = "0xC5DFEB180225A12A", preset = 0xAA5C6802 },
+            { name = "Coast Guard Granger 3600LX", make = "Declasse", hash = "0xEAA63C6E490A96D5", preset = 0x09BB8533 },
+            { name = "Military Patriot", make = "Mammoth", hash = "0x4F973E5E23201EB3", preset = 0x17F1455E },
+            { name = "Taxi Minivan", make = "Bravado", hash = "0xAFB9906D03F76A66", preset = 0x1E3584FF },
+            { name = "Taxi Stanier", make = "Vapid", hash = "0xBF0A70C52349C98F", preset = 0x56C55834 },
+            { name = "Ambulance (Version 2)", make = "", hash = "0x4987C27AFC041E6D", preset = 0xFA358EC9 },
+            { name = "Police Garda", make = "", hash = "0x12AD0BECCB5DE87C", preset = 0xC2198D73 },
+            { name = "Police Como", make = "", hash = "0xCA0D7CD291657C2A", preset = 0x157486C9 },
+            { name = "Police Rhode", make = "", hash = "0x9B5FFA9D722EF2D7", preset = 0xAD63973A },
+            { name = "Lifeguard Verus", make = "Dinka", hash = "0x4B82320CC5293143", preset = 0xD7248959 },
+            { name = "Police Verus", make = "Dinka", hash = "0x4B82320CC5293143", preset = 0xB129588A },
+        },
+    },
+    {
+        label = "VERSIONI SPECIALI",
+        cars = {
+            { name = "Coquette (Wrapped)", make = "Invetero", hash = "0x96F79E5E3405B7E9", preset = 0x5D4BA9DE },
+            { name = "Tempesta (Wrapped)", make = "Pegassi", hash = "0xC5DFEB180225A12A", preset = 0x015C91B5 },
+            { name = "Bus (Version 2)", make = "", hash = "0x684A6B97B6B0AC27", preset = 0x36F0ACD4 },
+            { name = "Packer (Version 2)", make = "MTL", hash = "0xD9DFB2A33DCC6CD0", preset = 0xDC734F41 },
+            { name = "Scorcher (Version 2)", make = "", hash = "0xB8A9409BD69C586C", preset = 0x07A85E2C },
+        },
+    },
 }
 
 local vise_version = "unknown"
@@ -306,7 +448,7 @@ local clock_hour = 12
 local weather_label = "Dynamic"
 local weather_index = #WEATHER
 
-local spawn_state: { phase: string, waited: number, model: string, loading: string, done: string }? = nil
+local spawn_state: { phase: string, waited: number, model: string, loading: string, done: string, preset: number? }? = nil
 local tracker_jobs = {}
 
 local function fmt_money(value: number): string
@@ -1307,7 +1449,7 @@ local function refill_nitro(ped)
     set_status(if ok then "Nitro ricaricato." else "Ricarica nitro non riuscita.")
 end
 
-local function request_spawn_model(model: string, loading: string, done: string)
+local function request_spawn_model(model: string, loading: string, done: string, preset: number?)
     if spawn_state ~= nil then
         set_status("Veicolo gia in arrivo...")
         return
@@ -1317,7 +1459,7 @@ local function request_spawn_model(model: string, loading: string, done: string)
         set_status("Richiesta modello non riuscita.")
         return
     end
-    spawn_state = { phase = "load", waited = 0.0, model = model, loading = loading, done = done }
+    spawn_state = { phase = "load", waited = 0.0, model = model, loading = loading, done = done, preset = preset }
     set_status(loading)
 end
 
@@ -1441,6 +1583,12 @@ local function tick_tracker_cleanup(dt: number)
                 job.veh = find_spawned_vehicle(job)
             end
             if job.veh ~= nil then
+                if job.preset ~= nil and not job.preset_done then
+                    local ok_preset = pcall(vise.native.call, "VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->", job.veh, job.preset)
+                    if ok_preset then
+                        job.preset_done = true
+                    end
+                end
                 remove_vehicle_trackers(job.veh)
             end
             job.step += 1
@@ -1502,6 +1650,7 @@ local function tick_spawn(ped, dt: number)
             model = state.model,
             loading = state.loading,
             done = state.done,
+            preset = state.preset,
         }
         table.insert(tracker_jobs, {
             x = spawn_x,
@@ -1511,6 +1660,8 @@ local function tick_spawn(ped, dt: number)
             age = 0.0,
             step = 1,
             veh = nil,
+            preset = state.preset,
+            preset_done = false,
         })
         set_status(state.done)
     elseif ok_make and taken == 0 then
@@ -1546,8 +1697,23 @@ local function refresh_dynamic_rows()
     end
 end
 
+local function vehicle_label(car): string
+    local make = car.make or ""
+    local name = car.name or ""
+    if make == "" then
+        return name
+    end
+    local lower_name = string.lower(name)
+    local lower_make = string.lower(make)
+    if string.sub(lower_name, 1, #lower_make) == lower_make then
+        return name
+    end
+    return make .. " " .. name
+end
+
 local function spawn_car(car)
-    request_spawn_model(car.hash, "Caricamento " .. car.name .. "...", "Veicolo creato: " .. car.name .. ".")
+    local label = vehicle_label(car)
+    request_spawn_model(car.hash, "Caricamento " .. label .. "...", "Veicolo creato: " .. label .. ".", car.preset)
 end
 
 local category_menus = {}
@@ -1555,11 +1721,11 @@ for ci, category in ipairs(CAR_CATEGORIES) do
     local rows = {}
     for _, car in ipairs(category.cars) do
         local chosen = car
-        rows[#rows + 1] = UI.action(chosen.make .. " " .. chosen.name, function()
+        rows[#rows + 1] = UI.action(vehicle_label(chosen), function()
             spawn_car(chosen)
         end, { desc = "Spawn davanti al personaggio" })
     end
-    category_menus[ci] = UI.menu(category.label, rows, { footer = "SPECTRE - " .. #category.cars .. " modelli" })
+    category_menus[ci] = UI.menu(category.label, rows, { footer = "SPECTRE - " .. #category.cars .. " veicoli" })
 end
 
 local weather_options = {}
@@ -1716,15 +1882,18 @@ local world_tab = {
 }
 
 local auto_tab = {
-    UI.header("CATALOGO"),
+    UI.header("AUTO"),
 }
 for ci, category in ipairs(CAR_CATEGORIES) do
+    if ci == 10 then
+        auto_tab[#auto_tab + 1] = UI.header("ALTRI VEICOLI")
+    end
     local menu_for_category = category_menus[ci]
     auto_tab[#auto_tab + 1] = UI.action(category.label, function()
         if menu_for_category ~= nil then
             menu_for_category:open()
         end
-    end, { desc = #category.cars .. " modelli disponibili - apri la lista" })
+    end, { desc = #category.cars .. " veicoli - apri la lista" })
 end
 auto_tab[#auto_tab + 1] = UI.header("INFORMAZIONI")
 auto_tab[#auto_tab + 1] = UI.info("Apertura", "HOME / LB + RB + D-pad giu")

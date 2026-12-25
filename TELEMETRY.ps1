@@ -1533,7 +1533,12 @@ public class SpectreTelemetry
             { "obey", "Obey" }, { "ocelot", "Ocelot" }, { "pegassi", "Pegassi" }, { "pfister", "Pfister" },
             { "piccia", "Piccia" }, { "principe", "Principe" }, { "progen", "Progen" }, { "reynolds", "Reynolds" },
             { "schyster", "Schyster" }, { "seashark", "Seashark" }, { "sirius", "Sirius" }, { "truffade", "Truffade" },
-            { "ubermacht", "Ubermacht" }, { "vapid", "Vapid" }, { "western", "Western" }, { "willard", "Willard" }
+            { "ubermacht", "Ubermacht" }, { "vapid", "Vapid" }, { "western", "Western" }, { "willard", "Willard" },
+            { "blade", "Blade" }, { "bottcher", "Bottcher" }, { "cartwright", "Cartwright" }, { "crest", "Crest" },
+            { "decker", "Decker" }, { "delperro", "Del Perro" }, { "dingus", "Dingus" }, { "hauners", "Hauners" },
+            { "hull", "Hull" }, { "hulls", "Hulls" }, { "lcc", "LCC" }, { "lapwing", "Lapwing" },
+            { "rugger", "Rugger" }, { "shitzu", "Shitzu" }, { "speeder", "Speeder" }, { "stanley", "Stanley" },
+            { "taci", "Taci" }, { "tuff", "Tuff" }, { "walter", "Walter" }
         };
 
         static string NormalizeBrandKey(string value)
