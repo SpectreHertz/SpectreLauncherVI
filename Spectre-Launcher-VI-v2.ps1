@@ -104,6 +104,9 @@ $script:pwStarted = $null
 $script:pwTasks = @()
 $script:pwChecks = @()
 $script:pwTimer = $null
+$script:pwMods = @()
+$script:pwModsUpdated = ''
+$script:pwModsCacheTried = $false
 $script:filterGpus = @()
 $script:filterOs = @()
 
@@ -173,6 +176,7 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 cargoPackage=''; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true
                 telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia'
+                updatesDisabled=$true; updatesDisabledReason='projectClosed'
             }
             vodkardna = [pscustomobject]@{
                 name='VODKA RDNA'; repoUrl='https://git.vodka.build/skuza/vodka'; repoHost='git.vodka.build'; releaseHost='git.vodka.build'; repo='run-vodka-rdna'
@@ -182,6 +186,7 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 cargoPackage=''; translate=$false; warm=$false; precompiled=$true
                 console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true
                 telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp'
+                updatesDisabled=$true; updatesDisabledReason='projectClosed'
             }
         }
     }
@@ -212,6 +217,14 @@ if (-not $script:cfg.builds.bogdy -and ($removedIdsInit -notcontains 'bogdy')) {
 if (-not $script:cfg.builds.minixs -and ($removedIdsInit -notcontains 'minixs')) { $script:cfg.builds | Add-Member -NotePropertyName minixs -NotePropertyValue ([pscustomobject]@{ name='MiniXS'; repoUrl='https://github.com/Androtim/MiniXS'; repo='run-minixs'; manifest=''; exe='MiniXS.exe'; process='MiniXS'; runtime='run-minixs'; home='run-minixs'; cache='cache'; data='data'; buildInfo='build-info-minixs.txt'; launchMode='minixs'; launchScript=''; closeScript=''; updateRepo='Androtim/MiniXS'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='minixs'; assetFilter='MiniXS.exe'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp' }) -Force }
 if (-not $script:cfg.builds.vodka -and ($removedIdsInit -notcontains 'vodka')) { $script:cfg.builds | Add-Member -NotePropertyName vodka -NotePropertyValue ([pscustomobject]@{ name='VODKA'; repoUrl='https://git.vodka.build/skuza/vodka'; repoHost='git.vodka.build'; releaseHost='git.vodka.build'; repo='run-vodka'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'; home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia' }) -Force }
 if (-not $script:cfg.builds.vodkardna -and ($removedIdsInit -notcontains 'vodkardna')) { $script:cfg.builds | Add-Member -NotePropertyName vodkardna -NotePropertyValue ([pscustomobject]@{ name='VODKA RDNA'; repoUrl='https://git.vodka.build/skuza/vodka'; repoHost='git.vodka.build'; releaseHost='git.vodka.build'; repo='run-vodka-rdna'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka-rdna'; home='run-vodka-rdna'; cache='cache'; data='data'; buildInfo='build-info-vodka-rdna.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp' }) -Force }
+# VODKA and VODKA RDNA have shut down: keep them usable, but disable update checks and automatic updates.
+foreach ($voffId in @('vodka', 'vodkardna')) {
+    $voff = $script:cfg.builds.$voffId
+    if ($voff) {
+        $voff | Add-Member -NotePropertyName updatesDisabled -NotePropertyValue $true -Force
+        $voff | Add-Member -NotePropertyName updatesDisabledReason -NotePropertyValue 'projectClosed' -Force
+    }
+}
 # LarpCity is back on GitHub (releases and commits); migrate old Gitea configs.
 $lc = $script:cfg.builds.larpcity
 if ($lc) {
@@ -252,8 +265,8 @@ $buildProps = @{
     larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true; savesFrom = 'larp'; saveFamily = 'larp'; repoHost = 'github.com'; releaseHost = 'github.com'; gpuAssets = @{ amd = 'windows-amd'; nvidia = 'windows-nvidia' }; sourceRepo = 'https://github.com/larpcity/larp'; sourceDir = 'sources\larpcity'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
     bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'victory'; repoHost = 'git.victorybogdy.com'; releaseHost = 'git.victorybogdy.com'; updateRepo = 'victory-bogdy/victory-bogdy'; repoUrl = 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; sourceRepo = 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; sourceDir = 'sources\bogdy'; sourceManifest = 'runtime\Cargo.toml'; sourceBin = 'victory-amd'; sourceOutput = 'runtime\target\release\victory-amd.exe'; sourceLocked = $true }
     minixs = @{ installer = 'minixs'; assetFilter = 'MiniXS.exe'; telemetry = $false; channelSelect = $true; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/Androtim/MiniXS'; sourceDir = 'sources\minixs'; sourceManifest = 'Cargo.toml'; sourceBin = 'MiniXS'; sourceOutput = 'target\release\MiniXS.exe' }
-    vodka = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'nvidia'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'nvidia'; repoHost = 'git.vodka.build'; releaseHost = 'git.vodka.build'; updateRepo = 'skuza/vodka'; repoUrl = 'https://git.vodka.build/skuza/vodka'; sourceRepo = 'https://git.vodka.build/skuza/vodka'; sourceDir = 'sources\vodka'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
-    vodkardna = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'amd'; savesFrom = 'larp'; repoHost = 'git.vodka.build'; releaseHost = 'git.vodka.build'; updateRepo = 'skuza/vodka'; repoUrl = 'https://git.vodka.build/skuza/vodka'; sourceRepo = 'https://git.vodka.build/skuza/vodka'; sourceDir = 'sources\vodka-rdna'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
+    vodka = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'nvidia'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'nvidia'; updatesDisabled = $true; updatesDisabledReason = 'projectClosed'; repoHost = 'git.vodka.build'; releaseHost = 'git.vodka.build'; updateRepo = 'skuza/vodka'; repoUrl = 'https://git.vodka.build/skuza/vodka'; sourceRepo = 'https://git.vodka.build/skuza/vodka'; sourceDir = 'sources\vodka'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
+    vodkardna = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'amd'; savesFrom = 'larp'; updatesDisabled = $true; updatesDisabledReason = 'projectClosed'; repoHost = 'git.vodka.build'; releaseHost = 'git.vodka.build'; updateRepo = 'skuza/vodka'; repoUrl = 'https://git.vodka.build/skuza/vodka'; sourceRepo = 'https://git.vodka.build/skuza/vodka'; sourceDir = 'sources\vodka-rdna'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
 }
 foreach ($bid in $buildProps.Keys) {
     $bb = $script:cfg.builds.$bid
@@ -451,7 +464,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavOverlay','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageOverlay','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','BtnHomeBuild','BtnHomeLaunch','BtnGuide','TxtSearch','TxtSearchHint','BtnSearchClear','PnlSearchResults','PnlSearchList','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildFilterCount','BtnFilterAmd','BtnFilterNvidia','BtnFilterIntel','BtnFilterWindows','BtnFilterLinux','BtnFilterAll','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','ChkSpeedometer','CmbSpeedUnit','ChkModMenu','TxtModMenuStatus','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','PnlLaunchPresets','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavOverlay','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageOverlay','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','BtnHomeBuild','BtnHomeLaunch','BtnGuide','TxtSearch','TxtSearchHint','BtnSearchClear','PnlSearchResults','PnlSearchList','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildFilterCount','BtnFilterAmd','BtnFilterNvidia','BtnFilterIntel','BtnFilterWindows','BtnFilterLinux','BtnFilterAll','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','ChkSpeedometer','CmbSpeedUnit','ChkModMenu','TxtModMenuStatus','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','PnlLaunchPresets','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','TxtModsSearch','CmbModsCategory','ChkModsCompatible','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -644,7 +657,7 @@ $script:i18n = @{
         'optimize.opt.first_person'='Prima persona'; 'optimize.opt.first_personDesc'='Vista in prima persona su on foot e veicoli (LARP_FIRST_PERSON).'
         'optimize.opt.one_queue'='Una coda (diagnostica)'; 'optimize.opt.one_queueDesc'='Esegue le submission compute sulla coda grafica (LARP_ONE_QUEUE). Solo diagnostica: puo ridurre gli FPS.'
         'optimize.opt.ultrawide'='Ultrawide'; 'optimize.opt.ultrawideDesc'='Abilita VI-Ultrawide se la build lo include (LARP_ULTRAWIDE).'
-        'mods.title'='Mods'; 'mods.desc'='Mod selezionate da PortWatch. Il launcher installa e aggiorna i file nella cartella mods della build; gli aggiornamenti vengono controllati all''avvio.'
+        'mods.title'='Mods'; 'mods.desc'='Mod curate e catalogo live PortWatch. Il launcher installa e aggiorna i file nella build; gli aggiornamenti vengono controllati all''avvio.'
         'mods.refresh'='Controlla aggiornamenti'; 'mods.openFolder'='Apri cartella mods'
         'mods.install'='Installa'; 'mods.update'='Aggiorna'; 'mods.installed'='Installata {0}'; 'mods.notInstalled'='Non installata'; 'mods.updateAvailable'='Aggiornamento {0} disponibile'; 'mods.upToDate'='Aggiornata'; 'mods.repo'='Repository'; 'mods.openTool'='Apri patch'
         'mods.checking'='Controllo aggiornamenti...'; 'mods.noRelease'='Nessuna release trovata'; 'mods.installDone'='{0} installata ({1}).'; 'mods.updateDone'='{0} aggiornata a {1}.'; 'mods.closeGame'='Chiudi il gioco prima di installare o aggiornare una mod.'; 'mods.error'='Mod non installata: {0}'; 'mods.updatesAvailable'='{0} mod da aggiornare.'; 'mods.open'='Apri Mods'
@@ -1036,7 +1049,7 @@ $script:i18n = @{
         'optimize.opt.first_person'='First person'; 'optimize.opt.first_personDesc'='First-person view on foot and in vehicles (LARP_FIRST_PERSON).'
         'optimize.opt.one_queue'='One queue (diagnostic)'; 'optimize.opt.one_queueDesc'='Runs compute submissions on the graphics queue (LARP_ONE_QUEUE). Diagnostic only: may lower FPS.'
         'optimize.opt.ultrawide'='Ultrawide'; 'optimize.opt.ultrawideDesc'='Enables VI-Ultrawide when the build includes it (LARP_ULTRAWIDE).'
-        'mods.title'='Mods'; 'mods.desc'='Curated mods from PortWatch. The launcher installs and updates files in the build mods folder; updates are checked at startup.'
+        'mods.title'='Mods'; 'mods.desc'='Curated mods and live PortWatch catalogue. The launcher installs and updates files in the build; updates are checked at startup.'
         'mods.refresh'='Check updates'; 'mods.openFolder'='Open mods folder'
         'mods.install'='Install'; 'mods.update'='Update'; 'mods.installed'='Installed {0}'; 'mods.notInstalled'='Not installed'; 'mods.updateAvailable'='Update {0} available'; 'mods.upToDate'='Up to date'; 'mods.repo'='Repository'; 'mods.openTool'='Open patch'
         'mods.checking'='Checking updates...'; 'mods.noRelease'='No release found'; 'mods.installDone'='{0} installed ({1}).'; 'mods.updateDone'='{0} updated to {1}.'; 'mods.closeGame'='Close the game before installing or updating a mod.'; 'mods.error'='Mod not installed: {0}'; 'mods.updatesAvailable'='{0} mod update(s) available.'; 'mods.open'='Open Mods'
@@ -1311,9 +1324,24 @@ $itExtra = @{
     'msg.portwatchAdded'='Aggiunte {0} build dalla classifica PortWatch: {1}.'
     'log.portwatchFail'='Classifica PortWatch non disponibile: {0}'
     'build.reachedPlayable'='Giocabile'; 'build.reachedComplete'='Completata'; 'build.reachedWorld'='Nel mondo'; 'build.reachedMenu'='Menu'; 'build.reachedBoots'='Primo frame'; 'build.reachedLoads'='Exe'; 'build.reachedGroundwork'='Base'
-    'mods.desc'='Mod curate dalla community. Il launcher installa e aggiorna le mod nella cartella mods della build; gli aggiornamenti vengono controllati all''avvio.'
+    'mods.desc'='Mod curate e catalogo live PortWatch. Il launcher installa e aggiorna le mod nella build; gli aggiornamenti vengono controllati all''avvio.'
     'mods.cat.gameplay'='Gameplay'; 'mods.setupReady'='Setup {0} pronto'; 'mods.openSetup'='Apri setup'
     'mods.homestead'='Homestead'; 'mods.homesteadDesc'='Compra, arreda e vendi 13 case in free roam e adotta un cane o un gatto. Scarica il pacchetto ufficiale e apre il setup: scegli build e salvataggi e installa. Tieni il gioco chiuso.'
+    'msg.updatesDisabled'='Aggiornamenti disattivati per {0}: progetto chiuso. La build resta utilizzabile.'
+    'status.updatesDisabled'='Aggiornamenti disattivati'
+    'mods.search'='Cerca:'; 'mods.category'='Categoria:'; 'mods.catAll'='Tutte le categorie'
+    'mods.onlyCompatible'='Solo compatibili con la build'
+    'mods.cat.fun'='Fun'; 'mods.cat.other'='Altro'; 'mods.cat.launchers'='Launcher'; 'mods.cat.menus'='Mod menu'; 'mods.cat.hooks'='Hook'; 'mods.cat.graphics'='Grafica'; 'mods.cat.fixes'='Fix'; 'mods.cat.multiplayer'='Multiplayer'
+    'mods.curatedTitle'='Mod curate'
+    'mods.portwatchTitle'='Catalogo PortWatch'
+    'mods.portwatchLoading'='Catalogo PortWatch in caricamento...'
+    'mods.portwatchEmpty'='Nessuna mod PortWatch corrisponde ai filtri.'
+    'mods.portwatchShown'='{0} mod mostrate su {1} ({2} compatibili con {3})'
+    'mods.portwatchCompat'='Compatibile con {0}'
+    'mods.portwatchNoCompat'='Non compatibile con {0}'
+    'mods.portwatchUnknown'='Compatibilita non segnalata'
+    'mods.repoOnly'='Apri repository per installare'
+    'mods.portwatchSource'='Catalogo live dalle API PortWatch'
 }
 $enExtra = @{
     'nav.home'='Home'; 'nav.build'='Choose build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.optimize'='Optimization'; 'nav.mods'='Mods'; 'nav.overlay'='Overlay'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Shaders & cache'; 'nav.patch'='System patch'; 'nav.launcher'='Launcher & logs'
@@ -1383,9 +1411,24 @@ $enExtra = @{
     'msg.portwatchAdded'='Added {0} builds from the PortWatch leaderboard: {1}.'
     'log.portwatchFail'='PortWatch leaderboard unavailable: {0}'
     'build.reachedPlayable'='Playable'; 'build.reachedComplete'='Complete'; 'build.reachedWorld'='In the world'; 'build.reachedMenu'='Menu'; 'build.reachedBoots'='First frame'; 'build.reachedLoads'='Exe'; 'build.reachedGroundwork'='Groundwork'
-    'mods.desc'='Curated community mods. The launcher installs and updates files in the build mods folder; updates are checked at startup.'
+    'mods.desc'='Curated mods and live PortWatch catalogue. The launcher installs and updates files in the build; updates are checked at startup.'
     'mods.cat.gameplay'='Gameplay'; 'mods.setupReady'='Setup {0} ready'; 'mods.openSetup'='Open setup'
     'mods.homestead'='Homestead'; 'mods.homesteadDesc'='Buy, furnish and sell 13 homes in free roam and adopt a dog or cat. Downloads the official package and opens setup: pick your build and saves, then install. Keep the game closed.'
+    'msg.updatesDisabled'='Updates disabled for {0}: project closed. The build remains usable.'
+    'status.updatesDisabled'='Updates disabled'
+    'mods.search'='Search:'; 'mods.category'='Category:'; 'mods.catAll'='All categories'
+    'mods.onlyCompatible'='Only compatible with this build'
+    'mods.cat.fun'='Fun'; 'mods.cat.other'='Other'; 'mods.cat.launchers'='Launchers'; 'mods.cat.menus'='Mod menus'; 'mods.cat.hooks'='Hooks'; 'mods.cat.graphics'='Graphics'; 'mods.cat.fixes'='Fixes'; 'mods.cat.multiplayer'='Multiplayer'
+    'mods.curatedTitle'='Curated mods'
+    'mods.portwatchTitle'='PortWatch catalogue'
+    'mods.portwatchLoading'='Loading PortWatch catalogue...'
+    'mods.portwatchEmpty'='No PortWatch mod matches the filters.'
+    'mods.portwatchShown'='{0} mods shown of {1} ({2} compatible with {3})'
+    'mods.portwatchCompat'='Compatible with {0}'
+    'mods.portwatchNoCompat'='Not compatible with {0}'
+    'mods.portwatchUnknown'='Compatibility not reported'
+    'mods.repoOnly'='Open repository to install'
+    'mods.portwatchSource'='Live catalogue from the PortWatch API'
 }
 foreach ($k in $itExtra.Keys) { $script:i18n.it[$k] = $itExtra[$k] }
 foreach ($k in $enExtra.Keys) { $script:i18n.en[$k] = $enExtra[$k] }
@@ -2019,6 +2062,7 @@ function Apply-Language([string]$lang) {
             if ($sui -lt 0 -or $sui -gt 1) { $sui = 0 }
             $ui.CmbSpeedUnit.SelectedIndex = $sui
         }
+        if ($ui.CmbModsCategory) { Fill-ModsCategoryCombo }
     } finally {
         $script:suppressComboEvents = $false
     }
@@ -2968,6 +3012,155 @@ function Get-ModCatalog {
     )
 }
 
+function Convert-PortWatchMod($m) {
+    if (-not $m -or -not $m.id) { return $null }
+    $apiId = [string]$m.id
+    $forge = ([string]$m.forge).ToLowerInvariant()
+    $hostName = ''
+    switch ($forge) {
+        'github' { $hostName = 'github.com' }
+        'gitlab' { $hostName = 'gitlab.com' }
+        'codeberg' { $hostName = 'codeberg.org' }
+        'codefloe' { $hostName = 'codefloe.com' }
+    }
+    $category = if ($m.category) { [string]$m.category } else { 'other' }
+    # Keep the Mods page safe for single-player: no launchers, mod menus or multiplayer mods.
+    if ($category -in @('launchers', 'menus', 'multiplayer')) { return $null }
+    foreach ($alsoCat in @($m.also)) {
+        if (([string]$alsoCat).ToLowerInvariant() -in @('launchers', 'menus', 'multiplayer')) { return $null }
+    }
+    $works = @()
+    foreach ($w in @($m.works)) {
+        if ($w -and $w.build -and ([int]$w.yes -gt 0)) { $works += [string]$w.build }
+    }
+    $works = @($works | Sort-Object -Unique)
+    $rels = @()
+    try { $rels = @($m.releases | Sort-Object { try { [long]$_.publishedAt } catch { 0 } } -Descending) } catch { $rels = @($m.releases) }
+    $ports = @()
+    foreach ($r in $rels) { foreach ($p in @($r.ports)) { if ($p) { $ports += [string]$p } } }
+    $ports = @($ports | Sort-Object -Unique)
+    $latest = if ($rels.Count -gt 0 -and $rels[0].version) { [string]$rels[0].version } else { '' }
+    $repoName = [string]$m.repo
+    $repoUrl = if ($m.repoUrl) { [string]$m.repoUrl } elseif ($hostName -and $repoName) { "https://$hostName/$repoName" } else { '' }
+    $image = ''
+    if ($m.bannerUrl) { $image = [string]$m.bannerUrl }
+    elseif ($m.iconUrl) { $image = [string]$m.iconUrl }
+    elseif ($m.gh -and $m.gh.image) { $image = [string]$m.gh.image }
+    $summary = if ($m.summary) { [string]$m.summary } elseif ($m.gh -and $m.gh.lead) { [string]$m.gh.lead } else { '' }
+    $installable = ($hostName -eq 'github.com') -and ($repoName -match '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') -and [bool]$latest
+    return @{
+        id = 'pwmod-' + ($apiId -replace '[^A-Za-z0-9_.-]', '-')
+        apiId = $apiId
+        api = $true
+        name = [string]$m.name
+        summary = $summary
+        description = $summary
+        repo = $repoName
+        host = $hostName
+        forge = $forge
+        repoUrl = $repoUrl
+        category = $category
+        also = @($m.also)
+        works = @($works)
+        ports = @($ports)
+        latestVersion = $latest
+        installable = $installable
+        install = if ($installable) { 'portwatch-auto' } else { '' }
+        assetPattern = '(?i)\.(zip|dll|asi|luau)$'
+        image = $image
+        likes = if ($m.likes) { [int]$m.likes } else { 0 }
+        verified = [bool]$m.verified
+        claimed = [bool]$m.claimed
+        licence = [string]$m.licence
+        catKey = 'mods.cat.' + $category
+        nameKey = ''
+        descKey = ''
+    }
+}
+function Import-PortWatchModsJson([string]$json) {
+    if (-not $json) { return $false }
+    try {
+        $data = $json | ConvertFrom-Json
+        $list = @()
+        $curatedRepos = @{}
+        foreach ($cm in @(Get-ModCatalog)) {
+            if ($cm.repo) { $curatedRepos[([string]$cm.repo).ToLowerInvariant()] = $true }
+        }
+        foreach ($m in @($data.mods)) {
+            if ($m -and $m.repo -and $curatedRepos.ContainsKey(([string]$m.repo).ToLowerInvariant())) { continue }
+            $nm = Convert-PortWatchMod $m
+            if ($nm) { $list += $nm }
+        }
+        if ($list.Count -eq 0) { return $false }
+        $script:pwMods = @($list)
+        if ($data.updated) { $script:pwModsUpdated = [string]$data.updated }
+        return $true
+    } catch { return $false }
+}
+function Get-PortWatchModsCachePath { return (Join-Path $root 'cache\portwatch-mods.json') }
+function Save-PortWatchModsCache([string]$json) {
+    try {
+        $p = Get-PortWatchModsCachePath
+        $d = Split-Path -Parent $p
+        if ($d) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+        [IO.File]::WriteAllText($p, $json, (New-Object Text.UTF8Encoding($false)))
+    } catch { }
+}
+function Load-PortWatchModsCache {
+    if (@($script:pwMods).Count -gt 0) { return $true }
+    if ($script:pwModsCacheTried) { return $false }
+    $script:pwModsCacheTried = $true
+    try {
+        $p = Get-PortWatchModsCachePath
+        if (-not (Test-Path -LiteralPath $p)) { return $false }
+        $raw = [IO.File]::ReadAllText($p)
+        return (Import-PortWatchModsJson $raw)
+    } catch { return $false }
+}
+function Get-PortWatchModCatalog {
+    [void](Load-PortWatchModsCache)
+    return @($script:pwMods)
+}
+function Get-PortWatchBuildAliases($b) {
+    $ids = @()
+    if (-not $b) { return @() }
+    $bid = ([string]$script:buildId).Trim().ToLowerInvariant()
+    $explicit = @{
+        'vodkardna' = @('vodka-rdna', 'vodkardna')
+        'vodka' = @('vodka')
+        'larpcity' = @('larpcity', 'cnf')
+        'bogdy' = @('victory-bogdy', 'bogdy')
+        'larp' = @('larp', 'larp-amd')
+        'minixs' = @('minixs')
+    }
+    $hasPwId = $false
+    if ($b.PSObject.Properties['portwatchId'] -and $b.portwatchId) {
+        $pwid = ([string]$b.portwatchId).Trim().ToLowerInvariant()
+        if ($pwid) { $ids += $pwid; $hasPwId = $true }
+    }
+    if ($explicit.ContainsKey($bid)) {
+        $ids += $explicit[$bid]
+    } elseif (-not $hasPwId) {
+        # Generic fallback only when there is no explicit PortWatch id/alias.
+        $raw = @([string]$script:buildId, [string]$b.name, [string]$b.process, [string]$b.updateRepo)
+        foreach ($r in $raw) {
+            if (-not $r) { continue }
+            $s = ([string]$r).Trim().ToLowerInvariant()
+            if (-not $s) { continue }
+            $ids += ($s -replace '\s+', '-')
+            if ($s -match '/') { $ids += (($s -split '/')[-1]) }
+        }
+    }
+    return @($ids | Where-Object { $_ } | Sort-Object -Unique)
+}
+function Get-PortWatchModCompat($mod, $aliases) {
+    $ports = @($mod.works) + @($mod.ports)
+    foreach ($p in $ports) {
+        if ($aliases -contains ([string]$p).ToLowerInvariant()) { return $true }
+    }
+    return $false
+}
+
 function Test-ModsSupported($b) {
     if (-not $b) { return $false }
     return (($b.launchMode -in @('cmd', 'vodka')) -or ($b.installer -in @('larpamd', 'larpcity', 'vodka')))
@@ -3064,6 +3257,7 @@ function Get-ModLatestTag([string]$repo, [string]$hostName = 'github.com') {
         } catch { }
         return ''
     }
+    $tag = ''
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $req = [Net.HttpWebRequest]::Create("https://github.com/$repo/releases/latest")
@@ -3073,13 +3267,40 @@ function Get-ModLatestTag([string]$repo, [string]$hostName = 'github.com') {
         $resp = $req.GetResponse()
         $loc = [string]$resp.Headers['Location']
         $resp.Close()
-        if ($loc -match '/tag/([^/?#]+)') { return $Matches[1] }
+        if ($loc -match '/tag/([^/?#]+)') { $tag = [Uri]::UnescapeDataString($Matches[1]) }
+    } catch { }
+    if ($tag) { return $tag }
+    # Repos with only pre-releases have no /releases/latest redirect: read the releases page.
+    try {
+        $html = (Invoke-WebRequest -Uri "https://github.com/$repo/releases" -UseBasicParsing -TimeoutSec 8).Content
+        $m = [regex]::Match($html, '/releases/tag/([^"''?#<>\\]+)')
+        if ($m.Success) { return [Uri]::UnescapeDataString($m.Groups[1].Value) }
     } catch { }
     return ''
 }
 
+function Get-ModAssetScore([string]$name, [string]$pattern = '') {
+    if (-not $name) { return -1000 }
+    $n = [IO.Path]::GetFileNameWithoutExtension($name)
+    $ext = [IO.Path]::GetExtension($name).ToLowerInvariant()
+    if ($ext -notin @('.zip', '.dll', '.asi', '.luau')) { return -1000 }
+    if ($n -match '(?i)(sha256|checksum|sha1|md5)') { return -1000 }
+    if ($name -match '(?i)(^|[-_. ])(source|src|linux|proton|macos|osx|darwin|debug|symbols|pdb)([-_. ]|$)') { return -1 }
+    $score = 0
+    if ($pattern -and ($name -match $pattern)) { $score += 20 }
+    if ($ext -eq '.zip') { $score += 5 }
+    elseif ($ext -in @('.dll', '.asi')) { $score += 4 }
+    elseif ($ext -eq '.luau') { $score += 3 }
+    if ($n -match '(?i)(win64|windows|win32|win-x64|win_x64|_win|[-_.]win([-_.]|$))') { $score += 10 }
+    if ($n -match '(?i)(x64|amd64|64bit)') { $score += 2 }
+    if ($n -match '(?i)(easysetup|easy-setup|installer|setup)') { $score -= 3 }
+    if ($ext -eq '.luau' -and $n -match '(?i)(source|example)') { $score -= 10 }
+    return $score
+}
+
 function Get-ModReleaseInfo($mod) {
     $hostName = if ($mod.host) { [string]$mod.host } else { 'github.com' }
+    $assetPattern = if ($mod.assetPattern) { [string]$mod.assetPattern } else { '(?i)\.(zip|dll|asi|luau)$' }
     $tag = Get-ModLatestTag $mod.repo $hostName
     if (-not $tag) { throw (T 'mods.noRelease') }
     if ($hostName -notmatch '(?i)^(www\.)?github\.com$') {
@@ -3089,18 +3310,15 @@ function Get-ModReleaseInfo($mod) {
             $rel = @($rels | Where-Object { $_.tag_name -eq $tag }) | Select-Object -First 1
             if (-not $rel) { $rel = @($rels | Where-Object { -not $_.draft }) | Select-Object -First 1 }
             if ($rel) {
-                $chosen = $null
+                $cands = @()
                 foreach ($a in @($rel.assets)) {
                     $nm = [string]$a.name
-                    if ($nm -and $a.browser_download_url -and ($nm -match $mod.assetPattern)) { $chosen = $a; break }
+                    if (-not $nm -or -not $a.browser_download_url) { continue }
+                    $sc = Get-ModAssetScore $nm $assetPattern
+                    if ($sc -ge 0) { $cands += [pscustomobject]@{ Asset = $a; Score = $sc; Name = $nm } }
                 }
-                if (-not $chosen) {
-                    foreach ($a in @($rel.assets)) {
-                        $nm = [string]$a.name
-                        if ($nm -and $a.browser_download_url -and ($nm -match '(?i)\.(zip|dll|asi)$')) { $chosen = $a; break }
-                    }
-                }
-                if ($chosen) {
+                if ($cands.Count -gt 0) {
+                    $chosen = @($cands | Sort-Object Score -Descending | Select-Object -First 1)[0]
                     $sha = ''
                     try {
                         $sumAsset = @($rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' }) | Select-Object -First 1
@@ -3109,29 +3327,31 @@ function Get-ModReleaseInfo($mod) {
                             $sumText = if ($sumContent -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sumContent) } else { [string]$sumContent }
                             foreach ($line in ($sumText -split "`r?`n")) {
                                 if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$') {
-                                    if ($Matches[2].Trim() -eq [string]$chosen.name) { $sha = $Matches[1].ToUpperInvariant(); break }
+                                    if ($Matches[2].Trim() -eq [string]$chosen.Name) { $sha = $Matches[1].ToUpperInvariant(); break }
                                 }
                             }
                         }
                     } catch { }
-                    return @{ Tag = $tag; Url = [string]$chosen.browser_download_url; Name = [string]$chosen.name; Sha256 = $sha }
+                    return @{ Tag = $tag; Url = [string]$chosen.Asset.browser_download_url; Name = [string]$chosen.Name; Sha256 = $sha }
                 }
             }
         } catch { }
         throw (T 'mods.noRelease')
     }
-    $url = "https://github.com/$($mod.repo)/releases/expanded_assets/$tag"
+    $escapedTag = [Uri]::EscapeDataString($tag)
+    $url = "https://github.com/$($mod.repo)/releases/expanded_assets/$escapedTag"
     $html = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 25).Content
-    $links = @([regex]::Matches($html, 'href="([^"]*?/releases/download/[^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-    foreach ($link in $links) {
+    $cands = @()
+    foreach ($m in [regex]::Matches($html, 'href="([^"]*?/releases/download/[^"]+)"')) {
+        $link = $m.Groups[1].Value
         $full = if ($link -match '^https?://') { $link } else { 'https://github.com' + $link }
-        $name = [IO.Path]::GetFileName($full)
-        if ($name -match $mod.assetPattern) { return @{ Tag = $tag; Url = $full; Name = $name } }
+        $name = [Uri]::UnescapeDataString([IO.Path]::GetFileName($full))
+        $sc = Get-ModAssetScore $name $assetPattern
+        if ($sc -ge 0) { $cands += [pscustomobject]@{ Name = $name; Url = $full; Score = $sc } }
     }
-    foreach ($link in $links) {
-        $full = if ($link -match '^https?://') { $link } else { 'https://github.com' + $link }
-        $name = [IO.Path]::GetFileName($full)
-        if ($name -match '(?i)\.(zip|dll|asi)$') { return @{ Tag = $tag; Url = $full; Name = $name } }
+    if ($cands.Count -gt 0) {
+        $pick = @($cands | Sort-Object Score -Descending | Select-Object -First 1)[0]
+        return @{ Tag = $tag; Url = [string]$pick.Url; Name = [string]$pick.Name }
     }
     throw (T 'mods.noRelease')
 }
@@ -3139,14 +3359,75 @@ function Get-ModReleaseInfo($mod) {
 function Get-ModUpdateCount {
     $b = Get-Build
     if (-not $b) { return 0 }
+    $state = Read-ModsState $b
     $count = 0
+    $seen = @{}
     foreach ($mod in @(Get-ModCatalog)) {
         if ($mod.selfUpdate) { continue }
-        $inst = Get-ModInstalled $b $mod.id
-        $latest = $script:modLatest[$mod.id]
+        $id = [string]$mod.id
+        $seen[$id] = $true
+        $ip = $state.PSObject.Properties[$id]
+        $inst = if ($ip) { $ip.Value } else { $null }
+        $latest = $script:modLatest[$id]
         if ($inst -and $latest -and (Test-ModNewer $latest $inst.version)) { $count++ }
     }
+    foreach ($mod in @(Get-PortWatchModCatalog)) {
+        $id = [string]$mod.id
+        if ($seen.ContainsKey($id)) { continue }
+        $ip = $state.PSObject.Properties[$id]
+        if (-not $ip -or -not $ip.Value) { continue }
+        $inst = $ip.Value
+        $latest = [string]$script:modLatest[$id]
+        if (-not $latest) { $latest = [string]$mod.latestVersion }
+        if ($latest -and (Test-ModNewer $latest $inst.version)) { $count++ }
+    }
     return $count
+}
+
+function Sync-PortWatchModUpdates {
+    $b = Get-Build
+    if (-not $b) { return 0 }
+    $state = Read-ModsState $b
+    foreach ($mod in @(Get-PortWatchModCatalog)) {
+        $id = [string]$mod.id
+        $ip = $state.PSObject.Properties[$id]
+        if ($ip -and $ip.Value -and $mod.latestVersion) { $script:modLatest[$id] = [string]$mod.latestVersion }
+    }
+    $n = Get-ModUpdateCount
+    if ($ui.TxtModsStatus -and $ui.TxtModsStatus.Text -eq (T 'mods.checking')) {
+        if ($n -gt 0) { $ui.TxtModsStatus.Text = ((T 'mods.updatesAvailable') -f $n) }
+        else { $ui.TxtModsStatus.Text = (T 'mods.desc') }
+    }
+    try { if ($ui.PageMods -and $ui.PageMods.Visibility -eq 'Visible') { Refresh-ModsPage } } catch { }
+    return $n
+}
+
+function Fill-ModsCategoryCombo {
+    if (-not $ui.CmbModsCategory) { return }
+    $old = $script:suppressComboEvents
+    $script:suppressComboEvents = $true
+    try {
+        $sel = ''
+        if ($ui.CmbModsCategory.SelectedIndex -ge 0) {
+            $cur = $ui.CmbModsCategory.SelectedItem
+            if ($cur -is [System.Windows.Controls.ComboBoxItem]) { $sel = [string]$cur.Tag }
+        }
+        $ui.CmbModsCategory.Items.Clear()
+        $all = New-Object System.Windows.Controls.ComboBoxItem
+        $all.Content = T 'mods.catAll'; $all.Tag = ''
+        [void]$ui.CmbModsCategory.Items.Add($all)
+        foreach ($cat in @('fun', 'other', 'hooks', 'graphics', 'fixes')) {
+            $ci = New-Object System.Windows.Controls.ComboBoxItem
+            $ci.Content = T ('mods.cat.' + $cat); $ci.Tag = $cat
+            [void]$ui.CmbModsCategory.Items.Add($ci)
+        }
+        $idx = 0
+        for ($i = 0; $i -lt $ui.CmbModsCategory.Items.Count; $i++) {
+            $it = $ui.CmbModsCategory.Items[$i]
+            if ($it -is [System.Windows.Controls.ComboBoxItem] -and ([string]$it.Tag -eq $sel)) { $idx = $i; break }
+        }
+        $ui.CmbModsCategory.SelectedIndex = $idx
+    } finally { $script:suppressComboEvents = $old }
 }
 
 function Start-ModUpdateCheck {
@@ -3162,6 +3443,11 @@ function Start-ModUpdateCheck {
         $hostName = if ($mod.host) { [string]$mod.host } else { 'github.com' }
         $tag = Get-ModLatestTag $mod.repo $hostName
         if ($tag) { $map[[string]$mod.id] = $tag }
+    }
+    foreach ($mod in @(Get-PortWatchModCatalog)) {
+        $inst = $state.PSObject.Properties[$mod.id]
+        if (-not $inst -or -not $inst.Value) { continue }
+        if ($mod.latestVersion) { $map[[string]$mod.id] = [string]$mod.latestVersion }
     }
     $script:modLatest = $map
     $n = Get-ModUpdateCount
@@ -3203,6 +3489,104 @@ function Open-ModTool($mod) {
     if (Test-Path -LiteralPath $dir) { Start-Process explorer.exe $dir }
 }
 
+function Expand-PortWatchModPackage([string]$zipPath, [string]$runtimeRoot, [string]$modsDir) {
+    if (-not $zipPath -or -not (Test-Path -LiteralPath $zipPath)) { throw (T 'mods.noRelease') }
+    if (-not $runtimeRoot) { $runtimeRoot = Split-Path -Parent $modsDir }
+    $stage = Join-Path $env:TEMP ('spectre-mod-stage-' + [guid]::NewGuid().ToString('N'))
+    try {
+        Expand-Archive -LiteralPath $zipPath -DestinationPath $stage -Force
+        $root = $stage
+        $items = @(Get-ChildItem -LiteralPath $root -Force -ErrorAction SilentlyContinue)
+        $dirs = @($items | Where-Object { $_.PSIsContainer })
+        $filesTop = @($items | Where-Object { -not $_.PSIsContainer })
+        # Unwrap a single top-level package folder (e.g. ModName/ModName.dll).
+        if ($filesTop.Count -eq 0 -and $dirs.Count -eq 1) {
+            $root = $dirs[0].FullName
+            $items = @(Get-ChildItem -LiteralPath $root -Force -ErrorAction SilentlyContinue)
+            $dirs = @($items | Where-Object { $_.PSIsContainer })
+            $filesTop = @($items | Where-Object { -not $_.PSIsContainer })
+        }
+        # Packages with an install/setup script and a payload "files" folder (e.g. DriveHUD).
+        $filesDir = Join-Path $root 'files'
+        if (Test-Path -LiteralPath $filesDir -PathType Container) {
+            $hasSetup = @($filesTop | Where-Object { $_.Name -match '(?i)(^|[-_. ])(install|uninstall|setup)([-_. ]|$)|\.(cmd|bat|ps1|sh)$' }).Count -gt 0
+            $payload = @(Get-ChildItem -LiteralPath $filesDir -Force -ErrorAction SilentlyContinue)
+            $payloadHasMod = @($payload | Where-Object { $_.PSIsContainer -or $_.Extension -match '(?i)^\.(dll|asi|luau|ini)$' }).Count -gt 0
+            $payloadHasSetup = @($payload | Where-Object { -not $_.PSIsContainer -and $_.Name -match '(?i)^(install|uninstall|setup)\.(cmd|bat|ps1|sh)$' }).Count -gt 0
+            if (($hasSetup -or $payloadHasSetup) -and $payloadHasMod) {
+                $root = $filesDir
+                $items = $payload
+                $dirs = @($items | Where-Object { $_.PSIsContainer })
+                $filesTop = @($items | Where-Object { -not $_.PSIsContainer })
+            }
+        }
+        $destMap = @{
+            'mods' = $modsDir
+            'plugins' = (Join-Path $runtimeRoot 'plugins')
+            'scripts' = (Join-Path $runtimeRoot 'scripts')
+            'shader-replace' = (Join-Path $runtimeRoot 'shader-replace')
+        }
+        $installed = @()
+        $handled = @{}
+        foreach ($subName in @('mods', 'plugins', 'scripts', 'shader-replace')) {
+            $subPath = Join-Path $root $subName
+            if (Test-Path -LiteralPath $subPath -PathType Container) {
+                $dest = $destMap[$subName]
+                New-Item -ItemType Directory -Force -Path $dest | Out-Null
+                foreach ($it in @(Get-ChildItem -LiteralPath $subPath -Force -ErrorAction SilentlyContinue)) {
+                    $target = Join-Path $dest $it.Name
+                    if ($it.PSIsContainer) { Copy-Item -LiteralPath $it.FullName -Destination $target -Recurse -Force }
+                    else { Copy-Item -LiteralPath $it.FullName -Destination $target -Force }
+                    $installed += ($subName + '/' + $it.Name)
+                }
+                $handled[$subName.ToLowerInvariant()] = $true
+            }
+        }
+        $looseModBases = @()
+        foreach ($f in @($filesTop)) {
+            $ext = $f.Extension.ToLowerInvariant()
+            if ($ext -in @('.dll', '.asi')) {
+                New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
+                Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $modsDir $f.Name) -Force
+                $installed += ('mods/' + $f.Name)
+                $looseModBases += $f.BaseName.ToLowerInvariant()
+                $handled[$f.Name.ToLowerInvariant()] = $true
+            } elseif ($ext -eq '.luau') {
+                $sd = Join-Path $runtimeRoot 'scripts'
+                New-Item -ItemType Directory -Force -Path $sd | Out-Null
+                Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $sd $f.Name) -Force
+                $installed += ('scripts/' + $f.Name)
+                $handled[$f.Name.ToLowerInvariant()] = $true
+            }
+        }
+        # Companion config files next to a loose DLL/ASI (e.g. Tempo.ini).
+        foreach ($f in @($filesTop)) {
+            $key = $f.Name.ToLowerInvariant()
+            if ($handled.ContainsKey($key)) { continue }
+            $ext = $f.Extension.ToLowerInvariant()
+            if ($ext -notin @('.ini', '.json', '.cfg', '.conf', '.toml', '.yaml', '.yml')) { continue }
+            if ($looseModBases -contains $f.BaseName.ToLowerInvariant()) {
+                Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $modsDir $f.Name) -Force
+                $installed += ('mods/' + $f.Name)
+                $handled[$key] = $true
+            }
+        }
+        # Remaining payload folders (RAGE mounts, resources) go into mods; docs/setup folders are skipped.
+        foreach ($d in @($dirs)) {
+            $key = $d.Name.ToLowerInvariant()
+            if ($handled.ContainsKey($key)) { continue }
+            if ($d.Name -match '(?i)^(files|licenses?|licences?|docs?|examples?|linux|macos|proton|\.git|\.github)$') { continue }
+            New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
+            Copy-Item -LiteralPath $d.FullName -Destination (Join-Path $modsDir $d.Name) -Recurse -Force
+            $installed += ($d.Name + '/')
+        }
+        if (@($installed).Count -eq 0) { throw (T 'mods.noRelease') }
+        return @($installed | Sort-Object -Unique)
+    } finally {
+        if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Install-Mod($mod) {
     $b = Get-Build
     if (-not $b) { return }
@@ -3218,7 +3602,7 @@ function Install-Mod($mod) {
         return
     }
     $wasInstalled = [bool](Get-ModInstalled $b $mod.id)
-    $displayName = T $mod.nameKey
+    $displayName = if ($mod.nameKey) { T $mod.nameKey } else { [string]$mod.name }
     $tmp = ''
     $stage = ''
     try {
@@ -3233,6 +3617,22 @@ function Install-Mod($mod) {
             $target = Join-Path $dir ([string]$mod.fileName)
             Copy-Item -LiteralPath $tmp -Destination $target -Force
             $files = @([IO.Path]::GetFileName($target))
+        } elseif ($mod.install -eq 'portwatch-auto') {
+            $ext = [IO.Path]::GetExtension([string]$rel.Name).ToLowerInvariant()
+            $runtimeRoot = Split-Path -Parent $dir
+            if ($ext -eq '.dll' -or $ext -eq '.asi') {
+                $target = Join-Path $dir ([IO.Path]::GetFileName([string]$rel.Name))
+                Copy-Item -LiteralPath $tmp -Destination $target -Force
+                $files = @('mods/' + [IO.Path]::GetFileName($target))
+            } elseif ($ext -eq '.luau') {
+                $scriptsDir = Join-Path $runtimeRoot 'scripts'
+                New-Item -ItemType Directory -Force -Path $scriptsDir | Out-Null
+                $target = Join-Path $scriptsDir ([IO.Path]::GetFileName([string]$rel.Name))
+                Copy-Item -LiteralPath $tmp -Destination $target -Force
+                $files = @('scripts/' + [IO.Path]::GetFileName($target))
+            } else {
+                $files = @(Expand-PortWatchModPackage $tmp $runtimeRoot $dir)
+            }
         } elseif ($mod.install -eq 'zip-mods-dll' -or $mod.install -eq 'tool-zip') {
             $stage = Join-Path $env:TEMP ('spectre-mod-stage-' + [guid]::NewGuid().ToString('N'))
             Expand-Archive -LiteralPath $tmp -DestinationPath $stage -Force
@@ -3313,8 +3713,32 @@ function Refresh-ModsPage {
         return
     }
     if ($ui.TxtModsStatus -and -not $ui.TxtModsStatus.Text) { $ui.TxtModsStatus.Text = (T 'mods.desc') }
-    foreach ($mod in @(Get-ModCatalog)) {
-        $inst = Get-ModInstalled $b $mod.id
+    $modsState = Read-ModsState $b
+    $search = ''
+    if ($ui.TxtModsSearch) { $search = ([string]$ui.TxtModsSearch.Text).Trim().ToLowerInvariant() }
+    $catFilter = ''
+    if ($ui.CmbModsCategory -and $ui.CmbModsCategory.SelectedIndex -ge 0) {
+        $ci0 = $ui.CmbModsCategory.SelectedItem
+        if ($ci0 -is [System.Windows.Controls.ComboBoxItem]) { $catFilter = [string]$ci0.Tag }
+    }
+    $onlyCompat = $true
+    if ($ui.ChkModsCompatible) { $onlyCompat = [bool]$ui.ChkModsCompatible.IsChecked }
+    $showCurated = (-not $search) -and (-not $catFilter)
+    if ($showCurated) {
+        $curSection = New-Object System.Windows.Controls.StackPanel
+        $curHdr = New-Object System.Windows.Controls.TextBlock
+        $curHdr.Text = T 'mods.curatedTitle'
+        $curHdr.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
+        $curHdr.FontFamily = 'Segoe UI'
+        $curHdr.FontSize = 12.5
+        $curHdr.FontWeight = 'SemiBold'
+        $curHdr.Margin = '0,0,0,8'
+        [void]$curSection.Children.Add($curHdr)
+        $curWrap = New-Object System.Windows.Controls.WrapPanel
+        [void]$curSection.Children.Add($curWrap)
+        foreach ($mod in @(Get-ModCatalog)) {
+        $ip = $modsState.PSObject.Properties[[string]$mod.id]
+        $inst = if ($ip) { $ip.Value } else { $null }
         $latest = [string]$script:modLatest[$mod.id]
         $hasUpdate = [bool]($inst -and $latest -and (Test-ModNewer $latest $inst.version))
         $card = New-Object System.Windows.Controls.Border
@@ -3431,7 +3855,166 @@ function Refresh-ModsPage {
         [void]$body.Children.Add($buttons)
         [void]$sp.Children.Add($body)
         $card.Child = $sp
-        [void]$ui.PnlMods.Children.Add($card)
+        [void]$curWrap.Children.Add($card)
+        }
+        [void]$ui.PnlMods.Children.Add($curSection)
+    }
+
+    # PortWatch API catalogue (live data, filtered by selected build)
+    $apiMods = @(Get-PortWatchModCatalog)
+    $aliases = @(Get-PortWatchBuildAliases $b)
+    $buildName = [string]$b.name
+    $curatedRepos = @{}
+    foreach ($cm in @(Get-ModCatalog)) { if ($cm.repo) { $curatedRepos[([string]$cm.repo).ToLowerInvariant()] = $true } }
+    $rows = @()
+    foreach ($mod in $apiMods) {
+        if (-not $mod) { continue }
+        if ($curatedRepos.ContainsKey(([string]$mod.repo).ToLowerInvariant())) { continue }
+        if ($search) {
+            $hay = (([string]$mod.name) + ' ' + ([string]$mod.repo) + ' ' + ([string]$mod.summary) + ' ' + ([string]$mod.apiId)).ToLowerInvariant()
+            if ($hay -notmatch [regex]::Escape($search)) { continue }
+        }
+        if ($catFilter) {
+            $cats = @([string]$mod.category) + @($mod.also | ForEach-Object { [string]$_ })
+            if ($cats -notcontains $catFilter) { continue }
+        }
+        $compat = Get-PortWatchModCompat $mod $aliases
+        if ($onlyCompat -and -not $compat) { continue }
+        $rows += [pscustomobject]@{ Mod = $mod; Compat = $compat }
+    }
+    $total = $rows.Count
+    $compatTotal = @($rows | Where-Object { $_.Compat }).Count
+    $sortedRows = @($rows | Sort-Object @{Expression={ if ($_.Compat) { 0 } else { 1 } }}, @{Expression={ if ($_.Mod.verified) { 0 } else { 1 } }}, @{Expression={ -[int]$_.Mod.likes }})
+    $limit = 40
+    $pwSection = New-Object System.Windows.Controls.StackPanel
+    $pwSection.Margin = '0,6,0,0'
+    if ($showCurated) {
+        $sep = New-Object System.Windows.Controls.Border
+        $sep.Height = 1
+        $sep.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#22FFFFFF')
+        $sep.Margin = '0,2,0,12'
+        [void]$pwSection.Children.Add($sep)
+    }
+    $hdr = New-Object System.Windows.Controls.TextBlock
+    $hdr.Text = (T 'mods.portwatchTitle') + ' - ' + ((T 'mods.portwatchShown') -f ([Math]::Min($limit, $total)), $total, $compatTotal, $buildName)
+    $hdr.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
+    $hdr.FontFamily = 'Segoe UI'
+    $hdr.FontSize = 12.5
+    $hdr.FontWeight = 'SemiBold'
+    $hdr.TextWrapping = 'Wrap'
+    $hdr.Margin = '0,0,0,8'
+    [void]$pwSection.Children.Add($hdr)
+    if ($apiMods.Count -eq 0) {
+        $ld = New-Object System.Windows.Controls.TextBlock
+        $ld.Text = T 'mods.portwatchLoading'
+        $ld.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+        $ld.FontSize = 11
+        $ld.Margin = '0,0,0,8'
+        [void]$pwSection.Children.Add($ld)
+        [void]$ui.PnlMods.Children.Add($pwSection)
+    } elseif ($total -eq 0) {
+        $emp = New-Object System.Windows.Controls.TextBlock
+        $emp.Text = T 'mods.portwatchEmpty'
+        $emp.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+        $emp.FontSize = 11
+        $emp.Margin = '0,0,0,8'
+        [void]$pwSection.Children.Add($emp)
+        [void]$ui.PnlMods.Children.Add($pwSection)
+    } else {
+        $pwWrap = New-Object System.Windows.Controls.WrapPanel
+        [void]$pwSection.Children.Add($pwWrap)
+        [void]$ui.PnlMods.Children.Add($pwSection)
+        foreach ($row in @($sortedRows | Select-Object -First $limit)) {
+            $mod = $row.Mod
+            $ip = $modsState.PSObject.Properties[[string]$mod.id]
+            $inst = if ($ip) { $ip.Value } else { $null }
+            $latest = [string]$script:modLatest[$mod.id]
+            if (-not $latest) { $latest = [string]$mod.latestVersion }
+            $hasUpdate = [bool]($inst -and $latest -and (Test-ModNewer $latest $inst.version))
+            $card = New-Object System.Windows.Controls.Border
+            $card.Width = 300
+            $card.Margin = '0,0,10,10'
+            $card.Padding = '0'
+            $card.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#99110E1F')
+            $card.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($row.Compat) { '#5534D399' } else { '#22FFFFFF' }))
+            $card.BorderThickness = '1'
+            $card.CornerRadius = '10'
+            $sp = New-Object System.Windows.Controls.StackPanel
+            $body = New-Object System.Windows.Controls.StackPanel
+            $body.Margin = '12,10,12,12'
+            $cat = New-Object System.Windows.Controls.TextBlock
+            $catKey = if ($mod.catKey) { [string]$mod.catKey } else { 'mods.cat.other' }
+            $cat.Text = ((T $catKey).ToUpperInvariant()) + $(if ($mod.licence) { '  ·  ' + [string]$mod.licence } else { '' })
+            $cat.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FFB15C')
+            $cat.FontFamily = 'Segoe UI'
+            $cat.FontSize = 9.5
+            $cat.FontWeight = 'Bold'
+            [void]$body.Children.Add($cat)
+            $name = New-Object System.Windows.Controls.TextBlock
+            $name.Text = [string]$mod.name
+            $name.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F2EFFA')
+            $name.FontFamily = 'Segoe UI'
+            $name.FontSize = 13
+            $name.FontWeight = 'SemiBold'
+            $name.TextWrapping = 'Wrap'
+            $name.Margin = '0,3,0,0'
+            [void]$body.Children.Add($name)
+            $compatTb = New-Object System.Windows.Controls.TextBlock
+            $compatTb.Text = if ($row.Compat) { (T 'mods.portwatchCompat') -f $buildName } else { (T 'mods.portwatchNoCompat') -f $buildName }
+            $compatTb.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($row.Compat) { '#86EFAC' } else { '#FFB15C' }))
+            $compatTb.FontFamily = 'Segoe UI'
+            $compatTb.FontSize = 10
+            $compatTb.Margin = '0,4,0,0'
+            [void]$body.Children.Add($compatTb)
+            $desc = New-Object System.Windows.Controls.TextBlock
+            $sumText = ([string]$mod.summary -replace '\s+', ' ').Trim()
+            if ($sumText.Length -gt 210) { $sumText = $sumText.Substring(0, 207) + '...' }
+            $desc.Text = $sumText
+            $desc.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#8F89AD')
+            $desc.FontFamily = 'Segoe UI'
+            $desc.FontSize = 10.5
+            $desc.TextWrapping = 'Wrap'
+            $desc.Margin = '0,4,0,0'
+            [void]$body.Children.Add($desc)
+            $status = New-Object System.Windows.Controls.TextBlock
+            $statusText = if ($inst) { (T 'mods.installed') -f $inst.version } else { (T 'mods.notInstalled') }
+            if ($hasUpdate) { $statusText += ' - ' + ((T 'mods.updateAvailable') -f $latest) }
+            if (-not $mod.installable -and -not $inst) { $statusText += ' - ' + (T 'mods.repoOnly') }
+            $status.Text = $statusText
+            $status.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($hasUpdate) { '#FFB15C' } else { '#A9A4C4' }))
+            $status.FontFamily = 'Segoe UI'
+            $status.FontSize = 10
+            $status.TextWrapping = 'Wrap'
+            $status.Margin = '0,6,0,0'
+            [void]$body.Children.Add($status)
+            $buttons = New-Object System.Windows.Controls.WrapPanel
+            $buttons.Margin = '0,8,0,0'
+            if ($mod.installable -and (-not $inst -or $hasUpdate)) {
+                $primary = New-Object System.Windows.Controls.Button
+                $primary.Style = $win.FindResource('Btn')
+                $primary.Content = if ($hasUpdate) { T 'mods.update' } else { T 'mods.install' }
+                $primary.Height = 28
+                $primary.FontSize = 11
+                $primary.Margin = '0,0,6,6'
+                $primary.Add_Click({ param($s, $e) Install-Mod $mod }.GetNewClosure())
+                [void]$buttons.Children.Add($primary)
+            }
+            if ($mod.repoUrl) {
+                $repoBtn = New-Object System.Windows.Controls.Button
+                $repoBtn.Style = $win.FindResource('Btn')
+                $repoBtn.Content = T 'mods.repo'
+                $repoBtn.Height = 28
+                $repoBtn.FontSize = 11
+                $repoBtn.Margin = '0,0,6,6'
+                $repoUrl = [string]$mod.repoUrl
+                $repoBtn.Add_Click({ param($s, $e) Start-Process $repoUrl }.GetNewClosure())
+                [void]$buttons.Children.Add($repoBtn)
+            }
+            [void]$body.Children.Add($buttons)
+            [void]$sp.Children.Add($body)
+            $card.Child = $sp
+            [void]$pwWrap.Children.Add($card)
+        }
     }
 }
 
@@ -3753,10 +4336,12 @@ function Update-Status {
     $gameState = if ($running) { T 'status.open' } else { T 'status.closed' }
     $runtimeText = ''
     if ($b.launchMode -in @('cmd', 'minixs', 'vodka')) { $runtimeText = if (Test-Runtime $b) { T 'status.runtimeReady' } else { T 'status.runtimeMissing' } }
+    $updatesOff = [bool]($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled)
 
     $ui.TxtBuildName.Text = "$(T 'status.build'): $($b.name)"
     $ui.TxtBuildState.Text = "v$ver - src $commit`n$(T 'details.exe') $stamp"
     if ($runtimeText) { $ui.TxtBuildState.Text += "`n$runtimeText" }
+    if ($updatesOff) { $ui.TxtBuildState.Text += "`n" + (T 'status.updatesDisabled') }
     $ui.TxtGame.Text = "$(T 'status.game'): $gameState"
     $ui.TxtGame.Foreground = if ($running) { [System.Windows.Media.Brushes]::LightGreen } else { [System.Windows.Media.Brushes]::Gainsboro }
     $ui.TxtVersion.Text = "Launcher v$($script:cfg.launcherVersion) - $($script:lang.ToUpper())"
@@ -3802,17 +4387,29 @@ function Update-Status {
     $manifestExists = if ($manifestPath) { Test-Path -LiteralPath $manifestPath } else { $false }
     $canCompileCustom = [bool]$b.custom -and $manifestExists
     if ($ui.BtnBuildCompile) { $ui.BtnBuildCompile.IsEnabled = ((-not $pre) -or $canCompileCustom) -and $manifestExists }
-    if ($ui.BtnBuildCheck) { $ui.BtnBuildCheck.IsEnabled = [bool]$b.updateRepo -or [bool]$b.custom -or [bool]$b.installer }
-    if ($ui.BtnUpdateAll) { $ui.BtnUpdateAll.IsEnabled = ((-not $pre) -and $manifestExists) -or [bool]$b.installer -or [bool]$b.custom }
+    if ($ui.BtnBuildCheck) {
+        $ui.BtnBuildCheck.IsEnabled = (-not $updatesOff) -and ([bool]$b.updateRepo -or [bool]$b.custom -or [bool]$b.installer)
+        $ui.BtnBuildCheck.ToolTip = if ($updatesOff) { (T 'status.updatesDisabled') } else { '' }
+    }
+    if ($ui.BtnUpdateAll) { $ui.BtnUpdateAll.IsEnabled = (-not $updatesOff) -and ((((-not $pre) -and $manifestExists) -or [bool]$b.installer -or [bool]$b.custom)) }
 
     $ui.BtnPlay.IsEnabled = -not $running
     $ui.BtnClose.IsEnabled = $running
     if ($ui.BtnBuildInstall) {
-        $ui.BtnBuildInstall.IsEnabled = [bool]$b.installer
-        $ui.BtnBuildInstall.ToolTip = if ($b.installer) { T 'build.installDesc' } else { '' }
+        $ui.BtnBuildInstall.IsEnabled = (-not $updatesOff) -and [bool]$b.installer
+        $ui.BtnBuildInstall.ToolTip = if ($updatesOff) { (T 'status.updatesDisabled') } elseif ($b.installer) { T 'build.installDesc' } else { '' }
+    }
+    if ($ui.BtnCheckUpdates) {
+        $ui.BtnCheckUpdates.IsEnabled = -not $updatesOff
+        $ui.BtnCheckUpdates.ToolTip = if ($updatesOff) { (T 'status.updatesDisabled') } else { '' }
+    }
+    if ($ui.BtnCheckCommits) {
+        $ui.BtnCheckCommits.IsEnabled = -not $updatesOff
+        $ui.BtnCheckCommits.ToolTip = if ($updatesOff) { (T 'status.updatesDisabled') } else { '' }
     }
     if ($ui.BtnInstallCommits) {
-        $ui.BtnInstallCommits.IsEnabled = [bool]($script:pendingCommits -and $script:pendingCommits.BuildId -eq [string]$script:buildId)
+        $ui.BtnInstallCommits.IsEnabled = (-not $updatesOff) -and [bool]($script:pendingCommits -and $script:pendingCommits.BuildId -eq [string]$script:buildId)
+        $ui.BtnInstallCommits.ToolTip = if ($updatesOff) { (T 'status.updatesDisabled') } else { '' }
     }
     $scriptMode = ($b.launchMode -eq 'script')
     $ui.BtnTranslate.IsEnabled = $scriptMode
@@ -5195,27 +5792,40 @@ function Get-SaveProfileForBuild($b) {
 
 function Copy-SaveTreeIfNewer([string]$source, [string]$dest, [ref]$counter) {
     if (-not (Test-Path -LiteralPath $source)) { return }
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    foreach ($f in @(Get-ChildItem -LiteralPath $source -Recurse -File -Force -ErrorAction SilentlyContinue)) {
-        $rel = $f.FullName.Substring($source.Length).TrimStart('\')
-        $target = Join-Path $dest $rel
-        $tdir = Split-Path -Parent $target
-        if (-not (Test-Path -LiteralPath $tdir)) { New-Item -ItemType Directory -Force -Path $tdir | Out-Null }
-        $copy = $false
-        if (-not (Test-Path -LiteralPath $target)) { $copy = $true }
-        else {
-            $ti = Get-Item -LiteralPath $target -ErrorAction SilentlyContinue
-            if ($ti -and ($f.LastWriteTimeUtc -gt $ti.LastWriteTimeUtc -or ($f.LastWriteTimeUtc -eq $ti.LastWriteTimeUtc -and $f.Length -ne $ti.Length))) { $copy = $true }
-        }
-        if ($copy) {
-            Copy-Item -LiteralPath $f.FullName -Destination $target -Force -ErrorAction SilentlyContinue
-            $counter.Value = [int]$counter.Value + 1
-        }
+    try { New-Item -ItemType Directory -Force -Path $dest | Out-Null } catch { return }
+    $files = @()
+    try { $files = @(Get-ChildItem -LiteralPath $source -Recurse -File -Force -ErrorAction SilentlyContinue) } catch { return }
+    foreach ($f in $files) {
+        try {
+            if (-not (Test-Path -LiteralPath $f.FullName -PathType Leaf)) { continue }
+            $rel = $f.FullName.Substring($source.Length).TrimStart('\')
+            if (-not $rel) { continue }
+            $target = Join-Path $dest $rel
+            $tdir = Split-Path -Parent $target
+            if ($tdir -and -not (Test-Path -LiteralPath $tdir)) { New-Item -ItemType Directory -Force -Path $tdir | Out-Null }
+            $copy = $false
+            if (-not (Test-Path -LiteralPath $target)) { $copy = $true }
+            else {
+                $ti = Get-Item -LiteralPath $target -ErrorAction SilentlyContinue
+                if ($ti -and ($f.LastWriteTimeUtc -gt $ti.LastWriteTimeUtc -or ($f.LastWriteTimeUtc -eq $ti.LastWriteTimeUtc -and $f.Length -ne $ti.Length))) { $copy = $true }
+            }
+            if ($copy) {
+                Copy-Item -LiteralPath $f.FullName -Destination $target -Force -ErrorAction Stop
+                $counter.Value = [int]$counter.Value + 1
+            }
+        } catch { }
     }
 }
 
 function Sync-FamilySaves($target) {
-    if (-not $target) { return }
+    if (-not $target) { return 0 }
+    # Do not copy saves while a game build is running: save files can be rewritten or removed mid-sync.
+    try {
+        $procNames = @($script:cfg.builds.PSObject.Properties | ForEach-Object { [string]$_.Value.process } | Where-Object { $_ } | Sort-Object -Unique)
+        foreach ($pn in $procNames) {
+            if (Get-Process -Name $pn -ErrorAction SilentlyContinue) { return 0 }
+        }
+    } catch { }
     $family = 'shared'
     $vault = Join-Path $root 'saves-vault\shared'
     $vaultProfile = Join-Path $vault 'profile'
@@ -5812,6 +6422,7 @@ function Get-RepoCheckResult($item) {
 
 function Get-BuildForgeCheck($b) {
     if (-not $b) { return $null }
+    if ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) { return $null }
     $repoName = ([string]$b.updateRepo).Trim()
     if (-not $repoName -or $repoName -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { return $null }
     $hostName = [string]$b.repoHost
@@ -5833,6 +6444,7 @@ function Start-NativeBuildAvailabilityCheck {
     foreach ($prop in @($script:cfg.builds.PSObject.Properties)) {
         $b = $prop.Value
         if (-not $b -or ($b.custom -and -not $b.autoNative)) { continue }
+        if ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) { continue }
         $repo = Get-BuildForgeCheck $b
         if ($repo) {
             $checks += [pscustomobject]@{ Id = [string]$prop.Name; Name = [string]$b.name; Owner = $repo.Owner; Repo = $repo.Repo; Url = $repo.Url; Task = $null }
@@ -5878,6 +6490,7 @@ function Apply-InactiveBuildRemovals($results) {
         if (-not $prop) { continue }
         $b = $prop.Value
         if ($b.custom -and -not $b.autoNative) { continue }
+        if ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) { continue }
         $curRepo = ([string]$b.updateRepo).Trim().ToLowerInvariant()
         $resRepo = ("$($r.Owner)/$($r.Repo)").ToLowerInvariant()
         if ($curRepo -and $curRepo -ne $resRepo) { continue }
@@ -6191,12 +6804,15 @@ function Start-PortWatchSync {
     try {
         Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue
         $client = New-Object System.Net.Http.HttpClient
-        $client.Timeout = [TimeSpan]::FromSeconds(12)
+        $client.Timeout = [TimeSpan]::FromSeconds(20)
         $client.DefaultRequestHeaders.UserAgent.ParseAdd('Spectre-Launcher-VI')
+        $client.DefaultRequestHeaders.Accept.ParseAdd('application/json')
         $t1 = $client.GetAsync('https://portwatch-vi.xyz/data/community.json')
         $t2 = $client.GetAsync('https://portwatch-vi.xyz/data/tracker.json')
+        $t3 = $client.GetAsync('https://portwatch-vi.xyz/api/lab/builds')
+        $t4 = $client.GetAsync('https://portwatch-vi.xyz/api/mods')
         $script:pwClient = $client
-        $script:pwTasks = @($t1, $t2)
+        $script:pwTasks = @($t1, $t2, $t3, $t4)
         $script:pwStage = 1
         $script:pwStarted = Get-Date
         Add-LogT 'log.portwatchStart'
@@ -6218,23 +6834,57 @@ function Update-PortWatchSync {
         $elapsed = if ($script:pwStarted) { ((Get-Date) - $script:pwStarted).TotalSeconds } else { 99 }
         $done = $true
         foreach ($t in @($script:pwTasks)) { if (-not $t -or -not $t.IsCompleted) { $done = $false; break } }
-        if (-not $done -and $elapsed -lt 12) { return }
+        if (-not $done -and $elapsed -lt 18) { return }
+        $pwTaskList = @($script:pwTasks)
         $communityJson = ''
         $trackerJson = ''
-        if (@($script:pwTasks).Count -ge 2) {
-            try { if ($script:pwTasks[0].IsCompleted -and $script:pwTasks[0].Result.IsSuccessStatusCode) { $communityJson = [string]$script:pwTasks[0].Result.Content.ReadAsStringAsync().Result } } catch { }
-            try { if ($script:pwTasks[1].IsCompleted -and $script:pwTasks[1].Result.IsSuccessStatusCode) { $trackerJson = [string]$script:pwTasks[1].Result.Content.ReadAsStringAsync().Result } } catch { }
+        $apiBuildsJson = ''
+        $modsJson = ''
+        foreach ($idx in @(0, 1, 2, 3)) {
+            if ($pwTaskList.Count -le $idx) { continue }
+            $t = $pwTaskList[$idx]
+            try {
+                if ($t -and $t.IsCompleted -and $t.Result.IsSuccessStatusCode) {
+                    $body = [string]$t.Result.Content.ReadAsStringAsync().Result
+                    if ($idx -eq 0) { $communityJson = $body }
+                    elseif ($idx -eq 1) { $trackerJson = $body }
+                    elseif ($idx -eq 2) { $apiBuildsJson = $body }
+                    elseif ($idx -eq 3) { $modsJson = $body }
+                }
+            } catch { }
+        }
+        if ($modsJson) {
+            if (Import-PortWatchModsJson $modsJson) {
+                Save-PortWatchModsCache $modsJson
+            }
+        }
+        if ($apiBuildsJson) {
+            try {
+                $bc = Join-Path $root 'cache'
+                New-Item -ItemType Directory -Force -Path $bc | Out-Null
+                [IO.File]::WriteAllText((Join-Path $bc 'portwatch-builds.json'), $apiBuildsJson, (New-Object Text.UTF8Encoding($false)))
+            } catch { }
         }
         if (-not $communityJson) {
             Add-LogT 'log.portwatchFail' @('community.json')
+            try { [void](Sync-PortWatchModUpdates) } catch { }
             if ($script:pwTimer) { $script:pwTimer.Stop() }
             try { if ($script:pwClient) { $script:pwClient.Dispose() } } catch { }
             $script:pwClient = $null; $script:pwTasks = @(); $script:pwStage = 0
             return
         }
         $comm = $null; $trk = $null
-        try { $comm = $communityJson | ConvertFrom-Json } catch { Add-LogT 'log.portwatchFail' @($_.Exception.Message); $script:pwStage = 0; try { if ($script:pwClient) { $script:pwClient.Dispose() } } catch { }; $script:pwClient = $null; $script:pwTasks = @(); return }
+        try { $comm = $communityJson | ConvertFrom-Json } catch { Add-LogT 'log.portwatchFail' @($_.Exception.Message); if ($script:pwTimer) { $script:pwTimer.Stop() }; try { [void](Sync-PortWatchModUpdates) } catch { }; $script:pwStage = 0; try { if ($script:pwClient) { $script:pwClient.Dispose() } } catch { }; $script:pwClient = $null; $script:pwTasks = @(); return }
         if ($trackerJson) { try { $trk = $trackerJson | ConvertFrom-Json } catch { } }
+        $apiBuildMap = @{}
+        if ($apiBuildsJson) {
+            try {
+                $abData = $apiBuildsJson | ConvertFrom-Json
+                foreach ($ab in @($abData.builds)) {
+                    if ($ab -and $ab.id) { $apiBuildMap[[string]$ab.id] = $ab }
+                }
+            } catch { }
+        }
         $nukedSet = @{}
         $efforts = @{}
         if ($trk) {
@@ -6251,12 +6901,34 @@ function Update-PortWatchSync {
         foreach ($prop in @($comm.builds.PSObject.Properties)) {
             $id = [string]$prop.Name
             $v = $prop.Value
+            $ab = $null
+            if ($apiBuildMap.ContainsKey($id)) { $ab = $apiBuildMap[$id] }
             $repoStr = [string]$v.repo
-            if ($repoStr -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { continue }
+            if ($repoStr -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+                if ($ab -and ([string]$ab.repo -match '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')) { $repoStr = [string]$ab.repo }
+                else { continue }
+            }
             $eff = $null
             $eid = if ($v.effortId) { [string]$v.effortId } else { $id }
             if ($efforts.ContainsKey($eid)) { $eff = $efforts[$eid] }
             $tags = Get-PortWatchSupportTags $v $eff $repoStr
+            if ($ab -and $ab.about) {
+                $ag = @(); $ao = @()
+                foreach ($g in @($ab.about.gpus)) {
+                    $u = ([string]$g).Trim().ToUpperInvariant()
+                    if ($u -match 'AMD|RADEON') { $ag += 'AMD' }
+                    elseif ($u -match 'NVIDIA') { $ag += 'NVIDIA' }
+                    elseif ($u -match 'INTEL') { $ag += 'INTEL' }
+                }
+                foreach ($pl in @($ab.about.platforms)) {
+                    $pstr = [string]$pl
+                    if ($pstr -match '(?i)windows') { $ao += 'Windows' }
+                    elseif ($pstr -match '(?i)linux') { $ao += 'Linux' }
+                    elseif ($pstr -match '(?i)mac') { $ao += 'macOS' }
+                }
+                if ($ag.Count -gt 0) { $tags.Gpus = @(@($tags.Gpus) + @($ag) | Where-Object { $_ } | Sort-Object -Unique) }
+                if ($ao.Count -gt 0) { $tags.Os = @(@($tags.Os) + @($ao) | Where-Object { $_ } | Sort-Object -Unique) }
+            }
             $score = $null
             if ($v.lab -and $null -ne $v.lab.score) { $score = Convert-PortWatchNumber $v.lab.score }
             if ($null -eq $score) { $score = Convert-PortWatchNumber $v.siteScore }
@@ -6264,17 +6936,28 @@ function Update-PortWatchSync {
             $reached = if ($v.lab) { [string]$v.lab.reached } else { '' }
             $desc = ''
             if ($eff) { $desc = [string]$eff.summary }
+            if (-not $desc -and $ab -and $ab.about -and $ab.about.body) {
+                $bd = ([string]$ab.about.body -replace "`r", '')
+                $firstLine = @($bd -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 1) | Select-Object -First 1
+                if ($firstLine) { $desc = ([string]$firstLine -replace '^[#>*_\-\s]+', '') }
+            }
             if (-not $desc) { $desc = T 'build.portwatchDesc' }
             $desc = (($desc -replace '\s+', ' ').Trim())
             if ($desc.Length -gt 220) { $desc = $desc.Substring(0, 217) + '...' }
             $testers = 0
             try { $testers = [int]$v.testers } catch { }
+            $status = if ($v.status) { [string]$v.status } else { 'testing' }
+            $nameVal = if ($v.name) { [string]$v.name } elseif ($ab -and $ab.name) { [string]$ab.name } else { $id }
+            if ($ab) {
+                if ($ab.status) { $status = [string]$ab.status }
+                try { $at = [int]$ab.testers; if ($at -gt 0) { $testers = $at } } catch { }
+            }
             $entryObj = [pscustomobject]@{
                 Id = $id
                 EffortId = $eid
-                Name = if ($v.name) { [string]$v.name } else { $id }
+                Name = $nameVal
                 Repo = $repoStr
-                Status = if ($v.status) { [string]$v.status } else { 'testing' }
+                Status = $status
                 Score = [double]$score
                 Reached = $reached
                 Testers = $testers
@@ -6356,6 +7039,7 @@ function Update-PortWatchSync {
         try { Update-DefaultBuildList } catch { }
         try { Update-CustomList } catch { }
         try { Update-BuildFilterButtons } catch { }
+        try { [void](Sync-PortWatchModUpdates) } catch { }
         $candidates = @()
         foreach ($r in $ranked) {
             if ($r.Testers -lt 25) { continue }
@@ -6571,7 +7255,7 @@ function Sync-VersionSelection($cmb, $b) {
     $old = $script:suppressComboEvents
     $script:suppressComboEvents = $true
     try {
-        $cmb.IsEnabled = [bool]$b.updateRepo
+        $cmb.IsEnabled = [bool]$b.updateRepo -and -not ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled)
         $want = [string]$b.version
         $idx = 0
         for ($i = 0; $i -lt $cmb.Items.Count; $i++) {
@@ -6604,7 +7288,7 @@ function Set-VersionComboPlaceholder($cmb, $b) {
             $sel = 1
         }
         $cmb.SelectedIndex = $sel
-        $cmb.IsEnabled = [bool]$b.updateRepo
+        $cmb.IsEnabled = [bool]$b.updateRepo -and -not ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled)
     } finally { $script:suppressComboEvents = $old }
 }
 
@@ -6621,7 +7305,8 @@ function Fill-VersionCombo($cmb, $b) {
         [void]$cmb.Items.Add($auto)
         $sel = 0
         $items = @()
-        if ($b.updateRepo) {
+        $updatesOff = [bool]($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled)
+        if ($b.updateRepo -and -not $updatesOff) {
             try { $items = @(Get-ReleaseList $b) } catch { $err = $_.Exception.Message; if ($err -match '403|rate limit') { $err = T 'msg.rateLimit' }; Add-LogT 'log.versionFail' @($err) }
         }
         $want = [string]$b.version
@@ -6640,7 +7325,7 @@ function Fill-VersionCombo($cmb, $b) {
             $sel = $cmb.Items.Count - 1
         }
         $cmb.SelectedIndex = $sel
-        $cmb.IsEnabled = [bool]$b.updateRepo
+        $cmb.IsEnabled = [bool]$b.updateRepo -and -not $updatesOff
     } finally {
         $script:versionFilling = $false
         $script:suppressComboEvents = $old
@@ -6939,6 +7624,11 @@ function Test-BuildSourceInstallable($b) {
 
 function Check-NewCommits {
     $b = Get-Build
+    if ($b -and $b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) {
+        Add-LogT 'msg.updatesDisabled' @($b.name)
+        if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = ((T 'msg.updatesDisabled') -f $b.name) }
+        return
+    }
     if (-not $b -or -not $b.updateRepo) {
         Show-Notification (T 'app.title') (T 'msg.noCommitRepo') 'warning' 8
         return
@@ -6982,6 +7672,11 @@ function Check-NewCommits {
 
 function Install-NewCommits {
     $b = Get-Build
+    if ($b -and $b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) {
+        Add-LogT 'msg.updatesDisabled' @($b.name)
+        Show-Notification (T 'app.title') ((T 'msg.updatesDisabled') -f $b.name) 'info' 8
+        return
+    }
     $p = $script:pendingCommits
     if (-not $b -or -not $p -or $p.BuildId -ne [string]$script:buildId) {
         Show-Notification (T 'app.title') (T 'msg.checkCommitsFirst') 'info' 8
@@ -7066,6 +7761,11 @@ function Install-NewCommits {
 }
 
 function Check-BuildUpdate($b, [switch]$Fetch, [switch]$Prompt) {
+    if ($b -and $b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) {
+        Add-LogT 'msg.updatesDisabled' @($b.name)
+        if ($ui.TxtCommitStatus) { $ui.TxtCommitStatus.Text = ((T 'msg.updatesDisabled') -f $b.name) }
+        return
+    }
     Add-LogT 'msg.checking'; Set-Bar 25; Pump
     try {        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $rel = Get-LatestRelease $b
@@ -8704,6 +9404,11 @@ function Install-MiniXS($b, [string]$tagOverride = '') {
 
 function Install-VodkaRuntime($b, [string]$tagOverride = '') {
     if (-not $b) { return }
+    if ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) {
+        Add-LogT 'msg.updatesDisabled' @($b.name)
+        Show-Notification (T 'app.title') ((T 'msg.updatesDisabled') -f $b.name) 'info' 8
+        return
+    }
     if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
         Add-LogT 'msg.closeForUpdate' @($b.name)
         Show-Notification (T 'app.title') ((T 'msg.closeForUpdate') -f $b.name) 'warning' 8
@@ -8778,6 +9483,11 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
 function Prepare-Selected {
     $b = Get-Build
     if (-not $b) { return }
+    if ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) {
+        Add-LogT 'msg.updatesDisabled' @($b.name)
+        Show-Notification (T 'app.title') ((T 'msg.updatesDisabled') -f $b.name) 'info' 8
+        return
+    }
     if ($b.precompiled) {
         if ([string]$b.installer -eq 'larpamd' -or $script:buildId -eq 'larp') { Install-LarpRuntime $b }
         elseif ([string]$b.installer -eq 'larpcity') { Install-LarpRuntime $b }
@@ -9283,7 +9993,9 @@ function Start-AutoUpdateCheck {
 function Start-AutoBuildUpdateCheck {
     if ($script:autoBuildJob) { return }
     $b = Get-Build
-    if (-not $b -or -not $b.precompiled -or -not $b.updateRepo) { return }
+    if (-not $b -or -not $b.precompiled -or -not $b.repo) { return }
+    if ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) { return }
+    if (-not $b.updateRepo) { return }
     if (-not (Test-Path -LiteralPath (Get-ExePath $b))) { return }
     if ([string]$b.version) { return }
     $script:autoBuildId = [string]$script:buildId
@@ -9552,8 +10264,23 @@ $ui.BtnOptimizeRecommended.Add_Click({ Apply-OptimizePreset 'recommended' })
 $ui.BtnOptimizePerformance.Add_Click({ Apply-OptimizePreset 'performance' })
 $ui.BtnOptimizeModsOpen.Add_Click({ Open-LarpModsFolder })
 $ui.BtnOptimizeModsRefresh.Add_Click({ Refresh-OptimizeMods })
-$ui.BtnModsRefresh.Add_Click({ if ($ui.TxtModsStatus) { $ui.TxtModsStatus.Text = (T 'mods.checking') }; Start-ModUpdateCheck })
+$ui.BtnModsRefresh.Add_Click({
+    if ($ui.TxtModsStatus) { $ui.TxtModsStatus.Text = (T 'mods.checking') }
+    try { Start-PortWatchSync } catch { }
+    Start-ModUpdateCheck
+})
 $ui.BtnModsFolder.Add_Click({ Open-ModsFolder })
+if ($ui.TxtModsSearch) { $ui.TxtModsSearch.Add_TextChanged({ try { Refresh-ModsPage } catch { } }) }
+if ($ui.CmbModsCategory) {
+    $ui.CmbModsCategory.Add_SelectionChanged({
+        if ($script:suppressComboEvents) { return }
+        try { Refresh-ModsPage } catch { }
+    })
+}
+if ($ui.ChkModsCompatible) {
+    $ui.ChkModsCompatible.Add_Checked({ try { Refresh-ModsPage } catch { } })
+    $ui.ChkModsCompatible.Add_Unchecked({ try { Refresh-ModsPage } catch { } })
+}
 $ui.BtnPresetStable.Add_Click({ Apply-LaunchPreset 'stable' })
 $ui.BtnPresetPerformance.Add_Click({ Apply-LaunchPreset 'performance' })
 $ui.BtnPresetQuality.Add_Click({ Apply-LaunchPreset 'quality' })
@@ -9712,6 +10439,7 @@ Update-Status
 try { Update-ModMenuState } catch { }
 Update-Splash 90 $script:bootText.almost
 try { Refresh-LaunchOptions } catch { }
+try { [void](Load-PortWatchModsCache) } catch { }
 try { Start-ModUpdateCheck } catch { }
 Add-LogT 'log.ready'
 Add-LogT 'log.build' @((Get-Build).name)

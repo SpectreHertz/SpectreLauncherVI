@@ -14,8 +14,8 @@ It manages the game folder, per-build settings, channels and versions, shader/pi
 | **LarpCity** | `github.com/larpcity/larp` | AMD / NVIDIA / Arc | Stable or pre-release/RC. Separate AMD and NVIDIA assets, convertible from the launcher. |
 | **Victory Bogdy** | `git.victorybogdy.com/victory-bogdy/victory-bogdy` | AMD | Precompiled runtime. Newer releases ship split ZIP parts with SHA-256 checksums, merged and verified automatically. |
 | **MiniXS** | `Androtim/MiniXS` | AMD / NVIDIA | Single executable runtime, tuned for low VRAM/RAM. |
-| **VODKA** | `git.vodka.build/skuza/vodka` | NVIDIA; AMD RDNA 2+ experimental | Performance-oriented runtime. AMD RDNA 2+ support is experimental in the same package. |
-| **VODKA RDNA** | `git.vodka.build/skuza/vodka` | AMD RDNA 2/3/4 | VODKA build configured for AMD RDNA 2/3/4, using the same upstream package and VODKA list optimizations. Experimental. |
+| **VODKA** | `git.vodka.build/skuza/vodka` | NVIDIA; AMD RDNA 2+ experimental | Performance-oriented runtime. AMD RDNA 2+ support is experimental in the same package. Project closed: update checks and automatic updates are disabled in the launcher; the installed build remains usable. |
+| **VODKA RDNA** | `git.vodka.build/skuza/vodka` | AMD RDNA 2/3/4 | VODKA build configured for AMD RDNA 2/3/4, using the same upstream package and VODKA list optimizations. Experimental. Project closed: update checks and automatic updates are disabled in the launcher; the installed build remains usable. |
 | **Kestrel-Next** | `niansi12580/kestrel-next` | AMD / NVIDIA / Intel | Custom `kn-*` engine, recognized automatically: `run "<game>" --execute`, `KN_*` paths, D3D12/upscaler runtimes. |
 
 Custom builds added from a GitHub link, a ZIP or an existing folder are inspected automatically: the launcher recognizes Darner, Victory, LARP and Kestrel-Next (`kn-*`) source trees, picks the real executable from `target\release` (ignoring helpers such as `xtask.exe`), sets the correct launch arguments, `VICTORY_*`/`DARNER_*`/`KN_*` environment, data/cache folders, save family and runtime libraries. The same repair runs whenever the build is selected or launched, so an already installed custom build with the wrong executable, process name or arguments is fixed without touching saves. As a fallback the launcher reads the repository README to infer the documented launch command, the launch script, the environment prefix and requirements (Windows SDK `dxc.exe`, .NET 8 Desktop Runtime, page file); missing prerequisites are reported in the log.
@@ -34,7 +34,7 @@ Custom builds added from a GitHub link, a ZIP or an existing folder are inspecte
 - **Sections instead of a wall of buttons** - Home, Build, Build custom, Launch options, Build Optimization, Mods, Overlay, Saves, Updates, Pipelines & Shaders, Patch, Launcher and Settings.
 - **Launch game** - syncs saves, backs them up, checks for updates and starts the selected build with the selected console profile.
 - **Pipelines & shaders** - translate shaders, warm pipelines, rebuild, or clear the cache.
-- **Mods** - curated non-launcher mods from PortWatch, installed and updated in the build's `mods` folder, with update checks at startup and a per-mod **Update** button.
+- **Mods** - curated mods plus the live PortWatch catalogue, filtered by build compatibility, search and category. Single-player only: launchers, mod menus and multiplayer mods are excluded. GitHub releases are installed and updated automatically; update checks run at startup.
 - **Mod menu (experimental, off by default)** - on LARP/VODKA builds, installs VISE, the Spectre Menu script (`HOME`) and Spectre Estates (`INSERT`). Single-player only.
 - **Overlay page** - controls the F8 telemetry bar, the mod menu and the in-game speedometer (km/h or mph) with settings saved immediately.
 - **Adaptive speedometer** - visible only in vehicles and hidden on foot; it fades out during dialogues and cutscenes and returns when they end. Every style sits at the bottom-right (raised to keep the corner HUD clear): F1-style digital cluster for cars, MotoGP-style LEDs for motorcycles and jet skis, glass cockpit for aircraft and nautical layout for boats. Shows speed, gear and estimated RPM, GPS distance, heading/altitude, fuel, engine state, clock, temperature and trip distance. Follows the launcher language (IT/EN).
@@ -168,15 +168,18 @@ The **Pipelines & Shaders** page provides translate, warm, rebuild and cache-cle
 
 ## Mods
 
-The **Mods** page lists a small curated set of non-launcher mods from [PortWatch](https://portwatch-vi.xyz/mods/). It installs them in the selected build's `mods` folder and records the installed version in `mods\.spectre-mods.json`.
+The **Mods** page combines a small curated set with the live catalogue from [PortWatch](https://portwatch-vi.xyz/mods/). The launcher reads the PortWatch mod API (`/api/mods`), keeps a raw cache in `cache\portwatch-mods.json` and shows the entries compatible with the selected build. Entries can be filtered by search and category; compatibility is based on PortWatch build reports and release ports.
 
 - **Local Achievements** - local achievement notices and an F7 list; one DLL.
 - **fp-drivecam** - dynamic first-person camera for cars, bikes, boats and aircraft; one DLL.
 - **VODKA Simulation Patch** - raises the simulation-step cap at low FPS; a helper tool, not an FPS booster.
+- **Homestead** - home ownership and pets; downloads the official package and opens its setup.
 
-At startup the launcher checks the latest GitHub release of every installed mod. If a newer version exists, it shows a notification and the card gets an **Update** button. Installs and updates are blocked while the game is running.
+GitHub releases with ZIP, DLL, ASI or Luau assets are installed automatically. ZIP packages are routed to the correct runtime folders (`mods`, `plugins`, `scripts` and `shader-replace`). Entries without an automatic GitHub release show a repository link instead. Installed versions are recorded in `mods\.spectre-mods.json`.
 
-Launchers, menus, multiplayer mods and source-only mods are deliberately excluded: this launcher is itself a launcher, and the catalogue only keeps mods that can be installed safely as files.
+At startup the launcher checks the latest release of every installed mod. If a newer version exists, it shows a notification and the card gets an **Update** button. Installs and updates are blocked while the game is running.
+
+Launchers, mod menus and multiplayer mods are deliberately excluded: the Mods page stays single-player only and the launcher itself is not listed as a mod.
 
 ---
 
@@ -266,4 +269,4 @@ This project contains no game files, assets, keys or other copyrighted content. 
 - Victory Bogdy upstream: `ByBogdy/victory-bogdy`
 - MiniXS upstream: `Androtim/MiniXS`
 - VODKA upstream: `skuza-oss/vodka`
-- VODKA RDNA upstream: `VGLALALA/vodka-rdna`
+- VODKA RDNA upstream: `skuza/vodka` (unified VODKA package)

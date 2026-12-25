@@ -628,7 +628,14 @@
                 <Button x:Name="BtnModsRefresh" Style="{StaticResource Btn}" Tag="mods.refresh" Content="Controlla aggiornamenti" Height="32" Margin="0,0,8,0"/>
                 <Button x:Name="BtnModsFolder" Style="{StaticResource Btn}" Tag="mods.openFolder" Content="Apri cartella mods" Height="32"/>
               </StackPanel>
-              <WrapPanel x:Name="PnlMods" Margin="0,8,0,0"/>
+              <WrapPanel Margin="0,0,0,8">
+                <TextBlock Tag="mods.search" Text="Cerca:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                <TextBox x:Name="TxtModsSearch" Style="{StaticResource Input}" Width="190" Height="30" FontFamily="Segoe UI" FontSize="12" Margin="0,0,12,4"/>
+                <TextBlock Tag="mods.category" Text="Categoria:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                <ComboBox x:Name="CmbModsCategory" Style="{StaticResource Combo}" Width="160" Margin="0,0,12,4"/>
+                <CheckBox x:Name="ChkModsCompatible" Style="{StaticResource Toggle}" Tag="mods.onlyCompatible" Content="Solo compatibili" IsChecked="True" VerticalAlignment="Center" Margin="0,0,0,4"/>
+              </WrapPanel>
+              <StackPanel x:Name="PnlMods" Margin="0,8,0,0"/>
               <TextBlock x:Name="TxtModsStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
             </StackPanel>
 
