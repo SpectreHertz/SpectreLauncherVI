@@ -1,11 +1,11 @@
 -- Spectre Menu v3: single-player menu in the GTA VI UI kit look (LarpCity / VODKA).
 -- Loaded by VISE from <runner>\scripts\spectre_menu.luau.
--- HOME or LB + RB + R3 opens/closes; the UI kit drives keyboard and controller navigation.
+-- HOME or LB + RB + D-pad giu opens/closes; the UI kit drives keyboard and controller navigation.
 -- Native calls run only inside vise.on_tick; the UI kit draws its screens from the same tick.
 
 local UI = require("ui_kit")
 local MENU_KEY = "HOME"
-local MENU_PAD_COMBO = { "LB", "RB", "R3" }
+local MENU_PAD_COMBO = { "LB", "RB", "DPAD_DOWN" }
 local CASH_CAP = 999999999
 local WALLET = 0x96F2DE61 -- PATHSET_PLAYER_CURRENCY
 local BANK = 0x545AA73A -- PATHSET_PLAYER_CURRENCY_BANK
@@ -1588,7 +1588,7 @@ stash_row = UI.info("Cassa", balance_text(stash_balance), { id = "stash" })
 
 local player_tab = {
     UI.action("Comandi rapidi", nil, { detail = { title = "COMANDI", body =
-        "Apri: **HOME** oppure {LB} + {RB} + {R3}.\n\n" ..
+        "Apri: **HOME** oppure {LB} + {RB} + {DPAD_DOWN}.\n\n" ..
         "Muovi: {DPAD} / frecce\nSeleziona: {A} / Invio\nCambia scheda: {LB} / {RB}\nChiudi: {B} / Backspace\nCura rapida: {Y} / F"
     } }),
     UI.header("PROTEZIONE"),
@@ -1727,7 +1727,7 @@ for ci, category in ipairs(CAR_CATEGORIES) do
     end, { desc = #category.cars .. " modelli disponibili - apri la lista" })
 end
 auto_tab[#auto_tab + 1] = UI.header("INFORMAZIONI")
-auto_tab[#auto_tab + 1] = UI.info("Apertura", "HOME / LB + RB + R3")
+auto_tab[#auto_tab + 1] = UI.info("Apertura", "HOME / LB + RB + D-pad giu")
 auto_tab[#auto_tab + 1] = status_row()
 
 page_ref = UI.page({
