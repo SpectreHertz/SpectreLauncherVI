@@ -66,6 +66,21 @@ do
     end
 end
 local MENU_BUTTON_ACTIONS = { "up", "down", "left", "right", "accept", "back", "alt", "extra", "tab_left", "tab_right" }
+-- The UI kit reads controller/keyboard menu navigation through these GAME_MENU,
+-- SCRIPT_PAD and FRONTEND action hashes; enable them again after the gameplay block
+-- so the pad stays in charge of the menu.
+local MENU_ALLOWED_ACTIONS = {
+    0x911CB09E, 0x0DC15ADD, 0x6319DB71, -- up
+    0x4403F97F, 0xB1DA5574, 0x05CA7C52, -- down
+    0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4, -- left
+    0x65F9EC5B, 0x82A9B758, 0xDEB34313, -- right
+    0x43DBF61F, 0x37933367, 0xC7B5340A, -- accept
+    0x308588E6, 0x22A3B800, 0x156F7119, -- back
+    0xFBD7B3E6, 0xA4DB0458, 0x6DB8C62F, -- alt
+    0xD596CFB0, 0x771D6E13, 0x7C0162C0, -- extra
+    0xCBD5B26E, 0xE624C062, 0xE885EF16, -- tab_left
+    0x110AD1D2, 0x91E9231C, 0x17BEC168, -- tab_right
+}
 local CASH_CAP = 999999999
 local WALLET = 0x96F2DE61 -- PATHSET_PLAYER_CURRENCY
 local BANK = 0x545AA73A -- PATHSET_PLAYER_CURRENCY_BANK
@@ -2059,6 +2074,9 @@ vise.on_tick(function(dt: number)
     if menu_block_active then
         for _, hash in ipairs(MENU_BLOCKED_ACTIONS) do
             pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, hash, true)
+        end
+        for _, hash in ipairs(MENU_ALLOWED_ACTIONS) do
+            pcall(vise.native.call, "PAD::ENABLE_CONTROL_ACTION", "i32,u32,b->", 0, hash, true)
         end
     end
     if menu_open and open_category_menu == nil and page_ref ~= nil then
