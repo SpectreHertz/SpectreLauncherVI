@@ -756,7 +756,6 @@ public class SpectreTelemetry
         struct NativePoint { public int X, Y; }
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hWnd, out NativeRect rect);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hWnd, ref NativePoint point);
-        [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
         Rectangle GetGameClientRect()
         {
@@ -811,6 +810,8 @@ public class SpectreTelemetry
         readonly Regex cutRe = new Regex("\"cut\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         readonly Regex boostRe = new Regex("\"boost\"\\s*:\\s*(-?[0-9]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         readonly Regex makeRe = new Regex("\"make\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex routeRe = new Regex("\"route\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex vstripRe = new Regex("\"vstrip\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         volatile bool inCutscene;
         bool enabled;
         string unit;
@@ -845,6 +846,8 @@ public class SpectreTelemetry
         int shownOdoDeci = 0;
         int shownBoost = 0;
         string shownMake = "";
+        bool shownRoute = false;
+        bool shownVStrip = false;
         double needleRpm = 0.0;
         int flashTick = 0;
         bool dirty;
@@ -859,12 +862,6 @@ public class SpectreTelemetry
         int baseLeft = 0;
         int baseTop = 0;
         int targetTop = 0;
-        DateTime lastStackCheck = DateTime.MinValue;
-        Bitmap stackBmp;
-        int candTop = 0;
-        int candHits = 0;
-        int candMisses = 0;
-        bool raisedTarget = false;
         readonly Dictionary<string, Bitmap> brandLogos = new Dictionary<string, Bitmap>();
         readonly Dictionary<string, bool> brandLogoTried = new Dictionary<string, bool>();
 
@@ -1044,7 +1041,6 @@ public class SpectreTelemetry
             targetTop = baseTop;
             Left = baseLeft;
             Top = baseTop;
-            lastStackCheck = DateTime.MinValue;
             baseOpacity = 1.0;
             try { Opacity = baseOpacity * fadeAlpha; } catch { }
             try
@@ -1061,284 +1057,24 @@ public class SpectreTelemetry
             catch { }
         }
 
-        static bool IsPanelDark(int r, int g, int b)
-        {
-            return Math.Abs(r - g) <= 6 && r >= 16 && r <= 56 && b - r >= 5 && b - r <= 22 && b >= 24 && b <= 78;
-        }
-
-        static bool IsTealTile(int r, int g, int b)
-        {
-            return g >= 165 && b >= 140 && r <= 120 && (g - r) >= 60 && Math.Abs(g - b) <= 80;
-        }
-
-        static bool IsGreenIcon(int r, int g, int b)
-        {
-            return g >= 120 && g >= r + 22 && g >= b - 18;
-        }
-
-        static bool IsBlueIcon(int r, int g, int b)
-        {
-            return b >= 125 && b >= r + 28 && b >= g - 20;
-        }
-
-        static bool IsAccentPixel(int r, int g, int b)
-        {
-            int mx = Math.Max(r, Math.Max(g, b)), mn = Math.Min(r, Math.Min(g, b));
-            return mx >= 120 && mx - mn >= 38;
-        }
-
-        static bool IsBrightPixel(int r, int g, int b)
-        {
-            return r >= 190 && g >= 190 && b >= 190;
-        }
-
-        // Finds the top edge of the native HUD elements that sit directly above
-        // the minimap in the game's 300 px column. Two elements are recognized:
-        // the navigation turn panel (solid teal arrow tile) and the vehicle info
-        // strip (green/green/blue status rings under two white title lines).
-        // Anything else is ignored, so a dark road, sky or street marking cannot
-        // raise the speedometer when no HUD element is actually there.
-        static int DetectHudStackTop(Bitmap bmp, int cw, int ch)
-        {
-            if (bmp == null || cw < 320 || ch < 240) return 0;
-            float hud = ch / 1080f;
-            int x0 = (int)Math.Round(32f * hud);
-            int x1 = (int)Math.Round(332f * hud);
-            if (x1 > cw) x1 = cw;
-            if (x1 - x0 < 80 || x1 < 40) return 0;
-            int minimapTop = ch - (int)Math.Round(201f * hud);
-            int scanMax = Math.Min(ch - 1, minimapTop - 2);
-            int scanMin = Math.Max(0, minimapTop - (int)Math.Round(500f * hud));
-            if (scanMax <= scanMin) return 0;
-            int step = Math.Max(1, (int)Math.Round(2f * hud));
-            int rw = x1 - x0;
-            int rh = scanMax - scanMin + 1;
-            int[] px = new int[rw * rh];
-            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, cw, ch), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            try
-            {
-                for (int ry = 0; ry < rh; ry++)
-                    Marshal.Copy(IntPtr.Add(bd.Scan0, (scanMin + ry) * bd.Stride + x0 * 4), px, ry * rw, rw);
-            }
-            finally { bmp.UnlockBits(bd); }
-
-            // 1) Navigation turn panel: the teal arrow tile is a solid block on
-            //    the rightmost 64 px of the HUD column and is about 60 px tall.
-            int tealTop = 0;
-            int tileW = Math.Max(8, (int)Math.Round(64f * hud));
-            int tileX0 = Math.Max(x0, x1 - tileW);
-            int tileStep = Math.Max(1, tileW / 24);
-            int minTealH = Math.Max(6, (int)Math.Round(22f * hud));
-            int tealRun = 0;
-            int tealGap = 0;
-            int maxTealGap = Math.Max(2, (int)Math.Round(3f * hud));
-            for (int y = scanMax; y >= scanMin; y--)
-            {
-                int tn = 0, tt = 0;
-                int rowOff = (y - scanMin) * rw;
-                for (int x = tileX0; x < x1; x += tileStep)
-                {
-                    int v = px[rowOff + x - x0]; tt++;
-                    if (IsTealTile((v >> 16) & 255, (v >> 8) & 255, v & 255)) tn++;
-                }
-                // The dark turn arrow covers part of the tile; 36% of its width is
-                // still teal on every tile row, including rows through the arrow.
-                bool ok = tt > 0 && tn * 100 >= tt * 36;
-                if (ok)
-                {
-                    tealRun++;
-                    tealGap = 0;
-                    if (tealRun >= minTealH) tealTop = y;
-                }
-                else if (tealTop != 0)
-                {
-                    tealGap++;
-                    if (tealGap > maxTealGap) break;
-                }
-                else
-                {
-                    tealRun = 0;
-                    tealGap = 0;
-                }
-            }
-
-            // 2) Vehicle info strip: three status rings (green, green, blue)
-            //    above two lines of white title text on a dark panel.
-            int samples = 0;
-            for (int x = x0; x < x1; x += step) samples++;
-            if (samples < 20) return tealTop;
-            int minBandH = Math.Max(6, (int)Math.Round(16f * hud));
-            int maxBandGap = Math.Max(2, (int)Math.Round(4f * hud));
-            int minSpan = (int)Math.Round(78f * hud);
-            int rowCount = scanMax - scanMin + 1;
-            bool[] iconRows = new bool[rowCount];
-            for (int y = scanMax; y >= scanMin; y--)
-            {
-                int gc = 0, bc = 0, ac = 0, minX = int.MaxValue, maxX = -1;
-                int rowOff = (y - scanMin) * rw;
-                for (int x = x0; x < x1; x += step)
-                {
-                    int v = px[rowOff + x - x0];
-                    int r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
-                    if (IsGreenIcon(r, g, b)) gc++;
-                    if (IsBlueIcon(r, g, b)) bc++;
-                    if (IsAccentPixel(r, g, b))
-                    {
-                        ac++;
-                        if (x < minX) minX = x;
-                        if (x > maxX) maxX = x;
-                    }
-                }
-                if (gc >= 3 && bc >= 2 && ac >= 5 && maxX >= 0 && (maxX - minX) >= minSpan)
-                    iconRows[y - scanMin] = true;
-            }
-            int bandTop = 0, bandBottom = 0;
-            int runTop = 0, runBottom = 0, runRows = 0, lastIconY = 0;
-            for (int y = scanMax; y >= scanMin; y--)
-            {
-                if (!iconRows[y - scanMin]) continue;
-                if (runRows == 0)
-                {
-                    runTop = y; runBottom = y; runRows = 1; lastIconY = y;
-                }
-                else if ((lastIconY - y) <= maxBandGap + 1)
-                {
-                    runTop = y; runRows++; lastIconY = y;
-                }
-                else
-                {
-                    if (runBottom - runTop + 1 >= minBandH) { bandTop = runTop; bandBottom = runBottom; break; }
-                    runTop = y; runBottom = y; runRows = 1; lastIconY = y;
-                }
-            }
-            if (bandTop == 0 && runRows > 0 && (runBottom - runTop + 1 >= minBandH))
-            {
-                bandTop = runTop; bandBottom = runBottom;
-            }
-            int stripTop = 0;
-            if (bandTop > 0)
-            {
-                // The strip always has bright title text above its icon row.
-                int minTitle = Math.Max(3, (int)Math.Round(5f * hud));
-                int titleHit = 0;
-                int tLo = Math.Max(scanMin, bandTop - (int)Math.Round(102f * hud));
-                int tHi = Math.Max(tLo, bandTop - (int)Math.Round(18f * hud));
-                for (int y = tLo; y <= tHi; y++)
-                {
-                    int bright = 0;
-                    int rowOff = (y - scanMin) * rw;
-                    for (int x = x0; x < x1; x += step)
-                    {
-                        int v = px[rowOff + x - x0];
-                        if (IsBrightPixel((v >> 16) & 255, (v >> 8) & 255, v & 255)) bright++;
-                    }
-                    if (bright >= Math.Max(3, samples * 4 / 100)) titleHit++;
-                }
-                if (titleHit >= minTitle)
-                {
-                    int minWalk = (int)Math.Round(44f * hud);
-                    int maxWalk = (int)Math.Round(82f * hud);
-                    int walkTop = bandTop;
-                    int miss = 0;
-                    for (int y = bandTop - 1; y >= Math.Max(scanMin, bandTop - maxWalk); y--)
-                    {
-                        int pc = 0, br = 0;
-                        int rowOff = (y - scanMin) * rw;
-                        for (int x = x0; x < x1; x += step)
-                        {
-                            int v = px[rowOff + x - x0];
-                            int r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
-                            if (IsPanelDark(r, g, b)) pc++;
-                            else if (IsBrightPixel(r, g, b)) br++;
-                        }
-                        bool panelRow = pc >= samples * 18 / 100 || (br >= samples * 4 / 100 && pc >= samples * 10 / 100);
-                        if (panelRow) { walkTop = y; miss = 0; }
-                        else { miss++; if (miss > 2) break; }
-                    }
-                    if (bandTop - walkTop >= minWalk)
-                        stripTop = Math.Max(walkTop, bandTop - maxWalk);
-                    else
-                        stripTop = bandTop - (int)Math.Round(77f * hud);
-                    if (stripTop < scanMin) stripTop = scanMin;
-                }
-            }
-            if (tealTop > 0 && stripTop > 0) return Math.Min(tealTop, stripTop);
-            if (tealTop > 0) return tealTop;
-            if (stripTop > 0) return stripTop;
-            return 0;
-        }
-
-        int MeasureHudStackTop()
-        {
-            IntPtr h = gameWindowHandle;
-            if (h == IntPtr.Zero) return 0;
-            NativeRect cr;
-            if (!GetClientRect(h, out cr)) return 0;
-            int cw = cr.Right - cr.Left, ch = cr.Bottom - cr.Top;
-            if (cw < 320 || ch < 240) return 0;
-            try
-            {
-                if (stackBmp == null || stackBmp.Width != cw || stackBmp.Height != ch)
-                {
-                    if (stackBmp != null) stackBmp.Dispose();
-                    stackBmp = new Bitmap(cw, ch, PixelFormat.Format32bppArgb);
-                }
-                using (var gr = Graphics.FromImage(stackBmp))
-                {
-                    IntPtr hdc = gr.GetHdc();
-                    bool ok = PrintWindow(h, hdc, 2);
-                    gr.ReleaseHdc(hdc);
-                    if (!ok) return 0;
-                }
-                return DetectHudStackTop(stackBmp, cw, ch);
-            }
-            catch { return 0; }
-        }
-
         void UpdateHudStackTarget()
         {
-            DateTime now = DateTime.UtcNow;
-            if ((now - lastStackCheck).TotalMilliseconds >= 120)
-            {
-                lastStackCheck = now;
-                try
-                {
-                    int top = MeasureHudStackTop();
-                    float hud = hudScale > 0 ? hudScale : 1f;
-                    int tol = Math.Max(4, (int)Math.Round(8f * hud));
-                    if (top > 0)
-                    {
-                        candMisses = 0;
-                        if (candHits > 0 && Math.Abs(top - candTop) <= tol) { candTop = top; candHits++; }
-                        else { candTop = top; candHits = 1; }
-                        if (candHits >= 2)
-                        {
-                            int gap = (int)Math.Round(5f * hud);
-                            int want = gameClientRect.Top + candTop - gap - Height;
-                            if (want > baseTop) want = baseTop;
-                            if (want < gameClientRect.Top + 4) want = gameClientRect.Top + 4;
-                            targetTop = want;
-                            raisedTarget = want < baseTop;
-                        }
-                    }
-                    else
-                    {
-                        candHits = 0;
-                        candTop = 0;
-                        if (raisedTarget)
-                        {
-                            candMisses++;
-                            if (candMisses >= 2) { targetTop = baseTop; raisedTarget = false; candMisses = 0; }
-                        }
-                        else
-                        {
-                            targetTop = baseTop;
-                            candMisses = 0;
-                        }
-                    }
-                }
-                catch { candHits = 0; candMisses = 0; raisedTarget = false; targetTop = baseTop; }
-            }
+            float hud = hudScale > 0 ? hudScale : 1f;
+            int minimapTop = gameClientRect.Bottom - (int)Math.Round(201f * hud);
+            // Native HUD stack geometry at 1080p: navigation turn panel 64 px,
+            // vehicle info strip 116 px, a 4 px gap between them and 5 px clearance.
+            // Positioning is driven only by telemetry flags from the game script;
+            // the game frame is never captured, so the overlay costs no FPS.
+            int top = baseTop;
+            if (shownRoute && shownVStrip)
+                top = minimapTop - (int)Math.Round(189f * hud) - Height;
+            else if (shownRoute)
+                top = minimapTop - (int)Math.Round(69f * hud) - Height;
+            else if (shownVStrip)
+                top = minimapTop - (int)Math.Round(125f * hud) - Height;
+            if (top > baseTop) top = baseTop;
+            if (top < gameClientRect.Top + 4) top = gameClientRect.Top + 4;
+            targetTop = top;
             if (Top != targetTop)
             {
                 int diff = targetTop - Top;
@@ -1361,7 +1097,6 @@ public class SpectreTelemetry
         {
             try { timer.Stop(); timer.Dispose(); } catch { }
             try { if (fadeTimer != null) { fadeTimer.Stop(); fadeTimer.Dispose(); } } catch { }
-            try { if (stackBmp != null) { stackBmp.Dispose(); stackBmp = null; } } catch { }
             started = false;
         }
 
@@ -1396,11 +1131,6 @@ public class SpectreTelemetry
             targetTop = baseTop;
             Left = baseLeft;
             Top = baseTop;
-            lastStackCheck = DateTime.MinValue;
-            candTop = 0;
-            candHits = 0;
-            candMisses = 0;
-            raisedTarget = false;
         }
 
         void StartFade()
@@ -1527,6 +1257,8 @@ public class SpectreTelemetry
                 int odoDeciOut = 0;
                 int boostOut = 0;
                 string makeOut = "";
+                bool routeOut = false;
+                bool vstripOut = false;
                 bool haveData = false;
                 bool fileExists = false;
                 bool fresh = false;
@@ -1646,6 +1378,10 @@ public class SpectreTelemetry
                                         }
                                         var mmk = makeRe.Match(raw ?? "");
                                         if (mmk.Success) makeOut = NormalizeBrandKey(mmk.Groups[1].Value);
+                                        var mrt = routeRe.Match(raw ?? "");
+                                        routeOut = mrt.Success && string.Equals(mrt.Groups[1].Value, "true", StringComparison.OrdinalIgnoreCase);
+                                        var mvs = vstripRe.Match(raw ?? "");
+                                        vstripOut = mvs.Success && string.Equals(mvs.Groups[1].Value, "true", StringComparison.OrdinalIgnoreCase);
                                         haveData = true;
                                     }
                                 }
@@ -1659,7 +1395,7 @@ public class SpectreTelemetry
                 if (shouldShow)
                 {
                     bool geometryChanged = !string.Equals(shownKind, kindOut, StringComparison.Ordinal);
-                    bool changed = geometryChanged || shownValue != value || !string.Equals(shownUnit, unit, StringComparison.OrdinalIgnoreCase) || !string.Equals(shownGear, gearOut, StringComparison.Ordinal) || shownRpm != rpmOut || shownGps != gpsOut || shownAlt != altOut || shownHdg != hdgOut || shownFuel != fuelOut || shownEng != engOut || shownEngOn != engOnOut || shownTempHalf != tempHalfOut || !string.Equals(shownTime, timeOut, StringComparison.Ordinal) || shownOdoDeci != odoDeciOut || shownBoost != boostOut || !string.Equals(shownMake, makeOut, StringComparison.Ordinal);
+                    bool changed = geometryChanged || shownValue != value || !string.Equals(shownUnit, unit, StringComparison.OrdinalIgnoreCase) || !string.Equals(shownGear, gearOut, StringComparison.Ordinal) || shownRpm != rpmOut || shownGps != gpsOut || shownAlt != altOut || shownHdg != hdgOut || shownFuel != fuelOut || shownEng != engOut || shownEngOn != engOnOut || shownTempHalf != tempHalfOut || !string.Equals(shownTime, timeOut, StringComparison.Ordinal) || shownOdoDeci != odoDeciOut || shownBoost != boostOut || !string.Equals(shownMake, makeOut, StringComparison.Ordinal) || shownRoute != routeOut || shownVStrip != vstripOut;
                     shownValue = value;
                     shownUnit = unit;
                     shownGear = gearOut;
@@ -1675,6 +1411,8 @@ public class SpectreTelemetry
                     shownOdoDeci = odoDeciOut;
                     shownBoost = boostOut;
                     shownMake = makeOut;
+                    shownRoute = routeOut;
+                    shownVStrip = vstripOut;
                     if (geometryChanged)
                     {
                         shownKind = kindOut;
@@ -1709,7 +1447,7 @@ public class SpectreTelemetry
                 {
                     HideWithFade();
                 }
-                string dbg = "enabled=" + enabled + " fg=" + fg + " file=" + fileExists + " fresh=" + fresh + " data=" + haveData + " value=" + value + " gear=" + gearOut + " rpm=" + rpmOut + " kind=" + kindOut + " gps=" + gpsOut + " alt=" + altOut + " hdg=" + hdgOut + " fuel=" + fuelOut + " eng=" + engOut + " on=" + engOnOut + " tempHalf=" + tempHalfOut + " time=" + timeOut + " odoDeci=" + odoDeciOut + " boost=" + boostOut + " make=" + makeOut + " show=" + shouldShow + " visible=" + Visible + " unit=" + unit + " scale=" + scale;
+                string dbg = "enabled=" + enabled + " fg=" + fg + " file=" + fileExists + " fresh=" + fresh + " data=" + haveData + " value=" + value + " gear=" + gearOut + " rpm=" + rpmOut + " kind=" + kindOut + " gps=" + gpsOut + " alt=" + altOut + " hdg=" + hdgOut + " fuel=" + fuelOut + " eng=" + engOut + " on=" + engOnOut + " tempHalf=" + tempHalfOut + " time=" + timeOut + " odoDeci=" + odoDeciOut + " boost=" + boostOut + " make=" + makeOut + " route=" + routeOut + " vstrip=" + vstripOut + " show=" + shouldShow + " visible=" + Visible + " unit=" + unit + " scale=" + scale;
                 if (dbg != lastDebug) { lastDebug = dbg; SpeedoDebug(dbg); }
                 if ((wasVisible != Visible || wasWant != wantVisible || wasCut != inCutscene) && visibilityChanged != null) { try { visibilityChanged(); } catch { } }
             }

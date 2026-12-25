@@ -379,6 +379,8 @@ end
 local SPEED_HUD_KEY = "speed_hud"
 local SPEED_HUD_INTERVAL = 0.15
 local SPEED_HUD_HEARTBEAT = 0.6
+-- Seconds the native vehicle info strip (make/model + status rings) stays visible after entering a vehicle.
+local SPEED_HUD_VSTRIP_SECONDS = 8.0
 local SPEED_HUD_IDLE_RPM = 850.0
 local SPEED_HUD_REDLINE_RPM = 7200.0
 local SPEED_HUD_MOTO_REDLINE_RPM = 7800.0
@@ -502,6 +504,9 @@ local speed_hud_gears = 6
 local speed_hud_max_mps = 50.0
 local speed_hud_kind = "car"
 local speed_hud_model = "unknown"
+local speed_hud_route = false
+local speed_hud_vstrip_left = 0.0
+local speed_hud_strip_veh = nil
 local SPEED_HUD_GPS_SLOTS = { 0, 1, 2, 3, 4 }
 local SPEED_HUD_ODO_KEY = "speed_odo"
 local speed_odo_store = nil
@@ -524,12 +529,12 @@ end
 
 local speed_hud_idle_cut = false
 
-local function speed_hud_sig(speed: number, gear: string, rpm: number, kind: string, gps: number, hdg: number, alt: number, fuel: number, eng: number, eng_on: boolean, temp_half: number, clock_text: string, odo: number, boost: number, make: string, cut: boolean): string
-    return string.format("%.2f|%s|%.0f|%s|%.0f|%d|%d|%d|%d|%s|%d|%s|%.1f|%d|%s|%s", speed, gear, rpm, kind, gps, hdg, alt, fuel, eng, tostring(eng_on), temp_half, clock_text, odo, boost, make, tostring(cut))
+local function speed_hud_sig(speed: number, gear: string, rpm: number, kind: string, gps: number, hdg: number, alt: number, fuel: number, eng: number, eng_on: boolean, temp_half: number, clock_text: string, odo: number, boost: number, make: string, route: boolean, vstrip: boolean, cut: boolean): string
+    return string.format("%.2f|%s|%.0f|%s|%.0f|%d|%d|%d|%d|%s|%d|%s|%.1f|%d|%s|%s|%s|%s", speed, gear, rpm, kind, gps, hdg, alt, fuel, eng, tostring(eng_on), temp_half, clock_text, odo, boost, make, tostring(route), tostring(vstrip), tostring(cut))
 end
 
 local function speed_hud_idle_payload(cut: boolean)
-    return { inCar = false, speed = 0, gear = "", rpm = 0, kind = "", gps = -1, hdg = 0, alt = 0, fuel = -1, eng = -1, engOn = false, temp = -99.0, time = "", odo = 0, boost = 0, make = "", cut = cut }
+    return { inCar = false, speed = 0, gear = "", rpm = 0, kind = "", gps = -1, hdg = 0, alt = 0, fuel = -1, eng = -1, engOn = false, temp = -99.0, time = "", odo = 0, boost = 0, make = "", route = false, vstrip = false, cut = cut }
 end
 
 -- True during cutscenes, scripted dialogues / cinematic camera so the overlay can fade out the HUD.
@@ -663,9 +668,11 @@ end
 -- Slot 0 is the player's waypoint route; fall back to other active slots and to
 -- the straight-line waypoint distance if the route length is unavailable.
 local function get_gps_remaining_m(veh): number
+    speed_hud_route = false
     for _, slot in ipairs(SPEED_HUD_GPS_SLOTS) do
         local ok_has, has = pcall(vise.native.call, "PATH::_HAS_ROUTE_IN_GPS_SLOT", "i32->b", slot)
         if ok_has and has == true then
+            speed_hud_route = true
             local ok_len, len = pcall(vise.native.call, "PATH::_GET_ROUTE_LENGTH_IN_GPS_SLOT", "i32->f32", slot)
             if ok_len and type(len) == "number" and len == len and len > 0.5 then
                 return len
@@ -782,6 +789,9 @@ local function tick_speed_hud(dt: number, ped)
     local cut = is_cutscene_active()
     if not veh then
         speed_hud_gear_veh = nil
+        speed_hud_strip_veh = nil
+        speed_hud_vstrip_left = 0.0
+        speed_hud_route = false
         if speed_hud_in_car then
             speed_hud_in_car = false
             speed_hud_last_sig = nil
@@ -794,6 +804,12 @@ local function tick_speed_hud(dt: number, ped)
             pcall(vise.storage.set, SPEED_HUD_KEY, speed_hud_idle_payload(cut))
         end
         return
+    end
+    if speed_hud_strip_veh ~= veh then
+        speed_hud_strip_veh = veh
+        speed_hud_vstrip_left = SPEED_HUD_VSTRIP_SECONDS
+    elseif speed_hud_vstrip_left > 0.0 then
+        speed_hud_vstrip_left = math.max(0.0, speed_hud_vstrip_left - elapsed)
     end
     local speed = 0.0
     local ok, value = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", veh)
@@ -832,13 +848,15 @@ local function tick_speed_hud(dt: number, ped)
     local eng_on, eng = read_engine_state(veh)
     local boost = read_boost_state(veh)
     local make = get_vehicle_brand_key(speed_hud_model)
+    local route = speed_hud_route
+    local vstrip = speed_hud_vstrip_left > 0.0
     local temp_half = -198
     local clock_text = ""
     if speed_hud_kind == "car" then
         temp_half = read_temperature_half()
         clock_text = read_clock_text()
     end
-    local sig = speed_hud_sig(speed, gear, rpm, speed_hud_kind, gps, hdg, alt, fuel, eng, eng_on, temp_half, clock_text, odo, boost, make, cut)
+    local sig = speed_hud_sig(speed, gear, rpm, speed_hud_kind, gps, hdg, alt, fuel, eng, eng_on, temp_half, clock_text, odo, boost, make, route, vstrip, cut)
     speed_hud_in_car = true
     if sig ~= speed_hud_last_sig or speed_hud_heartbeat >= SPEED_HUD_HEARTBEAT then
         speed_hud_last_sig = sig
@@ -846,7 +864,7 @@ local function tick_speed_hud(dt: number, ped)
         pcall(vise.storage.set, SPEED_HUD_KEY, {
             inCar = true, speed = speed, gear = gear, rpm = rpm, kind = speed_hud_kind, gps = gps,
             hdg = hdg, alt = alt, fuel = fuel, eng = eng, engOn = eng_on, temp = temp_half / 2.0,
-            time = clock_text, odo = odo, boost = boost, make = make, cut = cut,
+            time = clock_text, odo = odo, boost = boost, make = make, route = route, vstrip = vstrip, cut = cut,
         })
     end
 end
