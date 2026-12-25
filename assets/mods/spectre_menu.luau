@@ -438,6 +438,8 @@ local FAST_RUN_RATE = 1.6
 local dirty = true
 local ticks = 0
 local status = "Pronto."
+local pause_ui_dismissed = false
+local last_game_paused = false
 
 local wallet_balance = -1
 local bank_balance = -1
@@ -1964,16 +1966,36 @@ end
 UI.open_with(toggle_menu, { key = MENU_KEY, pad = MENU_PAD_COMBO })
 
 vise.on_tick(function(dt: number)
-    UI.tick(dt)
     if not vise.native.available() then
+        UI.tick(dt)
         return
     end
+
+    pcall(vise.native.call, "MISC::SET_THIS_SCRIPT_CAN_BE_PAUSED", "b->", false)
+    local ok_pause, pause_flags = pcall(vise.native.call, "MISC::_GET_PAUSE_STATE_FLAGS", "->i32")
+    local game_paused = ok_pause and type(pause_flags) == "number" and pause_flags ~= 0
+    if game_paused ~= last_game_paused then
+        last_game_paused = game_paused
+        vise.log("spectre_menu: game pause state " .. (if game_paused then "on" else "off"))
+    end
+
+    UI.tick(dt)
 
     detect_cash_support()
     tick_reveal_map()
 
     local was_open = menu_open
     menu_open = page_ref ~= nil and UI.is_open(page_ref)
+    if menu_open and game_paused and not pause_ui_dismissed then
+        local closed = pcall(vise.native.call, "UIAPPS::_CLOSE_ALL_UIAPPS", "->")
+        pause_ui_dismissed = closed
+        if closed then
+            vise.log("spectre_menu: pause UI closed for the mod menu")
+        end
+    end
+    if not menu_open then
+        pause_ui_dismissed = false
+    end
     if menu_open and not was_open then
         read_clock()
         refresh_balances()
