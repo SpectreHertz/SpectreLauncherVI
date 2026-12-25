@@ -1736,6 +1736,7 @@ for _, preset in ipairs(WEATHER) do
 end
 
 local page_ref = nil
+local open_category_menu = nil
 
 local function quick_heal()
     local ped = get_ped()
@@ -1893,6 +1894,7 @@ for ci, category in ipairs(CAR_CATEGORIES) do
     local menu_for_category = category_menus[ci]
     auto_tab[#auto_tab + 1] = UI.action(category.label, function()
         if menu_for_category ~= nil then
+            open_category_menu = menu_for_category
             menu_for_category:open()
         end
     end, { desc = #category.cars .. " veicoli - apri la lista" })
@@ -1978,6 +1980,23 @@ vise.on_tick(function(dt: number)
 
     local was_open = menu_open
     menu_open = page_ref ~= nil and UI.is_open(page_ref)
+    if open_category_menu ~= nil and not UI.is_open(open_category_menu) then
+        open_category_menu = nil
+    end
+    if menu_open and open_category_menu == nil and page_ref ~= nil then
+        local list = page_ref:list()
+        local row = list and list:current()
+        local kind = if row ~= nil then row.kind else ""
+        if kind == "action" then
+            if UI.input.pressed("left") then
+                page_ref:set_tab(page_ref.tab - 1)
+                UI.input.consume("left")
+            elseif UI.input.pressed("right") then
+                page_ref:set_tab(page_ref.tab + 1)
+                UI.input.consume("right")
+            end
+        end
+    end
     if menu_open ~= was_open then
         dirty = true
     end
