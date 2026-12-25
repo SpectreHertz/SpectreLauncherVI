@@ -752,6 +752,7 @@ public class SpectreTelemetry
         struct NativePoint { public int X, Y; }
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hWnd, out NativeRect rect);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hWnd, ref NativePoint point);
+        [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
         Rectangle GetGameClientRect()
         {
@@ -770,6 +771,7 @@ public class SpectreTelemetry
                         if (w < 320 || h < 240) continue;
                         NativePoint pt = new NativePoint();
                         if (!ClientToScreen(p.MainWindowHandle, ref pt)) continue;
+                        gameWindowHandle = p.MainWindowHandle;
                         return new Rectangle(pt.X, pt.Y, w, h);
                     }
                     catch { }
@@ -777,6 +779,7 @@ public class SpectreTelemetry
                 }
             }
             catch { }
+            gameWindowHandle = IntPtr.Zero;
             var b = Screen.PrimaryScreen.Bounds;
             return new Rectangle(b.X, b.Y, b.Width, b.Height);
         }
@@ -802,6 +805,7 @@ public class SpectreTelemetry
         readonly Regex timeRe = new Regex("\"time\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         readonly Regex odoRe = new Regex("\"odo\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         readonly Regex cutRe = new Regex("\"cut\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex boostRe = new Regex("\"boost\"\\s*:\\s*(-?[0-9]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         volatile bool inCutscene;
         bool enabled;
         string unit;
@@ -833,6 +837,7 @@ public class SpectreTelemetry
         int shownTempHalf = -198;
         string shownTime = "";
         int shownOdoDeci = 0;
+        int shownBoost = 0;
         double needleRpm = 0.0;
         int flashTick = 0;
         bool dirty;
@@ -841,6 +846,14 @@ public class SpectreTelemetry
         double fadeAlpha;
         double baseOpacity = 0.80;
         string lastDebug = "";
+        Rectangle gameClientRect;
+        IntPtr gameWindowHandle = IntPtr.Zero;
+        float hudScale = 1f;
+        int baseLeft = 0;
+        int baseTop = 0;
+        int targetTop = 0;
+        DateTime lastStackCheck = DateTime.MinValue;
+        Bitmap stackBmp;
 
         static void SpeedoDebug(string msg)
         {
@@ -1002,16 +1015,21 @@ public class SpectreTelemetry
             if (hud > 4f) hud = 4f;
             float ui = (float)(scale * hud);
             drawScale = ui;
-            bigFont = new Font("Segoe UI", 16.5f * ui, FontStyle.Bold, GraphicsUnit.Point);
-            smallFont = new Font("Segoe UI", 12.25f * ui, FontStyle.Regular, GraphicsUnit.Point);
+            bigFont = new Font("Segoe UI", 18f * ui, FontStyle.Bold, GraphicsUnit.Point);
+            smallFont = new Font("Segoe UI", 12.5f * ui, FontStyle.Regular, GraphicsUnit.Point);
             Width = (int)Math.Ceiling(300f * ui);
             Height = (int)Math.Ceiling(62f * ui);
-            // Same footprint as the game's turn indicator, stacked above it and its street-name card.
-            int left = game.Left + (int)Math.Round(32f * hud);
-            int bottom = game.Bottom - (int)Math.Round(322f * hud);
-            Left = left;
-            Top = bottom - Height;
-            baseOpacity = 0.95;
+            // Base position directly above the minimap; the HUD stack detector raises it when needed.
+            gameClientRect = game;
+            hudScale = hud;
+            baseLeft = game.Left + (int)Math.Round(32f * hud);
+            int minimapTop = game.Bottom - (int)Math.Round(201f * hud);
+            baseTop = minimapTop - Height - (int)Math.Round(4f * hud);
+            targetTop = baseTop;
+            Left = baseLeft;
+            Top = baseTop;
+            lastStackCheck = DateTime.MinValue;
+            baseOpacity = 1.0;
             try { Opacity = baseOpacity * fadeAlpha; } catch { }
             try
             {
@@ -1027,6 +1045,119 @@ public class SpectreTelemetry
             catch { }
         }
 
+        static bool IsHudDark(Color c)
+        {
+            if (c.B < 26 || c.B > 80) return false;
+            if (c.R < 12 || c.R > 72 || c.G < 12 || c.G > 72) return false;
+            if (c.B < c.R + 4) return false;
+            if (Math.Abs(c.R - c.G) > 10) return false;
+            return true;
+        }
+
+        static bool IsHudAccent(Color c)
+        {
+            int mx = Math.Max(c.R, Math.Max(c.G, c.B));
+            int mn = Math.Min(c.R, Math.Min(c.G, c.B));
+            return mx > 130 && (mx - mn) > 45;
+        }
+
+        int MeasureHudStackTop()
+        {
+            IntPtr h = gameWindowHandle;
+            if (h == IntPtr.Zero) return 0;
+            NativeRect cr;
+            if (!GetClientRect(h, out cr)) return 0;
+            int cw = cr.Right - cr.Left, ch = cr.Bottom - cr.Top;
+            if (cw < 320 || ch < 240) return 0;
+            try
+            {
+                if (stackBmp == null || stackBmp.Width != cw || stackBmp.Height != ch)
+                {
+                    if (stackBmp != null) stackBmp.Dispose();
+                    stackBmp = new Bitmap(cw, ch, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                }
+                using (var gr = Graphics.FromImage(stackBmp))
+                {
+                    IntPtr hdc = gr.GetHdc();
+                    bool ok = PrintWindow(h, hdc, 2);
+                    gr.ReleaseHdc(hdc);
+                    if (!ok) return 0;
+                }
+                float hud = ch / 1080f;
+                int x0 = (int)Math.Round(32f * hud);
+                int x1 = (int)Math.Round(332f * hud);
+                if (x1 > cw - 1) x1 = cw - 1;
+                int minimapTop = ch - (int)Math.Round(201f * hud);
+                int scanMin = Math.Max(0, minimapTop - (int)Math.Round(460f * hud));
+                int scanMax = Math.Min(ch - 1, minimapTop - 2);
+                int step = Math.Max(2, (x1 - x0) / 80);
+                int samples = 0;
+                for (int x = x0; x < x1; x += step) samples++;
+                if (samples < 10) return 0;
+                int top = 0;
+                int gap = 0;
+                int maxGap = Math.Max(6, (int)Math.Round(10f * hud));
+                for (int y = scanMax; y >= scanMin; y--)
+                {
+                    int dark = 0, accent = 0, bright = 0;
+                    for (int x = x0; x < x1; x += step)
+                    {
+                        Color c = stackBmp.GetPixel(x, y);
+                        if (IsHudDark(c)) dark++;
+                        else if (IsHudAccent(c)) accent++;
+                        else if (c.R > 170 && c.G > 170 && c.B > 170) bright++;
+                    }
+                    bool row = dark >= samples * 0.40 || accent >= samples * 0.22 || (dark >= samples * 0.20 && bright >= samples * 0.06);
+                    if (row)
+                    {
+                        top = y;
+                        gap = 0;
+                    }
+                    else
+                    {
+                        gap++;
+                        if (top != 0 && gap > maxGap) break;
+                        if (top == 0 && gap > Math.Max(12, (int)Math.Round(58f * hud))) break;
+                    }
+                }
+                return top;
+            }
+            catch { return 0; }
+        }
+
+        void UpdateHudStackTarget()
+        {
+            DateTime now = DateTime.UtcNow;
+            if ((now - lastStackCheck).TotalMilliseconds >= 280)
+            {
+                lastStackCheck = now;
+                try
+                {
+                    int top = MeasureHudStackTop();
+                    if (top > 0)
+                    {
+                        int gap = (int)Math.Round(5f * hudScale);
+                        targetTop = gameClientRect.Top + top - gap - Height;
+                    }
+                    else
+                    {
+                        targetTop = baseTop;
+                    }
+                    if (targetTop > baseTop) targetTop = baseTop;
+                    if (targetTop < gameClientRect.Top + 4) targetTop = gameClientRect.Top + 4;
+                }
+                catch { targetTop = baseTop; }
+            }
+            if (Top != targetTop)
+            {
+                int diff = targetTop - Top;
+                int step = Math.Max(4, (int)Math.Ceiling(Math.Abs(diff) * 0.45));
+                if (step > Math.Abs(diff)) step = Math.Abs(diff);
+                Top += diff > 0 ? step : -step;
+            }
+            if (Left != baseLeft) Left = baseLeft;
+        }
+
         public void StartMonitoring()
         {
             if (started) return;
@@ -1039,6 +1170,7 @@ public class SpectreTelemetry
         {
             try { timer.Stop(); timer.Dispose(); } catch { }
             try { if (fadeTimer != null) { fadeTimer.Stop(); fadeTimer.Dispose(); } } catch { }
+            try { if (stackBmp != null) { stackBmp.Dispose(); stackBmp = null; } } catch { }
             started = false;
         }
 
@@ -1070,6 +1202,10 @@ public class SpectreTelemetry
             try { if (fadeTimer != null) fadeTimer.Stop(); } catch { }
             try { Opacity = 0.0; } catch { }
             if (Visible) Visible = false;
+            targetTop = baseTop;
+            Left = baseLeft;
+            Top = baseTop;
+            lastStackCheck = DateTime.MinValue;
         }
 
         void StartFade()
@@ -1194,6 +1330,7 @@ public class SpectreTelemetry
                 int tempHalfOut = -198;
                 string timeOut = "";
                 int odoDeciOut = 0;
+                int boostOut = 0;
                 bool haveData = false;
                 bool fileExists = false;
                 bool fresh = false;
@@ -1304,6 +1441,13 @@ public class SpectreTelemetry
                                             double.TryParse(mod.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out ov);
                                             if (ov >= 0) odoDeciOut = (int)Math.Round(ov * 10.0);
                                         }
+                                        var mbo = boostRe.Match(raw ?? "");
+                                        if (mbo.Success)
+                                        {
+                                            int bv = 0;
+                                            int.TryParse(mbo.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out bv);
+                                            boostOut = bv < 0 ? 0 : Math.Min(2, bv);
+                                        }
                                         haveData = true;
                                     }
                                 }
@@ -1317,7 +1461,7 @@ public class SpectreTelemetry
                 if (shouldShow)
                 {
                     bool geometryChanged = !string.Equals(shownKind, kindOut, StringComparison.Ordinal);
-                    bool changed = geometryChanged || shownValue != value || !string.Equals(shownUnit, unit, StringComparison.OrdinalIgnoreCase) || !string.Equals(shownGear, gearOut, StringComparison.Ordinal) || shownRpm != rpmOut || shownGps != gpsOut || shownAlt != altOut || shownHdg != hdgOut || shownFuel != fuelOut || shownEng != engOut || shownEngOn != engOnOut || shownTempHalf != tempHalfOut || !string.Equals(shownTime, timeOut, StringComparison.Ordinal) || shownOdoDeci != odoDeciOut;
+                    bool changed = geometryChanged || shownValue != value || !string.Equals(shownUnit, unit, StringComparison.OrdinalIgnoreCase) || !string.Equals(shownGear, gearOut, StringComparison.Ordinal) || shownRpm != rpmOut || shownGps != gpsOut || shownAlt != altOut || shownHdg != hdgOut || shownFuel != fuelOut || shownEng != engOut || shownEngOn != engOnOut || shownTempHalf != tempHalfOut || !string.Equals(shownTime, timeOut, StringComparison.Ordinal) || shownOdoDeci != odoDeciOut || shownBoost != boostOut;
                     shownValue = value;
                     shownUnit = unit;
                     shownGear = gearOut;
@@ -1331,6 +1475,7 @@ public class SpectreTelemetry
                     shownTempHalf = tempHalfOut;
                     shownTime = timeOut;
                     shownOdoDeci = odoDeciOut;
+                    shownBoost = boostOut;
                     if (geometryChanged)
                     {
                         shownKind = kindOut;
@@ -1358,13 +1503,14 @@ public class SpectreTelemetry
                         dirty = true;
                     }
                     ShowWithFade();
+                    UpdateHudStackTarget();
                     if (dirty) { dirty = false; Invalidate(); }
                 }
                 else
                 {
                     HideWithFade();
                 }
-                string dbg = "enabled=" + enabled + " fg=" + fg + " file=" + fileExists + " fresh=" + fresh + " data=" + haveData + " value=" + value + " gear=" + gearOut + " rpm=" + rpmOut + " kind=" + kindOut + " gps=" + gpsOut + " alt=" + altOut + " hdg=" + hdgOut + " fuel=" + fuelOut + " eng=" + engOut + " on=" + engOnOut + " tempHalf=" + tempHalfOut + " time=" + timeOut + " odoDeci=" + odoDeciOut + " show=" + shouldShow + " visible=" + Visible + " unit=" + unit + " scale=" + scale;
+                string dbg = "enabled=" + enabled + " fg=" + fg + " file=" + fileExists + " fresh=" + fresh + " data=" + haveData + " value=" + value + " gear=" + gearOut + " rpm=" + rpmOut + " kind=" + kindOut + " gps=" + gpsOut + " alt=" + altOut + " hdg=" + hdgOut + " fuel=" + fuelOut + " eng=" + engOut + " on=" + engOnOut + " tempHalf=" + tempHalfOut + " time=" + timeOut + " odoDeci=" + odoDeciOut + " boost=" + boostOut + " show=" + shouldShow + " visible=" + Visible + " unit=" + unit + " scale=" + scale;
                 if (dbg != lastDebug) { lastDebug = dbg; SpeedoDebug(dbg); }
                 if ((wasVisible != Visible || wasWant != wantVisible || wasCut != inCutscene) && visibilityChanged != null) { try { visibilityChanged(); } catch { } }
             }
@@ -1433,10 +1579,10 @@ public class SpectreTelemetry
 
         void DrawHudDash(Graphics g, float s, string kind)
         {
-            Color panel = Color.FromArgb(31, 28, 51);
-            Color teal = Color.FromArgb(69, 240, 214);
-            Color text = Color.FromArgb(248, 247, 252);
-            Color muted = Color.FromArgb(228, 226, 238);
+            Color panel = Color.FromArgb(32, 32, 44);
+            Color teal = Color.FromArgb(34, 232, 205);
+            Color text = Color.FromArgb(250, 249, 253);
+            Color muted = Color.FromArgb(232, 232, 240);
             float tileW = 66f * s;
             using (var panelBrush = new SolidBrush(panel))
             using (var tealBrush = new SolidBrush(teal))
@@ -1454,9 +1600,32 @@ public class SpectreTelemetry
                 string speedText = (shownValue >= 0 ? shownValue.ToString(CultureInfo.InvariantCulture) : "--") + " " + unitText;
                 float textX = 12f * s;
                 float textW = Math.Max(20f, Width - tileW - textX - 8f * s);
+                float speedW = 0f;
                 if (bigFont != null)
                 {
-                    g.DrawString(speedText, bigFont, textBrush, new RectangleF(textX, 5f * s, textW, 30f * s), sfLeft);
+                    g.DrawString(speedText, bigFont, textBrush, new RectangleF(textX, 4f * s, textW, 31f * s), sfLeft);
+                    speedW = g.MeasureString(speedText, bigFont, 1000, StringFormat.GenericTypographic).Width;
+                }
+                float iconD = 16f * s;
+                float iconGap = 5f * s;
+                float iconStart = textX + speedW + 11f * s;
+                if (speedW > 0f && iconStart + iconD * 3f + iconGap * 2f <= Width - tileW - 4f * s)
+                {
+                    float iconCy = 19.5f * s;
+                    Color engColor = Color.FromArgb(86, 190, 104);
+                    if (!shownEngOn) engColor = Color.FromArgb(132, 136, 150);
+                    else if (shownEng >= 0 && shownEng < 35) engColor = Color.FromArgb(248, 90, 90);
+                    else if (shownEng >= 0 && shownEng < 70) engColor = Color.FromArgb(251, 191, 36);
+                    Color fuelColor = Color.FromArgb(86, 190, 104);
+                    if (shownFuel < 0) fuelColor = Color.FromArgb(132, 136, 150);
+                    else if (shownFuel <= 15) fuelColor = Color.FromArgb(248, 90, 90);
+                    else if (shownFuel <= 30) fuelColor = Color.FromArgb(251, 191, 36);
+                    Color boostColor = Color.FromArgb(132, 136, 150);
+                    if (shownBoost == 2) boostColor = Color.FromArgb(96, 222, 250);
+                    else if (shownBoost == 1) boostColor = Color.FromArgb(78, 178, 210);
+                    DrawSmallStatusIcon(g, s, "engine", iconStart + iconD * 0.5f, iconCy, iconD, engColor);
+                    DrawSmallStatusIcon(g, s, "fuel", iconStart + iconD * 1.5f + iconGap, iconCy, iconD, fuelColor);
+                    DrawSmallStatusIcon(g, s, "turbo", iconStart + iconD * 2.5f + iconGap * 2f, iconCy, iconD, boostColor);
                 }
                 string sub;
                 if (kind == "air")
@@ -1480,6 +1649,52 @@ public class SpectreTelemetry
                     g.DrawString(sub, smallFont, mutedBrush, new RectangleF(textX, 34f * s, textW, 22f * s), sfLeft);
                 }
                 DrawHudIcon(g, s, kind, Width - tileW / 2f, Height / 2f, panel, teal);
+                using (var border = new Pen(Color.FromArgb(80, 80, 90), Math.Max(1f, 1.15f * s)))
+                {
+                    border.Alignment = PenAlignment.Inset;
+                    using (var bp = RoundedPath(new Rectangle(0, 0, Width, Height), Math.Max(6, (int)Math.Round(10f * s))))
+                    {
+                        g.DrawPath(border, bp);
+                    }
+                }
+            }
+        }
+
+        void DrawSmallStatusIcon(Graphics g, float s, string kind, float cx, float cy, float d, Color color)
+        {
+            using (var pen = new Pen(color, Math.Max(1f, 1.55f * s)))
+            using (var br = new SolidBrush(color))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                pen.LineJoin = LineJoin.Round;
+                float r = d / 2f;
+                g.DrawEllipse(pen, cx - r, cy - r, d, d);
+                if (kind == "engine")
+                {
+                    g.FillRectangle(br, cx - 3.2f * s, cy - 2f * s, 5.4f * s, 4.4f * s);
+                    g.FillRectangle(br, cx - 1.8f * s, cy - 3.4f * s, 2.2f * s, 1.5f * s);
+                    g.FillRectangle(br, cx + 2.2f * s, cy - 1.1f * s, 1.7f * s, 2f * s);
+                }
+                else if (kind == "fuel")
+                {
+                    g.FillRectangle(br, cx - 2.6f * s, cy - 2.8f * s, 4f * s, 5.8f * s);
+                    g.FillRectangle(br, cx - 1.7f * s, cy - 4f * s, 2.2f * s, 1.2f * s);
+                    g.DrawLine(pen, cx + 1.4f * s, cy - 1f * s, cx + 3.3f * s, cy - 1f * s);
+                    g.DrawLine(pen, cx + 3.3f * s, cy - 1f * s, cx + 3.3f * s, cy + 2.8f * s);
+                }
+                else
+                {
+                    for (int i = 0; i < 2; i++)
+                    {
+                        float oy = cy - 2f * s + i * 3.2f * s;
+                        g.DrawLines(pen, new PointF[] {
+                            new PointF(cx - 3f * s, oy + 2.3f * s),
+                            new PointF(cx, oy),
+                            new PointF(cx + 3f * s, oy + 2.3f * s)
+                        });
+                    }
+                }
             }
         }
 
@@ -1549,15 +1764,28 @@ public class SpectreTelemetry
                     }
                     else
                     {
-                        float wr = 5f * s;
-                        g.DrawEllipse(pen, cx - 12f * s - wr, cy + 4f * s - wr, wr * 2f, wr * 2f);
-                        g.DrawEllipse(pen, cx + 12f * s - wr, cy + 4f * s - wr, wr * 2f, wr * 2f);
-                        g.DrawLine(pen, cx - 12f * s, cy + 4f * s, cx - 4f * s, cy - 2f * s);
-                        g.DrawLine(pen, cx - 4f * s, cy - 2f * s, cx + 5f * s, cy - 2f * s);
-                        g.DrawLine(pen, cx + 5f * s, cy - 2f * s, cx + 12f * s, cy + 4f * s);
-                        g.DrawLine(pen, cx - 4f * s, cy - 2f * s, cx - 8f * s, cy - 2f * s);
-                        g.DrawLine(pen, cx + 2f * s, cy - 2f * s, cx + 5f * s, cy - 9f * s);
-                        g.DrawLine(pen, cx + 5f * s, cy - 9f * s, cx + 11f * s, cy - 9f * s);
+                        float wr = 5.1f * s;
+                        g.DrawEllipse(pen, cx - 12f * s - wr, cy + 5f * s - wr, wr * 2f, wr * 2f);
+                        g.DrawEllipse(pen, cx + 12f * s - wr, cy + 5f * s - wr, wr * 2f, wr * 2f);
+                        float hr = 1.7f * s;
+                        g.FillEllipse(tileBrush, cx - 12f * s - hr, cy + 5f * s - hr, hr * 2f, hr * 2f);
+                        g.FillEllipse(tileBrush, cx + 12f * s - hr, cy + 5f * s - hr, hr * 2f, hr * 2f);
+                        PointF[] body = {
+                            new PointF(cx - 9f * s, cy + 2f * s), new PointF(cx - 6f * s, cy - 3f * s),
+                            new PointF(cx - 1f * s, cy - 4.5f * s), new PointF(cx + 5f * s, cy - 2f * s),
+                            new PointF(cx + 8f * s, cy + 1f * s), new PointF(cx + 4f * s, cy + 4f * s),
+                            new PointF(cx - 3f * s, cy + 4f * s)
+                        };
+                        g.FillPolygon(inkBrush, body);
+                        PointF[] screen = {
+                            new PointF(cx + 4.5f * s, cy - 1.8f * s), new PointF(cx + 9.5f * s, cy - 4f * s),
+                            new PointF(cx + 8f * s, cy - 0.4f * s)
+                        };
+                        g.FillPolygon(tileBrush, screen);
+                        g.DrawLine(pen, cx + 6f * s, cy - 1.5f * s, cx + 12f * s, cy + 5f * s);
+                        g.DrawLine(pen, cx + 3.5f * s, cy - 6.5f * s, cx + 10f * s, cy - 6.5f * s);
+                        g.DrawLine(pen, cx + 5.5f * s, cy - 2f * s, cx + 4.5f * s, cy - 6.5f * s);
+                        g.DrawLine(pen, cx - 11f * s, cy + 0.5f * s, cx - 7f * s, cy + 0.5f * s);
                     }
                 }
             }
