@@ -1,9 +1,11 @@
--- Spectre Menu v2: expanded single-player menu for LarpCity / VODKA (VISE).
+-- Spectre Menu v3: single-player menu in the GTA VI UI kit look (LarpCity / VODKA).
 -- Loaded by VISE from <runner>\scripts\spectre_menu.luau.
--- HOME opens/closes. LEFT/RIGHT change page. Hotkeys are listed in the panel.
--- Native calls run only inside vise.on_tick. UI runs only in vise.ui.on_hud.
+-- HOME or LB + RB + R3 opens/closes; the UI kit drives keyboard and controller navigation.
+-- Native calls run only inside vise.on_tick; the UI kit draws its screens from the same tick.
 
+local UI = require("ui_kit")
 local MENU_KEY = "HOME"
+local MENU_PAD_COMBO = { "LB", "RB", "R3" }
 local CASH_CAP = 999999999
 local WALLET = 0x96F2DE61 -- PATHSET_PLAYER_CURRENCY
 local BANK = 0x545AA73A -- PATHSET_PLAYER_CURRENCY_BANK
@@ -25,23 +27,6 @@ local REVEAL_COLS = math.floor((REVEAL_X1 - REVEAL_X0) / REVEAL_STEP + 0.5) + 1
 local REVEAL_ROWS = math.floor((REVEAL_Y1 - REVEAL_Y0) / REVEAL_STEP + 0.5) + 1
 local REVEAL_TOTAL = REVEAL_COLS * REVEAL_ROWS
 
-local PAGES = { "PLAYER", "SOLDI", "VEICOLO", "MONDO", "AUTO" }
-local AUTO_PAGE = #PAGES
-local MENU_BLOCKED_ACTIONS = {}
-do
-    local action_names = {
-        "INPUT_LOOK_LR", "INPUT_LOOK_UD", "INPUT_LOOK_UP_ONLY", "INPUT_LOOK_DOWN_ONLY",
-        "INPUT_LOOK_LEFT_ONLY", "INPUT_LOOK_RIGHT_ONLY", "INPUT_ATTACK", "INPUT_AIM",
-        "INPUT_MELEE_ATTACK_LIGHT", "INPUT_MELEE_ATTACK_HEAVY",
-        "INPUT_MOVE_LR", "INPUT_MOVE_UD", "INPUT_MOVE_UP_ONLY", "INPUT_MOVE_DOWN_ONLY",
-        "INPUT_MOVE_LEFT_ONLY", "INPUT_MOVE_RIGHT_ONLY", "INPUT_SPRINT", "INPUT_JUMP",
-        "INPUT_DUCK", "INPUT_ENTER", "INPUT_RELOAD",
-        "INPUT_VEH_MOVE_LR", "INPUT_VEH_MOVE_UD", "INPUT_VEH_ACCELERATE", "INPUT_VEH_BRAKE",
-    }
-    for _, name in ipairs(action_names) do
-        MENU_BLOCKED_ACTIONS[#MENU_BLOCKED_ACTIONS + 1] = vise.joaat(name)
-    end
-end
 local WEATHER = {
     { label = "Extra Sunny", key = "EXTRASUNNY" },
     { label = "Clear", key = "CLEAR" },
@@ -277,18 +262,6 @@ local function detect_cash_support()
 end
 
 local menu_open = false
-local page = 1
-local selected_row = 1
-local car_category = 1
-local car_index = 1
-local car_scroll = 0
-local pending_tab = 0
-local pending_row = 0
-local pending_row_page = 0
-local pending_cat = 0
-local pending_car = 0
-local pending_spawn = false
-local car_font: number? = nil
 
 local god = false
 local infinite_ammo = false
@@ -296,6 +269,9 @@ local never_wanted = false
 local slow_mo = false
 local infinite_stamina = false
 local infinite_focus = false
+local fast_run = false
+local invisible = false
+local clock_paused = false
 local reveal_active = false
 local reveal_done = false
 local reveal_failed = false
@@ -309,9 +285,13 @@ local applied_wanted = false
 local applied_slowmo = false
 local applied_stamina = false
 local applied_focus = false
+local applied_fast_run = false
+local applied_invisible = false
+local applied_clock_paused = false
 local inf_stamina_ped = nil
 local focus_timer = 0.0
 local STAMINA_CONFIG_INFINITE = 540
+local FAST_RUN_RATE = 1.6
 
 local dirty = true
 local ticks = 0
@@ -322,6 +302,7 @@ local bank_balance = -1
 local stash_balance = -1
 local in_vehicle = false
 local clock_text = "--:--"
+local clock_hour = 12
 local weather_label = "Dynamic"
 local weather_index = #WEATHER
 
@@ -967,6 +948,27 @@ local function apply_now(ped)
         end
     end
 
+    if fast_run or applied_fast_run then
+        local ok = pcall(vise.native.call, "PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", ped, fast_run and FAST_RUN_RATE or 1.0)
+        if ok then
+            applied_fast_run = fast_run
+        end
+    end
+
+    if invisible or applied_invisible then
+        local ok = pcall(vise.native.call, "ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, not invisible)
+        if ok then
+            applied_invisible = invisible
+        end
+    end
+
+    if clock_paused ~= applied_clock_paused then
+        local ok = pcall(vise.native.call, "CLOCK::PAUSE_CLOCK", "b->", clock_paused)
+        if ok then
+            applied_clock_paused = clock_paused
+        end
+    end
+
     apply_infinite_stamina(ped)
     apply_infinite_focus(ped)
 
@@ -1166,7 +1168,22 @@ local function read_clock()
     local ok_h, hours = pcall(vise.native.call, "CLOCK::GET_CLOCK_HOURS", "->i32")
     local ok_m, minutes = pcall(vise.native.call, "CLOCK::GET_CLOCK_MINUTES", "->i32")
     if ok_h and ok_m and type(hours) == "number" and type(minutes) == "number" then
+        clock_hour = math.floor(hours) % 24
         clock_text = string.format("%02d:%02d", hours, minutes)
+    end
+end
+
+local function set_clock_hour(hour: number)
+    local h = math.floor(math.clamp(hour + 0.5, 0, 23)) % 24
+    local ok_m, minutes = pcall(vise.native.call, "CLOCK::GET_CLOCK_MINUTES", "->i32")
+    local m = if ok_m and type(minutes) == "number" then math.floor(minutes) % 60 else 0
+    local ok = pcall(vise.native.call, "CLOCK::SET_CLOCK_TIME", "i32,i32,i32,b->", h, m, 0, false)
+    if ok then
+        clock_hour = h
+        clock_text = string.format("%02d:%02d", h, m)
+        set_status("Orologio: " .. clock_text)
+    else
+        set_status("Cambio ora non riuscito.")
     end
 end
 
@@ -1244,6 +1261,52 @@ local function boost_vehicle(ped)
     end
 end
 
+local function heal_player(ped)
+    local max_hp = 200
+    local ok_max, value = pcall(vise.native.call, "PED::GET_PED_MAX_HEALTH", "h->i32", ped)
+    if ok_max and type(value) == "number" and value > 0 then
+        max_hp = math.floor(value)
+    end
+    local zero = "0x0000000000000000"
+    local ok = pcall(vise.native.call, "ENTITY::SET_ENTITY_HEALTH", "h,i32,u64,u64,b,b->", ped, max_hp, zero, zero, false, false)
+    set_status(if ok then "Salute ripristinata." else "Cura non riuscita.")
+end
+
+local function clean_vehicle(ped)
+    local veh = get_vehicle(ped)
+    if not veh then
+        set_status("Nessun veicolo in uso.")
+        return
+    end
+    local ok = pcall(vise.native.call, "VEHICLE::SET_VEHICLE_DIRT_LEVEL", "h,f32->", veh, 0.0)
+    set_status(if ok then "Veicolo pulito." else "Pulizia non riuscita.")
+end
+
+local function straighten_vehicle(ped)
+    local veh = get_vehicle(ped)
+    if not veh then
+        set_status("Nessun veicolo in uso.")
+        return
+    end
+    local ok = pcall(vise.native.call, "VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", veh, true, 0, true)
+    set_status(if ok then "Veicolo raddrizzato." else "Raddrizzamento non riuscito.")
+end
+
+local function refill_nitro(ped)
+    local veh = get_vehicle(ped)
+    if not veh then
+        set_status("Nessun veicolo in uso.")
+        return
+    end
+    local ok_has, has = pcall(vise.native.call, "VEHICLE::_HAS_NITROUS", "h->b", veh)
+    if not ok_has or has ~= true then
+        set_status("Questo veicolo non ha il nitro.")
+        return
+    end
+    local ok = pcall(vise.native.call, "VEHICLE::_SET_NITROUS_LEVEL", "h,f32->", veh, 1.0)
+    set_status(if ok then "Nitro ricaricato." else "Ricarica nitro non riuscita.")
+end
+
 local function request_spawn_model(model: string, loading: string, done: string)
     if spawn_state ~= nil then
         set_status("Veicolo gia in arrivo...")
@@ -1264,61 +1327,6 @@ end
 
 local function release_spawn_model(model: string)
     pcall(vise.native.call, "STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", model)
-end
-
-local function get_current_car()
-    local category = CAR_CATEGORIES[car_category]
-    if not category then
-        return nil, 0
-    end
-    local total = #category.cars
-    if total <= 0 then
-        return nil, 0
-    end
-    local index = car_index
-    if index < 1 then
-        index = 1
-    elseif index > total then
-        index = total
-    end
-    return category.cars[index], total
-end
-
-local function spawn_selected_car()
-    local car = get_current_car()
-    if not car then
-        set_status("Nessuna auto selezionata.")
-        return
-    end
-    request_spawn_model(car.hash, "Caricamento " .. car.name .. "...", "Veicolo creato: " .. car.name .. ".")
-end
-
-local function clamp_car_scroll()
-    local _, total = get_current_car()
-    if total <= 0 then
-        car_scroll = 0
-        return
-    end
-    if car_index < 1 then
-        car_index = 1
-    elseif car_index > total then
-        car_index = total
-    end
-    local max_scroll = total - CAR_VISIBLE_ROWS
-    if max_scroll < 0 then
-        max_scroll = 0
-    end
-    if car_scroll > max_scroll then
-        car_scroll = max_scroll
-    end
-    if car_index <= car_scroll then
-        car_scroll = car_index - 1
-    elseif car_index > car_scroll + CAR_VISIBLE_ROWS then
-        car_scroll = car_index - CAR_VISIBLE_ROWS
-    end
-    if car_scroll < 0 then
-        car_scroll = 0
-    end
 end
 
 local function remove_vehicle_trackers(veh)
@@ -1515,158 +1523,279 @@ local function tick_spawn(ped, dt: number)
     end
 end
 
-local function row_count_for_page(p: number): number
-    if p == 1 then
-        return 6
-    elseif p == 2 then
-        return 3
-    elseif p == 3 then
-        return 3
-    elseif p == 4 then
-        return 4
+-- ===== GTA VI UI kit screen =====
+
+local status_rows = {}
+local wallet_row, bank_row, stash_row
+local vehicle_row, reveal_row, time_row
+
+local function status_row()
+    local row = UI.info("Stato", status, { id = "status" })
+    status_rows[#status_rows + 1] = row
+    return row
+end
+
+local function refresh_dynamic_rows()
+    if wallet_row then wallet_row.text = balance_text(wallet_balance) end
+    if bank_row then bank_row.text = balance_text(bank_balance) end
+    if stash_row then stash_row.text = balance_text(stash_balance) end
+    if vehicle_row then vehicle_row.text = if in_vehicle then "in uso" else "nessuno" end
+    if reveal_row then reveal_row.label = reveal_progress_text() end
+    for _, row in ipairs(status_rows) do
+        row.text = status
     end
-    return 0
 end
 
-local function change_page(next_page: number)
-    page = next_page
-    if page < 1 then
-        page = #PAGES
-    elseif page > #PAGES then
-        page = 1
+local function spawn_car(car)
+    request_spawn_model(car.hash, "Caricamento " .. car.name .. "...", "Veicolo creato: " .. car.name .. ".")
+end
+
+local category_menus = {}
+for ci, category in ipairs(CAR_CATEGORIES) do
+    local rows = {}
+    for _, car in ipairs(category.cars) do
+        local chosen = car
+        rows[#rows + 1] = UI.action(chosen.make .. " " .. chosen.name, function()
+            spawn_car(chosen)
+        end, { desc = "Spawn davanti al personaggio" })
     end
-    if page ~= AUTO_PAGE then
-        selected_row = 1
+    category_menus[ci] = UI.menu(category.label, rows, { footer = "SPECTRE - " .. #category.cars .. " modelli" })
+end
+
+local weather_options = {}
+for _, preset in ipairs(WEATHER) do
+    weather_options[#weather_options + 1] = preset.label
+end
+
+local page_ref = nil
+
+local function quick_heal()
+    local ped = get_ped()
+    if ped then
+        heal_player(ped)
+    else
+        set_status("Giocatore non disponibile.")
     end
-    status = "Pagina: " .. PAGES[page]
 end
 
-local function change_category(delta: number)
-    car_category += delta
-    if car_category < 1 then
-        car_category = #CAR_CATEGORIES
-    elseif car_category > #CAR_CATEGORIES then
-        car_category = 1
+local function toggle_row(label, value, on_change, desc)
+    return UI.toggle(label, value, on_change, { desc = desc })
+end
+
+wallet_row = UI.info("Portafoglio", balance_text(wallet_balance), { id = "wallet" })
+bank_row = UI.info("Banca (BuckMe)", balance_text(bank_balance), { id = "bank" })
+stash_row = UI.info("Cassa", balance_text(stash_balance), { id = "stash" })
+
+local player_tab = {
+    UI.action("Comandi rapidi", nil, { detail = { title = "COMANDI", body =
+        "Apri: **HOME** oppure {LB} + {RB} + {R3}.\n\n" ..
+        "Muovi: {DPAD} / frecce\nSeleziona: {A} / Invio\nCambia scheda: {LB} / {RB}\nChiudi: {B} / Backspace\nCura rapida: {Y} / F"
+    } }),
+    UI.header("PROTEZIONE"),
+    toggle_row("God mode", god, function(on)
+        god = on
+        dirty = true
+        set_status("God mode " .. (if on then "ON" else "OFF"))
+    end, "Il personaggio non subisce danni."),
+    toggle_row("Munizioni infinite", infinite_ammo, function(on)
+        infinite_ammo = on
+        dirty = true
+        set_status("Munizioni infinite " .. (if on then "ON" else "OFF"))
+    end, "Non consumi colpi con le armi."),
+    toggle_row("Mai ricercato", never_wanted, function(on)
+        never_wanted = on
+        dirty = true
+        set_status("Mai ricercato " .. (if on then "ON" else "OFF"))
+    end, "Azzera e blocca il livello di ricerca."),
+    UI.action("Salute al massimo", function()
+        quick_heal()
+    end, { desc = "Riporta la salute al valore massimo." }),
+    UI.header("MOVIMENTO"),
+    toggle_row("Stamina infinita", infinite_stamina, function(on)
+        infinite_stamina = on
+        dirty = true
+        set_status("Stamina infinita " .. (if on then "ON" else "OFF"))
+    end, "Non ti stanchi mai."),
+    toggle_row("Concentrazione infinita", infinite_focus, function(on)
+        infinite_focus = on
+        focus_timer = 0.0
+        dirty = true
+        set_status("Concentrazione infinita " .. (if on then "ON" else "OFF"))
+    end, "Mantiene piena l'abilita speciale."),
+    toggle_row("Corsa rapida", fast_run, function(on)
+        fast_run = on
+        dirty = true
+        set_status("Corsa rapida " .. (if on then "ON" else "OFF"))
+    end, "Velocita di movimento a piedi a 1.6x."),
+    toggle_row("Invisibilita", invisible, function(on)
+        invisible = on
+        dirty = true
+        set_status("Invisibilita " .. (if on then "ON" else "OFF"))
+    end, "Rende il personaggio invisibile finche e attivo."),
+    UI.header("TEMPO"),
+    toggle_row("Tempo rallentato", slow_mo, function(on)
+        slow_mo = on
+        dirty = true
+        set_status("Tempo rallentato " .. (if on then "ON" else "OFF"))
+    end, "Rallenta il gioco a 0.25x."),
+    status_row(),
+}
+
+local money_tab = {
+    UI.header("SALDI"),
+    wallet_row,
+    bank_row,
+    stash_row,
+    UI.header("RICARICA"),
+    UI.action("+ $10.000", function() give_cash(10000) end, { desc = "Accredita $10.000 sulla banca." }),
+    UI.action("+ $100.000", function() give_cash(100000) end, { desc = "Accredita $100.000 sulla banca." }),
+    UI.action("+ $1.000.000", function() give_cash(1000000) end, { desc = "Accredita $1.000.000 sulla banca." }),
+    status_row(),
+}
+
+vehicle_row = UI.info("Veicolo", if in_vehicle then "in uso" else "nessuno", { id = "vehicle" })
+local vehicle_tab = {
+    UI.header("RIPARAZIONE"),
+    UI.action("Ripara veicolo", function()
+        local ped = get_ped()
+        if ped then repair_vehicle(ped) else set_status("Giocatore non disponibile.") end
+    end, { desc = "Ripara carrozzeria, motore e pneumatici." }),
+    UI.action("Pulisci veicolo", function()
+        local ped = get_ped()
+        if ped then clean_vehicle(ped) else set_status("Giocatore non disponibile.") end
+    end, { desc = "Azzera lo sporco e riporta la vernice pulita." }),
+    UI.action("Raddrizza veicolo", function()
+        local ped = get_ped()
+        if ped then straighten_vehicle(ped) else set_status("Giocatore non disponibile.") end
+    end, { desc = "Rimette il veicolo dritto sulle ruote." }),
+    UI.header("POTENZA"),
+    UI.action("Boost (+45 m/s)", function()
+        local ped = get_ped()
+        if ped then boost_vehicle(ped) else set_status("Giocatore non disponibile.") end
+    end, { desc = "Scatto immediato in avanti." }),
+    UI.action("Nitro pieno", function()
+        local ped = get_ped()
+        if ped then refill_nitro(ped) else set_status("Giocatore non disponibile.") end
+    end, { desc = "Ricarica al massimo il nitro, se il veicolo ce l'ha." }),
+    UI.action("Crea berlina davanti", function()
+        request_spawn()
+    end, { desc = "Fa comparire una berlina davanti a te." }),
+    vehicle_row,
+    status_row(),
+}
+
+time_row = UI.slider("Ora del giorno", { id = "clock_hour", min = 0, max = 23, step = 1, value = clock_hour }, function(value)
+    set_clock_hour(value)
+end)
+
+local weather_choice = UI.choice("Meteo", weather_options, weather_index, function(_text, idx)
+    weather_index = idx
+    apply_weather(idx)
+end, { desc = "Scegli il meteo con sinistra/destra." })
+
+reveal_row = UI.action(reveal_progress_text(), function()
+    start_reveal_map()
+end, { id = "reveal", desc = "Toglie l'offuscamento dalla mappa." })
+
+local world_tab = {
+    UI.header("AMBIENTE"),
+    weather_choice,
+    time_row,
+    toggle_row("Blocca orologio", clock_paused, function(on)
+        clock_paused = on
+        dirty = true
+        set_status("Orologio " .. (if on then "bloccato" else "sbloccato"))
+    end, "Congela l'orario del gioco."),
+    UI.header("VIAGGI"),
+    reveal_row,
+    UI.action("Teletrasporto al waypoint", function()
+        local ped = get_ped()
+        if ped then teleport_to_waypoint(ped) else set_status("Giocatore non disponibile.") end
+    end, { desc = "Ti porta al waypoint impostato sulla mappa." }),
+    status_row(),
+}
+
+local auto_tab = {
+    UI.header("CATALOGO"),
+}
+for ci, category in ipairs(CAR_CATEGORIES) do
+    local menu_for_category = category_menus[ci]
+    auto_tab[#auto_tab + 1] = UI.action(category.label, function()
+        if menu_for_category ~= nil then
+            menu_for_category:open()
+        end
+    end, { desc = #category.cars .. " modelli disponibili - apri la lista" })
+end
+auto_tab[#auto_tab + 1] = UI.header("INFORMAZIONI")
+auto_tab[#auto_tab + 1] = UI.info("Apertura", "HOME / LB + RB + R3")
+auto_tab[#auto_tab + 1] = status_row()
+
+page_ref = UI.page({
+    title = "Spectre",
+    tabs = {
+        { name = "Giocatore", rows = player_tab },
+        { name = "Soldi", rows = money_tab },
+        { name = "Veicolo", rows = vehicle_tab },
+        { name = "Mondo", rows = world_tab },
+        { name = "Auto", rows = auto_tab },
+    },
+    hints = { { "extra", "Cura rapida" } },
+    on_open = function()
+        read_clock()
+        refresh_balances()
+        local ped = get_ped()
+        in_vehicle = ped ~= nil and get_vehicle(ped) ~= nil
+        if time_row ~= nil then
+            time_row.value = clock_hour
+        end
+        refresh_dynamic_rows()
+    end,
+    on_key = function(_p, action)
+        if action == "extra" then
+            quick_heal()
+            refresh_dynamic_rows()
+        end
+    end,
+})
+
+local function find_rows(id: string)
+    local found = {}
+    for _, tab in ipairs(page_ref.tabs) do
+        local list = tab.list
+        if list ~= nil then
+            for _, row in ipairs(list.rows) do
+                if row.id == id then
+                    found[#found + 1] = row
+                end
+            end
+        end
     end
-    car_index, car_scroll = 1, 0
-    status = "Categoria: " .. CAR_CATEGORIES[car_category].label
+    return found
 end
 
-local function get_panel_rect(p: number): (number, number, number, number)
-    if p == AUTO_PAGE then
-        return 30, 46, 860, 606
-    end
-    return 30, 110, 560, 360
-end
+wallet_row = find_rows("wallet")[1]
+bank_row = find_rows("bank")[1]
+stash_row = find_rows("stash")[1]
+vehicle_row = find_rows("vehicle")[1]
+reveal_row = find_rows("reveal")[1]
+time_row = find_rows("clock_hour")[1]
+status_rows = find_rows("status")
 
-local function auto_category_buttons(): (number, number, number, number, number, number, number, number)
-    local x, y, w, h = get_panel_rect(AUTO_PAGE)
-    return x + w - 120, y + 92, 40, 24, x + w - 74, y + 92, 40, 24
-end
-
-local function auto_spawn_button(): (number, number, number, number)
-    local x, y, w, h = get_panel_rect(AUTO_PAGE)
-    local px = x + 538
-    local list_y = y + 132
-    local pw = x + w - 16 - px
-    local img_y = list_y + 8
-    local img_w = pw - 8
-    local img_h = math.floor(img_w / 2)
-    local text_y = img_y + img_h + 14
-    return px + 12, text_y + 94, pw - 24, 24
-end
-
-local AUTO_ROW_H = 48
-local AUTO_LIST_W = 504
-
-local function auto_list_layout(): (number, number, number, number)
-    local x, y, w, h = get_panel_rect(AUTO_PAGE)
-    return x + 16, y + 132, AUTO_LIST_W, AUTO_ROW_H
-end
-
-local function move_row(delta: number)
-    local count = row_count_for_page(page)
-    if count <= 0 then
+local function toggle_menu()
+    if page_ref == nil then
         return
     end
-    selected_row += delta
-    if selected_row < 1 then
-        selected_row = count
-    elseif selected_row > count then
-        selected_row = 1
+    if UI.is_open(page_ref) then
+        UI.close_all()
+    else
+        page_ref:open()
     end
 end
 
-local function activate_row(p: number, row: number, ped)
-    if p == 1 then
-        if row == 1 then
-            god = not god
-            dirty = true
-            set_status("God mode " .. (god and "ON" or "OFF"))
-        elseif row == 2 then
-            infinite_ammo = not infinite_ammo
-            dirty = true
-            set_status("Munizioni infinite " .. (infinite_ammo and "ON" or "OFF"))
-        elseif row == 3 then
-            never_wanted = not never_wanted
-            dirty = true
-            set_status("Mai ricercato " .. (never_wanted and "ON" or "OFF"))
-        elseif row == 4 then
-            slow_mo = not slow_mo
-            dirty = true
-            set_status("Tempo rallentato " .. (slow_mo and "ON" or "OFF"))
-        elseif row == 5 then
-            infinite_stamina = not infinite_stamina
-            dirty = true
-            set_status("Stamina infinita " .. (infinite_stamina and "ON" or "OFF"))
-        elseif row == 6 then
-            infinite_focus = not infinite_focus
-            focus_timer = 0.0
-            dirty = true
-            set_status("Concentrazione infinita " .. (infinite_focus and "ON" or "OFF"))
-        end
-    elseif p == 2 then
-        if row == 1 then
-            give_cash(10000)
-        elseif row == 2 then
-            give_cash(100000)
-        elseif row == 3 then
-            give_cash(1000000)
-        end
-    elseif p == 3 then
-        if row == 1 then
-            if ped then
-                repair_vehicle(ped)
-            else
-                set_status("Giocatore non disponibile.")
-            end
-        elseif row == 2 then
-            if ped then
-                boost_vehicle(ped)
-            else
-                set_status("Giocatore non disponibile.")
-            end
-        elseif row == 3 then
-            request_spawn()
-        end
-    elseif p == 4 then
-        if row == 1 then
-            cycle_weather()
-        elseif row == 2 then
-            advance_clock()
-        elseif row == 3 then
-            if ped then
-                teleport_to_waypoint(ped)
-            else
-                set_status("Giocatore non disponibile.")
-            end
-        elseif row == 4 then
-            start_reveal_map()
-        end
-    end
-end
+UI.open_with(toggle_menu, { key = MENU_KEY, pad = MENU_PAD_COMBO })
 
 vise.on_tick(function(dt: number)
+    UI.tick(dt)
     if not vise.native.available() then
         return
     end
@@ -1674,127 +1803,16 @@ vise.on_tick(function(dt: number)
     detect_cash_support()
     tick_reveal_map()
 
-    if car_font == nil and vise.ui.available() and type(vise.ui.load_font) == "function" then
-        local ok_font, font = pcall(vise.ui.load_font, "spectre_cars/Roboto-Regular.ttf", 40)
-        if ok_font and type(font) == "number" then
-            car_font = font
-        end
-    end
-
-    if vise.input.just_pressed(MENU_KEY) then
-        menu_open = not menu_open
-        pending_tab, pending_row, pending_row_page = 0, 0, 0
-        pending_cat, pending_car, pending_spawn = 0, 0, false
-        if menu_open then
-            ticks = 0
-            refresh_balances()
-            read_clock()
-        end
-        set_status(menu_open and "Menu aperto." or "Menu chiuso.")
+    local was_open = menu_open
+    menu_open = page_ref ~= nil and UI.is_open(page_ref)
+    if menu_open and not was_open then
+        read_clock()
+        refresh_balances()
     end
 
     local ped = get_ped()
 
     tick_speed_hud(dt, ped)
-
-    if menu_open then
-        for _, action_hash in ipairs(MENU_BLOCKED_ACTIONS) do
-            pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action_hash, true)
-        end
-
-        if pending_tab > 0 then
-            local target = pending_tab
-            pending_tab = 0
-            change_page(target)
-        end
-        if pending_cat ~= 0 then
-            local delta = pending_cat
-            pending_cat = 0
-            change_category(delta)
-        end
-        if pending_car > 0 then
-            local idx = pending_car
-            pending_car = 0
-            if page == AUTO_PAGE then
-                car_index = idx
-                clamp_car_scroll()
-                spawn_selected_car()
-            end
-        end
-        if pending_spawn then
-            pending_spawn = false
-            if page == AUTO_PAGE then
-                spawn_selected_car()
-            end
-        end
-        if pending_row > 0 then
-            local r = pending_row
-            local p = pending_row_page
-            pending_row, pending_row_page = 0, 0
-            if page == p and p ~= AUTO_PAGE then
-                selected_row = r
-                activate_row(p, r, ped)
-            end
-        end
-
-        if page == AUTO_PAGE then
-            if vise.input.just_pressed("LEFT") then
-                change_category(-1)
-            end
-            if vise.input.just_pressed("RIGHT") then
-                change_category(1)
-            end
-            if vise.input.just_pressed("UP") then
-                local total = #CAR_CATEGORIES[car_category].cars
-                car_index -= 1
-                if car_index < 1 then
-                    car_index = total
-                end
-                clamp_car_scroll()
-                local car = get_current_car()
-                if car then
-                    status = car.make .. " " .. car.name .. " (" .. car_index .. "/" .. total .. ")"
-                end
-            end
-            if vise.input.just_pressed("DOWN") then
-                local total = #CAR_CATEGORIES[car_category].cars
-                car_index += 1
-                if car_index > total then
-                    car_index = 1
-                end
-                clamp_car_scroll()
-                local car = get_current_car()
-                if car then
-                    status = car.make .. " " .. car.name .. " (" .. car_index .. "/" .. total .. ")"
-                end
-            end
-            if vise.input.just_pressed("ENTER") or vise.input.just_pressed("RETURN") then
-                spawn_selected_car()
-            end
-        else
-            if vise.input.just_pressed("LEFT") then
-                change_page(page - 1)
-            end
-            if vise.input.just_pressed("RIGHT") then
-                change_page(page + 1)
-            end
-            if vise.input.just_pressed("UP") then
-                move_row(-1)
-            end
-            if vise.input.just_pressed("DOWN") then
-                move_row(1)
-            end
-            if vise.input.just_pressed("ENTER") or vise.input.just_pressed("RETURN") then
-                activate_row(page, selected_row, ped)
-            end
-        end
-        if vise.input.just_pressed("Q") then
-            change_page(page - 1)
-        end
-        if vise.input.just_pressed("E") then
-            change_page(page + 1)
-        end
-    end
 
     if not ped then
         return
@@ -1803,6 +1821,16 @@ vise.on_tick(function(dt: number)
     ticks = ticks + 1
     if menu_open then
         in_vehicle = get_vehicle(ped) ~= nil
+        if ticks % 30 == 0 then
+            read_clock()
+            if time_row ~= nil then
+                time_row.value = clock_hour
+            end
+        end
+        if ticks % 60 == 0 then
+            refresh_balances()
+        end
+        refresh_dynamic_rows()
     end
     if dirty or ticks % 30 == 0 then
         apply_now(ped)
@@ -1818,287 +1846,13 @@ vise.on_tick(function(dt: number)
     end
     tick_spawn(ped, dt)
     tick_tracker_cleanup(dt)
-
-    if menu_open then
-        if ticks % 30 == 0 then
-            read_clock()
-        end
-        if ticks % 60 == 0 then
-            refresh_balances()
-        end
-    end
-end)
-
-vise.ui.on_hud(function()
-    if not menu_open or not vise.ui.available() then
-        return
-    end
-
-    local is_auto = page == AUTO_PAGE
-    local x, y, w, h = get_panel_rect(page)
-    local tx = x + 16
-
-    local line_h = 16.0
-    if type(vise.ui.measure_text) == "function" then
-        local ok_m, mw, mh = pcall(vise.ui.measure_text, "Mg")
-        if ok_m and type(mh) == "number" and mh > 0 then
-            line_h = mh
-        end
-    end
-    local spacing_y = 6.0
-    local btn_h = line_h + 8.0
-
-    local win_title = if is_auto then "##spectre_menu_auto" else "##spectre_menu_main"
-    local win_w = if is_auto then 536.0 else 560.0
-    local win_h = if is_auto then 606.0 else 360.0
-
-    vise.ui.push_color("text", 0.95, 0.93, 1.0, 1.0)
-    vise.ui.push_color("button", 0.16, 0.10, 0.24, 0.95)
-    vise.ui.push_color("button_hover", 0.45, 0.18, 0.44, 0.98)
-    vise.ui.push_color("border", 0.55, 0.22, 0.50, 0.90)
-    vise.ui.window(win_title, function()
-        vise.ui.push_color("text", 1.0, 1.0, 1.0, 1.0)
-        vise.ui.text("SPECTRE MENU")
-        vise.ui.pop_color(1)
-        vise.ui.push_color("text", 0.78, 0.76, 0.86, 1.0)
-        vise.ui.text("Solo single-player - HOME chiude")
-        vise.ui.pop_color(1)
-
-        for i = 1, #PAGES do
-            if i > 1 then
-                vise.ui.same_line()
-            end
-            if i == page then
-                vise.ui.push_color("button", 0.38, 0.16, 0.42, 1.0)
-                vise.ui.push_color("text", 1.0, 0.84, 0.35, 1.0)
-                if vise.ui.button(PAGES[i]) then
-                    pending_tab = i
-                end
-                vise.ui.pop_color(2)
-            else
-                if vise.ui.button(PAGES[i]) then
-                    pending_tab = i
-                end
-            end
-        end
-
-        local row_count = row_count_for_page(page)
-        local selected = selected_row
-        if selected < 1 or selected > row_count then
-            selected = 1
-        end
-
-        if is_auto then
-            local category = CAR_CATEGORIES[car_category]
-            local total = if category then #category.cars else 0
-            if category and total > 0 then
-                vise.ui.push_color("text", 0.98, 0.84, 0.36, 1.0)
-                vise.ui.text("CATEGORIA: " .. category.label .. "  (" .. car_category .. "/" .. #CAR_CATEGORIES .. ")")
-                vise.ui.pop_color(1)
-                vise.ui.same_line()
-                if vise.ui.button("<") then
-                    pending_cat = -1
-                end
-                vise.ui.same_line()
-                if vise.ui.button(">") then
-                    pending_cat = 1
-                end
-
-                -- Invisible 40px-font buttons give each car row a 48px-tall clickable area;
-                -- names, makers and photos are painted on the foreground HUD at the same rows.
-                local font_pushed = false
-                if car_font ~= nil then
-                    local ok_push, pushed = pcall(vise.ui.push_font, car_font)
-                    font_pushed = ok_push and pushed == true
-                end
-                vise.ui.push_color("text", 0.0, 0.0, 0.0, 0.0)
-                local row_label = string.rep("M", 32)
-                for slot = 1, CAR_VISIBLE_ROWS do
-                    local idx = car_scroll + slot
-                    if category.cars[idx] then
-                        if vise.ui.button(row_label .. "##car_" .. slot) then
-                            pending_car = idx
-                        end
-                    else
-                        vise.ui.text(" ")
-                    end
-                end
-                vise.ui.pop_color(1)
-                if font_pushed then
-                    pcall(vise.ui.pop_font)
-                end
-
-                if vise.ui.button("SPAWNA AUTO (INVIO / CLICK)") then
-                    pending_spawn = true
-                end
-            else
-                vise.ui.text("Nessuna auto disponibile.")
-            end
-        elseif page == 1 then
-            local labels = {
-                "God mode: " .. (god and "ON" or "OFF"),
-                "Munizioni infinite: " .. (infinite_ammo and "ON" or "OFF"),
-                "Mai ricercato: " .. (never_wanted and "ON" or "OFF"),
-                "Tempo rallentato (0.25x): " .. (slow_mo and "ON" or "OFF"),
-                "Stamina infinita: " .. (infinite_stamina and "ON" or "OFF"),
-                "Concentrazione infinita: " .. (infinite_focus and "ON" or "OFF"),
-            }
-            for i = 1, #labels do
-                local prefix = if i == selected then "> " else "  "
-                if vise.ui.button(prefix .. labels[i]) then
-                    pending_row = i
-                    pending_row_page = page
-                end
-            end
-        elseif page == 2 then
-            local labels = { "+ $10.000 (BuckMe)", "+ $100.000 (BuckMe)", "+ $1.000.000 (BuckMe)" }
-            for i = 1, #labels do
-                local prefix = if i == selected then "> " else "  "
-                if vise.ui.button(prefix .. labels[i]) then
-                    pending_row = i
-                    pending_row_page = page
-                end
-            end
-            vise.ui.push_color("text", 0.72, 0.70, 0.82, 1.0)
-            if not cash_supported then
-                vise.ui.text("Soldi bloccati: aggiorna VISE per usarli")
-                vise.ui.text("La 0.5.0 ha un bug noto sul saldo negativo.")
-            else
-                vise.ui.text("Portafoglio: " .. balance_text(wallet_balance))
-                vise.ui.text("Banca (BuckMe): " .. balance_text(bank_balance))
-                vise.ui.text("Cassa: " .. balance_text(stash_balance))
-            end
-            vise.ui.pop_color(1)
-        elseif page == 3 then
-            local labels = { "Ripara veicolo", "Boost veicolo (+45 m/s)", "Crea berlina davanti" }
-            for i = 1, #labels do
-                local prefix = if i == selected then "> " else "  "
-                if vise.ui.button(prefix .. labels[i]) then
-                    pending_row = i
-                    pending_row_page = page
-                end
-            end
-            vise.ui.push_color("text", 0.72, 0.70, 0.82, 1.0)
-            vise.ui.text("Veicolo: " .. (in_vehicle and "in uso" or "nessuno"))
-            vise.ui.pop_color(1)
-        elseif page == 4 then
-            local labels = {
-                "Cambia meteo (ora: " .. weather_label .. ")",
-                "Ora +1 ora (ora: " .. clock_text .. ")",
-                "Teletrasporto al waypoint",
-                reveal_progress_text(),
-            }
-            for i = 1, #labels do
-                local prefix = if i == selected then "> " else "  "
-                if vise.ui.button(prefix .. labels[i]) then
-                    pending_row = i
-                    pending_row_page = page
-                end
-            end
-        end
-    end, {
-        x = x,
-        y = y,
-        w = win_w,
-        h = win_h,
-        no_title = true,
-        no_resize = true,
-        no_move = true,
-        bg = { 0.03, 0.02, 0.06, 0.92 },
-    })
-    vise.ui.pop_color(4)
-
-    -- Foreground overlays on top of the ImGui window (photos, names, footer, status).
-    vise.ui.draw_rect(x, y, 4, h, 0.95, 0.24, 0.55, 1.0, 2.0)
-    if is_auto then
-        local category = CAR_CATEGORIES[car_category]
-        local total = if category then #category.cars else 0
-        if category and total > 0 then
-            local selected_index = car_index
-            if selected_index < 1 then
-                selected_index = 1
-            elseif selected_index > total then
-                selected_index = total
-            end
-            local selected = category.cars[selected_index]
-            local content_x = x + 12.0
-            local content_y = y + 10.0
-            local rows_start_y = content_y
-                + (line_h + spacing_y)
-                + (line_h + spacing_y)
-                + (btn_h + spacing_y)
-                + (btn_h + spacing_y)
-            local row_step = 54.0
-            local row_h = 48.0
-            for slot = 1, CAR_VISIBLE_ROWS do
-                local idx = car_scroll + slot
-                local car = category.cars[idx]
-                if car then
-                    local ry = rows_start_y + (slot - 1) * row_step
-                    local is_selected = idx == selected_index
-                    if is_selected then
-                        vise.ui.draw_rect(content_x, ry, 4, row_h, 0.95, 0.24, 0.55, 1.0, 2.0)
-                    end
-                    local thumb_x = content_x + 8.0
-                    local thumb_y = ry + 3.0
-                    vise.ui.draw_rect(thumb_x - 1, thumb_y - 1, 86, 44, 0.02, 0.02, 0.04, 0.95, 4.0)
-                    vise.ui.draw_image(car.img, thumb_x, thumb_y, 84, 42, 1.0, 1.0, 1.0, 1.0)
-                    if is_selected then
-                        vise.ui.draw_text(content_x + 104.0, ry + 7.0, car.name, 1.0, 0.98, 1.0, 1.0)
-                    else
-                        vise.ui.draw_text(content_x + 104.0, ry + 7.0, car.name, 0.82, 0.80, 0.90, 1.0)
-                    end
-                    vise.ui.draw_text(content_x + 104.0, ry + 26.0, car.make, 0.62, 0.60, 0.74, 1.0)
-                end
-            end
-
-            local pvx = x + 540.0
-            local pvy = y
-            local pvw = x + w - 16.0 - pvx
-            local pvh = h
-            vise.ui.draw_rect(pvx, pvy, pvw, pvh, 0.05, 0.04, 0.10, 0.90, 8.0)
-            vise.ui.draw_rect(pvx, pvy, 4, pvh, 0.95, 0.24, 0.55, 1.0, 2.0)
-            if selected then
-                local img_x = pvx + 8.0
-                local img_y = pvy + 24.0
-                local img_w = pvw - 16.0
-                local img_h = math.floor(img_w / 2)
-                vise.ui.draw_rect(img_x - 1, img_y - 1, img_w + 2, img_h + 2, 0.02, 0.02, 0.04, 1.0, 4.0)
-                vise.ui.draw_image(selected.img, img_x, img_y, img_w, img_h, 1.0, 1.0, 1.0, 1.0)
-                local text_y = img_y + img_h + 16.0
-                vise.ui.draw_text(pvx + 14.0, text_y, selected.name, 1.0, 0.98, 1.0, 1.0)
-                vise.ui.draw_text(pvx + 14.0, text_y + 24.0, selected.make, 0.74, 0.70, 0.84, 1.0)
-                vise.ui.draw_text(pvx + 14.0, text_y + 50.0, "Categoria: " .. category.label, 0.78, 0.76, 0.86, 1.0)
-                vise.ui.draw_text(pvx + 14.0, text_y + 74.0, "Auto " .. selected_index .. " di " .. total, 0.78, 0.76, 0.86, 1.0)
-                vise.ui.draw_text(pvx + 14.0, text_y + 112.0, "SU/GIU o mouse: seleziona", 0.70, 0.68, 0.82, 1.0)
-                vise.ui.draw_text(pvx + 14.0, text_y + 136.0, "INVIO o click: spawna l'auto", 0.98, 0.84, 0.36, 1.0)
-            end
-        end
-        vise.ui.draw_text(
-            tx,
-            y + h - 52,
-            "Pagina " .. page .. "/" .. #PAGES .. " - SU/GIU/mouse: auto - INVIO/Click: spawna - Q/E: pagina",
-            0.60,
-            0.58,
-            0.68,
-            1.0
-        )
-    else
-        vise.ui.draw_text(
-            tx,
-            y + h - 52,
-            "Pagina " .. page .. "/" .. #PAGES .. " - SU/GIU/mouse: riga - INVIO/Click: conferma - SIN/DES: pagina",
-            0.60,
-            0.58,
-            0.68,
-            1.0
-        )
-    end
-    vise.ui.draw_text(tx, y + h - 28, status, 0.98, 0.56, 0.84, 1.0)
 end)
 
 vise.on_unload(function(reason: string)
     menu_open = false
+    if page_ref ~= nil then
+        pcall(UI.close_all)
+    end
     speed_hud_in_car = false
     speed_hud_last_sig = nil
     speed_hud_gear_veh = nil
@@ -2125,6 +1879,15 @@ vise.on_unload(function(reason: string)
             if never_wanted or applied_wanted then
                 pcall(vise.native.call, "PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", ped, false)
             end
+            if fast_run or applied_fast_run then
+                pcall(vise.native.call, "PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", ped, 1.0)
+            end
+            if invisible or applied_invisible then
+                pcall(vise.native.call, "ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, true)
+            end
+        end
+        if clock_paused or applied_clock_paused then
+            pcall(vise.native.call, "CLOCK::PAUSE_CLOCK", "b->", false)
         end
         if infinite_stamina or applied_stamina then
             local sp = inf_stamina_ped
@@ -2144,12 +1907,14 @@ vise.on_unload(function(reason: string)
         pcall(vise.native.call, "MISC::_SET_WEATHER_TYPE_FROZEN", "b->", false)
     end
     god, infinite_ammo, never_wanted, slow_mo, infinite_stamina, infinite_focus = false, false, false, false, false, false
+    fast_run, invisible, clock_paused = false, false, false
     reveal_active = false
     applied_god, applied_ammo, applied_wanted, applied_slowmo, applied_stamina, applied_focus = false, false, false, false, false, false
+    applied_fast_run, applied_invisible, applied_clock_paused = false, false, false
     inf_stamina_ped = nil
     focus_timer = 0.0
     spawn_state = nil
     vise.log("spectre_menu: unloaded (" .. tostring(reason) .. "); effects restored.")
 end)
 
-vise.log("spectre_menu: v2 loaded (VISE " .. vise_version .. ", natives=" .. tostring(vise.native.available()) .. ")")
+vise.log("spectre_menu: v3 loaded (VISE " .. vise_version .. ", natives=" .. tostring(vise.native.available()) .. ")")

@@ -35,7 +35,7 @@ Custom builds added from a GitHub link, a ZIP or an existing folder are inspecte
 - **Launch game** - syncs saves, backs them up, checks for updates and starts the selected build with the selected console profile.
 - **Pipelines & shaders** - translate shaders, warm pipelines, rebuild, or clear the cache.
 - **Mods** - curated mods plus the live PortWatch catalogue, filtered by build compatibility, search and category. Single-player only: launchers, mod menus and multiplayer mods are excluded. GitHub releases are installed and updated automatically; update checks run at startup.
-- **Mod menu (experimental, off by default)** - on LARP/VODKA builds, installs VISE, the Spectre Menu script (`HOME`) and Spectre Estates (`INSERT`). Single-player only.
+- **Mod menu (experimental, off by default)** - on LARP/VODKA builds, installs VISE, the Spectre Menu script (`HOME` or `LB + RB + R3` on controller) and Spectre Estates (`INSERT`). Single-player only.
 - **Overlay page** - controls the F8 telemetry bar, the mod menu and the in-game speedometer (km/h or mph) with settings saved immediately.
 - **Adaptive speedometer** - visible only in vehicles and hidden on foot; it fades out during dialogues and cutscenes and returns when they end. Every vehicle type (car, motorcycle, jet ski, aircraft, boat) uses the same compact HUD card as the game's turn indicator, with the same size and graphics: dark panel, teal icon tile and two lines of text. It sits at the bottom-left, above the turn-by-turn panel and the green street-name label. Shows speed, gear, GPS distance or heading, and altitude for aircraft. Follows the launcher language (IT/EN).
 - **Patch page** - automatic page-file check/raise and security-software exclusions.
@@ -108,6 +108,12 @@ MiniXS and VODKA expose their own launch options (window mode, resolution, frame
 `TELEMETRY.ps1` shows FPS, frame time, GPU/CPU load, VRAM/RAM and frame generation. **F8** shows or hides the overlay; **double F8** toggles the extended panel with GPU/CPU temperatures, hotspot or memory temperature, clocks, power, GPU/CPU names and driver. Temperature sources are AMD ADL, NVIDIA `nvidia-smi`, and Windows thermal zones for the CPU/Intel when the system exposes them; unavailable sensors show `--`.
 
 The same script draws the adaptive in-game speedometer when enabled from the **Overlay** page: it appears only in vehicles, hides on foot, fades out during dialogues and cutscenes and returns when they end, and uses a different layout per vehicle type (car, motorcycle, aircraft, boat, jet ski), all in the same 300×62 bottom-left card styled after the game's turn indicator. The card starts just above the minimap and rises above the navigation turn panel while a GPS route is active, and above the vehicle info strip for the first seconds after entering a vehicle, then returns to its resting spot. Positioning uses only telemetry from the game script (no screen capture, so there is no FPS cost). Engine, fuel and turbo status icons sit next to the speed unit, and a faint watermark of the current vehicle brand (39 emblems, or the brand wordmark for the remaining makes) fills the left panel. Labels and units follow the launcher language (IT/EN). While the speedometer is visible the telemetry bar stays hidden.
+
+---
+
+## Spectre Menu
+
+Spectre Menu (`spectre_menu.luau`, VISE) uses VISE's GTA VI UI kit for the game's purple-page look, fonts, button icons, sounds, pause look and controller hints. Open it with **HOME** on keyboard or **LB + RB + R3** on controller; the D-pad moves, **A** selects, **B** goes back, **LB / RB** switch tabs and **Y / F** heals quickly. Tabs: **Giocatore** (god mode, infinite ammo, never wanted, max health, infinite stamina/focus, fast run, invisibility, slow motion), **Soldi** (bank credit), **Veicolo** (repair, clean, straighten, boost, nitro refill, spawn sedan), **Mondo** (weather choice, hour slider, clock freeze, waypoint teleport, map reveal) and **Auto** (curated catalogue with category lists that spawn the chosen car). Gameplay controls are blocked while the menu is open.
 
 ---
 
