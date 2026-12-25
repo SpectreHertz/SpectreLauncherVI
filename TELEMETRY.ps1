@@ -20,9 +20,11 @@ Add-Type -AssemblyName System.Management
 
 $source = @'
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
@@ -45,6 +47,8 @@ public class SpectreTelemetry
     const int WM_HOTKEY = 0x0312;
     const uint VK_F8 = 0x77;
     static readonly bool DebugOn = Environment.GetEnvironmentVariable("SPECTRE_TELEMETRY_DEBUG") == "1";
+
+    public static string BrandDir = "";
 
     public static void Run(string procName, string settingsPath, string logPath, string position, double scale, bool extended, string speedPath, bool telemetryEnabled, bool speedometer, string speedUnit, string lang)
     {
@@ -806,6 +810,7 @@ public class SpectreTelemetry
         readonly Regex odoRe = new Regex("\"odo\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         readonly Regex cutRe = new Regex("\"cut\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         readonly Regex boostRe = new Regex("\"boost\"\\s*:\\s*(-?[0-9]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        readonly Regex makeRe = new Regex("\"make\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         volatile bool inCutscene;
         bool enabled;
         string unit;
@@ -823,6 +828,7 @@ public class SpectreTelemetry
         Font headingFont;
         Font compassFont;
         Font altFont;
+        Font brandFont;
         int shownValue = -1;
         string shownUnit;
         string shownGear = "-";
@@ -838,6 +844,7 @@ public class SpectreTelemetry
         string shownTime = "";
         int shownOdoDeci = 0;
         int shownBoost = 0;
+        string shownMake = "";
         double needleRpm = 0.0;
         int flashTick = 0;
         bool dirty;
@@ -854,6 +861,12 @@ public class SpectreTelemetry
         int targetTop = 0;
         DateTime lastStackCheck = DateTime.MinValue;
         Bitmap stackBmp;
+        int candTop = 0;
+        int candHits = 0;
+        int candMisses = 0;
+        bool raisedTarget = false;
+        readonly Dictionary<string, Bitmap> brandLogos = new Dictionary<string, Bitmap>();
+        readonly Dictionary<string, bool> brandLogoTried = new Dictionary<string, bool>();
 
         static void SpeedoDebug(string msg)
         {
@@ -974,6 +987,8 @@ public class SpectreTelemetry
             try { if (headingFont != null) headingFont.Dispose(); } catch { }
             try { if (compassFont != null) compassFont.Dispose(); } catch { }
             try { if (altFont != null) altFont.Dispose(); } catch { }
+            try { if (brandFont != null) brandFont.Dispose(); } catch { }
+            brandFont = null;
             bigFont = null;
             unitFont = null;
             gearFont = null;
@@ -1017,6 +1032,7 @@ public class SpectreTelemetry
             drawScale = ui;
             bigFont = new Font("Segoe UI", 18f * ui, FontStyle.Bold, GraphicsUnit.Point);
             smallFont = new Font("Segoe UI", 12.5f * ui, FontStyle.Regular, GraphicsUnit.Point);
+            brandFont = new Font("Segoe UI", 18f * ui, FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Point);
             Width = (int)Math.Ceiling(300f * ui);
             Height = (int)Math.Ceiling(62f * ui);
             // Base position directly above the minimap; the HUD stack detector raises it when needed.
@@ -1045,20 +1061,211 @@ public class SpectreTelemetry
             catch { }
         }
 
-        static bool IsHudDark(Color c)
+        static bool IsPanelDark(int r, int g, int b)
         {
-            if (c.B < 26 || c.B > 80) return false;
-            if (c.R < 12 || c.R > 72 || c.G < 12 || c.G > 72) return false;
-            if (c.B < c.R + 4) return false;
-            if (Math.Abs(c.R - c.G) > 10) return false;
-            return true;
+            return Math.Abs(r - g) <= 6 && r >= 16 && r <= 56 && b - r >= 5 && b - r <= 22 && b >= 24 && b <= 78;
         }
 
-        static bool IsHudAccent(Color c)
+        static bool IsTealTile(int r, int g, int b)
         {
-            int mx = Math.Max(c.R, Math.Max(c.G, c.B));
-            int mn = Math.Min(c.R, Math.Min(c.G, c.B));
-            return mx > 130 && (mx - mn) > 45;
+            return g >= 165 && b >= 140 && r <= 120 && (g - r) >= 60 && Math.Abs(g - b) <= 80;
+        }
+
+        static bool IsGreenIcon(int r, int g, int b)
+        {
+            return g >= 120 && g >= r + 22 && g >= b - 18;
+        }
+
+        static bool IsBlueIcon(int r, int g, int b)
+        {
+            return b >= 125 && b >= r + 28 && b >= g - 20;
+        }
+
+        static bool IsAccentPixel(int r, int g, int b)
+        {
+            int mx = Math.Max(r, Math.Max(g, b)), mn = Math.Min(r, Math.Min(g, b));
+            return mx >= 120 && mx - mn >= 38;
+        }
+
+        static bool IsBrightPixel(int r, int g, int b)
+        {
+            return r >= 190 && g >= 190 && b >= 190;
+        }
+
+        // Finds the top edge of the native HUD elements that sit directly above
+        // the minimap in the game's 300 px column. Two elements are recognized:
+        // the navigation turn panel (solid teal arrow tile) and the vehicle info
+        // strip (green/green/blue status rings under two white title lines).
+        // Anything else is ignored, so a dark road, sky or street marking cannot
+        // raise the speedometer when no HUD element is actually there.
+        static int DetectHudStackTop(Bitmap bmp, int cw, int ch)
+        {
+            if (bmp == null || cw < 320 || ch < 240) return 0;
+            float hud = ch / 1080f;
+            int x0 = (int)Math.Round(32f * hud);
+            int x1 = (int)Math.Round(332f * hud);
+            if (x1 > cw) x1 = cw;
+            if (x1 - x0 < 80 || x1 < 40) return 0;
+            int minimapTop = ch - (int)Math.Round(201f * hud);
+            int scanMax = Math.Min(ch - 1, minimapTop - 2);
+            int scanMin = Math.Max(0, minimapTop - (int)Math.Round(500f * hud));
+            if (scanMax <= scanMin) return 0;
+            int step = Math.Max(1, (int)Math.Round(2f * hud));
+            int rw = x1 - x0;
+            int rh = scanMax - scanMin + 1;
+            int[] px = new int[rw * rh];
+            BitmapData bd = bmp.LockBits(new Rectangle(0, 0, cw, ch), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                for (int ry = 0; ry < rh; ry++)
+                    Marshal.Copy(IntPtr.Add(bd.Scan0, (scanMin + ry) * bd.Stride + x0 * 4), px, ry * rw, rw);
+            }
+            finally { bmp.UnlockBits(bd); }
+
+            // 1) Navigation turn panel: the teal arrow tile is a solid block on
+            //    the rightmost 64 px of the HUD column and is about 60 px tall.
+            int tealTop = 0;
+            int tileW = Math.Max(8, (int)Math.Round(64f * hud));
+            int tileX0 = Math.Max(x0, x1 - tileW);
+            int tileStep = Math.Max(1, tileW / 24);
+            int minTealH = Math.Max(6, (int)Math.Round(22f * hud));
+            int tealRun = 0;
+            int tealGap = 0;
+            int maxTealGap = Math.Max(2, (int)Math.Round(3f * hud));
+            for (int y = scanMax; y >= scanMin; y--)
+            {
+                int tn = 0, tt = 0;
+                int rowOff = (y - scanMin) * rw;
+                for (int x = tileX0; x < x1; x += tileStep)
+                {
+                    int v = px[rowOff + x - x0]; tt++;
+                    if (IsTealTile((v >> 16) & 255, (v >> 8) & 255, v & 255)) tn++;
+                }
+                // The dark turn arrow covers part of the tile; 36% of its width is
+                // still teal on every tile row, including rows through the arrow.
+                bool ok = tt > 0 && tn * 100 >= tt * 36;
+                if (ok)
+                {
+                    tealRun++;
+                    tealGap = 0;
+                    if (tealRun >= minTealH) tealTop = y;
+                }
+                else if (tealTop != 0)
+                {
+                    tealGap++;
+                    if (tealGap > maxTealGap) break;
+                }
+                else
+                {
+                    tealRun = 0;
+                    tealGap = 0;
+                }
+            }
+
+            // 2) Vehicle info strip: three status rings (green, green, blue)
+            //    above two lines of white title text on a dark panel.
+            int samples = 0;
+            for (int x = x0; x < x1; x += step) samples++;
+            if (samples < 20) return tealTop;
+            int minBandH = Math.Max(6, (int)Math.Round(16f * hud));
+            int maxBandGap = Math.Max(2, (int)Math.Round(4f * hud));
+            int minSpan = (int)Math.Round(78f * hud);
+            int rowCount = scanMax - scanMin + 1;
+            bool[] iconRows = new bool[rowCount];
+            for (int y = scanMax; y >= scanMin; y--)
+            {
+                int gc = 0, bc = 0, ac = 0, minX = int.MaxValue, maxX = -1;
+                int rowOff = (y - scanMin) * rw;
+                for (int x = x0; x < x1; x += step)
+                {
+                    int v = px[rowOff + x - x0];
+                    int r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+                    if (IsGreenIcon(r, g, b)) gc++;
+                    if (IsBlueIcon(r, g, b)) bc++;
+                    if (IsAccentPixel(r, g, b))
+                    {
+                        ac++;
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                    }
+                }
+                if (gc >= 3 && bc >= 2 && ac >= 5 && maxX >= 0 && (maxX - minX) >= minSpan)
+                    iconRows[y - scanMin] = true;
+            }
+            int bandTop = 0, bandBottom = 0;
+            int runTop = 0, runBottom = 0, runRows = 0, lastIconY = 0;
+            for (int y = scanMax; y >= scanMin; y--)
+            {
+                if (!iconRows[y - scanMin]) continue;
+                if (runRows == 0)
+                {
+                    runTop = y; runBottom = y; runRows = 1; lastIconY = y;
+                }
+                else if ((lastIconY - y) <= maxBandGap + 1)
+                {
+                    runTop = y; runRows++; lastIconY = y;
+                }
+                else
+                {
+                    if (runBottom - runTop + 1 >= minBandH) { bandTop = runTop; bandBottom = runBottom; break; }
+                    runTop = y; runBottom = y; runRows = 1; lastIconY = y;
+                }
+            }
+            if (bandTop == 0 && runRows > 0 && (runBottom - runTop + 1 >= minBandH))
+            {
+                bandTop = runTop; bandBottom = runBottom;
+            }
+            int stripTop = 0;
+            if (bandTop > 0)
+            {
+                // The strip always has bright title text above its icon row.
+                int minTitle = Math.Max(3, (int)Math.Round(5f * hud));
+                int titleHit = 0;
+                int tLo = Math.Max(scanMin, bandTop - (int)Math.Round(102f * hud));
+                int tHi = Math.Max(tLo, bandTop - (int)Math.Round(18f * hud));
+                for (int y = tLo; y <= tHi; y++)
+                {
+                    int bright = 0;
+                    int rowOff = (y - scanMin) * rw;
+                    for (int x = x0; x < x1; x += step)
+                    {
+                        int v = px[rowOff + x - x0];
+                        if (IsBrightPixel((v >> 16) & 255, (v >> 8) & 255, v & 255)) bright++;
+                    }
+                    if (bright >= Math.Max(3, samples * 4 / 100)) titleHit++;
+                }
+                if (titleHit >= minTitle)
+                {
+                    int minWalk = (int)Math.Round(44f * hud);
+                    int maxWalk = (int)Math.Round(82f * hud);
+                    int walkTop = bandTop;
+                    int miss = 0;
+                    for (int y = bandTop - 1; y >= Math.Max(scanMin, bandTop - maxWalk); y--)
+                    {
+                        int pc = 0, br = 0;
+                        int rowOff = (y - scanMin) * rw;
+                        for (int x = x0; x < x1; x += step)
+                        {
+                            int v = px[rowOff + x - x0];
+                            int r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+                            if (IsPanelDark(r, g, b)) pc++;
+                            else if (IsBrightPixel(r, g, b)) br++;
+                        }
+                        bool panelRow = pc >= samples * 18 / 100 || (br >= samples * 4 / 100 && pc >= samples * 10 / 100);
+                        if (panelRow) { walkTop = y; miss = 0; }
+                        else { miss++; if (miss > 2) break; }
+                    }
+                    if (bandTop - walkTop >= minWalk)
+                        stripTop = Math.Max(walkTop, bandTop - maxWalk);
+                    else
+                        stripTop = bandTop - (int)Math.Round(77f * hud);
+                    if (stripTop < scanMin) stripTop = scanMin;
+                }
+            }
+            if (tealTop > 0 && stripTop > 0) return Math.Min(tealTop, stripTop);
+            if (tealTop > 0) return tealTop;
+            if (stripTop > 0) return stripTop;
+            return 0;
         }
 
         int MeasureHudStackTop()
@@ -1074,7 +1281,7 @@ public class SpectreTelemetry
                 if (stackBmp == null || stackBmp.Width != cw || stackBmp.Height != ch)
                 {
                     if (stackBmp != null) stackBmp.Dispose();
-                    stackBmp = new Bitmap(cw, ch, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    stackBmp = new Bitmap(cw, ch, PixelFormat.Format32bppArgb);
                 }
                 using (var gr = Graphics.FromImage(stackBmp))
                 {
@@ -1083,44 +1290,7 @@ public class SpectreTelemetry
                     gr.ReleaseHdc(hdc);
                     if (!ok) return 0;
                 }
-                float hud = ch / 1080f;
-                int x0 = (int)Math.Round(32f * hud);
-                int x1 = (int)Math.Round(332f * hud);
-                if (x1 > cw - 1) x1 = cw - 1;
-                int minimapTop = ch - (int)Math.Round(201f * hud);
-                int scanMin = Math.Max(0, minimapTop - (int)Math.Round(460f * hud));
-                int scanMax = Math.Min(ch - 1, minimapTop - 2);
-                int step = Math.Max(2, (x1 - x0) / 80);
-                int samples = 0;
-                for (int x = x0; x < x1; x += step) samples++;
-                if (samples < 10) return 0;
-                int top = 0;
-                int gap = 0;
-                int maxGap = Math.Max(6, (int)Math.Round(10f * hud));
-                for (int y = scanMax; y >= scanMin; y--)
-                {
-                    int dark = 0, accent = 0, bright = 0;
-                    for (int x = x0; x < x1; x += step)
-                    {
-                        Color c = stackBmp.GetPixel(x, y);
-                        if (IsHudDark(c)) dark++;
-                        else if (IsHudAccent(c)) accent++;
-                        else if (c.R > 170 && c.G > 170 && c.B > 170) bright++;
-                    }
-                    bool row = dark >= samples * 0.40 || accent >= samples * 0.22 || (dark >= samples * 0.20 && bright >= samples * 0.06);
-                    if (row)
-                    {
-                        top = y;
-                        gap = 0;
-                    }
-                    else
-                    {
-                        gap++;
-                        if (top != 0 && gap > maxGap) break;
-                        if (top == 0 && gap > Math.Max(12, (int)Math.Round(58f * hud))) break;
-                    }
-                }
-                return top;
+                return DetectHudStackTop(stackBmp, cw, ch);
             }
             catch { return 0; }
         }
@@ -1128,30 +1298,51 @@ public class SpectreTelemetry
         void UpdateHudStackTarget()
         {
             DateTime now = DateTime.UtcNow;
-            if ((now - lastStackCheck).TotalMilliseconds >= 280)
+            if ((now - lastStackCheck).TotalMilliseconds >= 120)
             {
                 lastStackCheck = now;
                 try
                 {
                     int top = MeasureHudStackTop();
+                    float hud = hudScale > 0 ? hudScale : 1f;
+                    int tol = Math.Max(4, (int)Math.Round(8f * hud));
                     if (top > 0)
                     {
-                        int gap = (int)Math.Round(5f * hudScale);
-                        targetTop = gameClientRect.Top + top - gap - Height;
+                        candMisses = 0;
+                        if (candHits > 0 && Math.Abs(top - candTop) <= tol) { candTop = top; candHits++; }
+                        else { candTop = top; candHits = 1; }
+                        if (candHits >= 2)
+                        {
+                            int gap = (int)Math.Round(5f * hud);
+                            int want = gameClientRect.Top + candTop - gap - Height;
+                            if (want > baseTop) want = baseTop;
+                            if (want < gameClientRect.Top + 4) want = gameClientRect.Top + 4;
+                            targetTop = want;
+                            raisedTarget = want < baseTop;
+                        }
                     }
                     else
                     {
-                        targetTop = baseTop;
+                        candHits = 0;
+                        candTop = 0;
+                        if (raisedTarget)
+                        {
+                            candMisses++;
+                            if (candMisses >= 2) { targetTop = baseTop; raisedTarget = false; candMisses = 0; }
+                        }
+                        else
+                        {
+                            targetTop = baseTop;
+                            candMisses = 0;
+                        }
                     }
-                    if (targetTop > baseTop) targetTop = baseTop;
-                    if (targetTop < gameClientRect.Top + 4) targetTop = gameClientRect.Top + 4;
                 }
-                catch { targetTop = baseTop; }
+                catch { candHits = 0; candMisses = 0; raisedTarget = false; targetTop = baseTop; }
             }
             if (Top != targetTop)
             {
                 int diff = targetTop - Top;
-                int step = Math.Max(4, (int)Math.Ceiling(Math.Abs(diff) * 0.45));
+                int step = Math.Max(3, (int)Math.Ceiling(Math.Abs(diff) * 0.42));
                 if (step > Math.Abs(diff)) step = Math.Abs(diff);
                 Top += diff > 0 ? step : -step;
             }
@@ -1206,6 +1397,10 @@ public class SpectreTelemetry
             Left = baseLeft;
             Top = baseTop;
             lastStackCheck = DateTime.MinValue;
+            candTop = 0;
+            candHits = 0;
+            candMisses = 0;
+            raisedTarget = false;
         }
 
         void StartFade()
@@ -1331,6 +1526,7 @@ public class SpectreTelemetry
                 string timeOut = "";
                 int odoDeciOut = 0;
                 int boostOut = 0;
+                string makeOut = "";
                 bool haveData = false;
                 bool fileExists = false;
                 bool fresh = false;
@@ -1448,6 +1644,8 @@ public class SpectreTelemetry
                                             int.TryParse(mbo.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out bv);
                                             boostOut = bv < 0 ? 0 : Math.Min(2, bv);
                                         }
+                                        var mmk = makeRe.Match(raw ?? "");
+                                        if (mmk.Success) makeOut = NormalizeBrandKey(mmk.Groups[1].Value);
                                         haveData = true;
                                     }
                                 }
@@ -1461,7 +1659,7 @@ public class SpectreTelemetry
                 if (shouldShow)
                 {
                     bool geometryChanged = !string.Equals(shownKind, kindOut, StringComparison.Ordinal);
-                    bool changed = geometryChanged || shownValue != value || !string.Equals(shownUnit, unit, StringComparison.OrdinalIgnoreCase) || !string.Equals(shownGear, gearOut, StringComparison.Ordinal) || shownRpm != rpmOut || shownGps != gpsOut || shownAlt != altOut || shownHdg != hdgOut || shownFuel != fuelOut || shownEng != engOut || shownEngOn != engOnOut || shownTempHalf != tempHalfOut || !string.Equals(shownTime, timeOut, StringComparison.Ordinal) || shownOdoDeci != odoDeciOut || shownBoost != boostOut;
+                    bool changed = geometryChanged || shownValue != value || !string.Equals(shownUnit, unit, StringComparison.OrdinalIgnoreCase) || !string.Equals(shownGear, gearOut, StringComparison.Ordinal) || shownRpm != rpmOut || shownGps != gpsOut || shownAlt != altOut || shownHdg != hdgOut || shownFuel != fuelOut || shownEng != engOut || shownEngOn != engOnOut || shownTempHalf != tempHalfOut || !string.Equals(shownTime, timeOut, StringComparison.Ordinal) || shownOdoDeci != odoDeciOut || shownBoost != boostOut || !string.Equals(shownMake, makeOut, StringComparison.Ordinal);
                     shownValue = value;
                     shownUnit = unit;
                     shownGear = gearOut;
@@ -1476,6 +1674,7 @@ public class SpectreTelemetry
                     shownTime = timeOut;
                     shownOdoDeci = odoDeciOut;
                     shownBoost = boostOut;
+                    shownMake = makeOut;
                     if (geometryChanged)
                     {
                         shownKind = kindOut;
@@ -1510,7 +1709,7 @@ public class SpectreTelemetry
                 {
                     HideWithFade();
                 }
-                string dbg = "enabled=" + enabled + " fg=" + fg + " file=" + fileExists + " fresh=" + fresh + " data=" + haveData + " value=" + value + " gear=" + gearOut + " rpm=" + rpmOut + " kind=" + kindOut + " gps=" + gpsOut + " alt=" + altOut + " hdg=" + hdgOut + " fuel=" + fuelOut + " eng=" + engOut + " on=" + engOnOut + " tempHalf=" + tempHalfOut + " time=" + timeOut + " odoDeci=" + odoDeciOut + " boost=" + boostOut + " show=" + shouldShow + " visible=" + Visible + " unit=" + unit + " scale=" + scale;
+                string dbg = "enabled=" + enabled + " fg=" + fg + " file=" + fileExists + " fresh=" + fresh + " data=" + haveData + " value=" + value + " gear=" + gearOut + " rpm=" + rpmOut + " kind=" + kindOut + " gps=" + gpsOut + " alt=" + altOut + " hdg=" + hdgOut + " fuel=" + fuelOut + " eng=" + engOut + " on=" + engOnOut + " tempHalf=" + tempHalfOut + " time=" + timeOut + " odoDeci=" + odoDeciOut + " boost=" + boostOut + " make=" + makeOut + " show=" + shouldShow + " visible=" + Visible + " unit=" + unit + " scale=" + scale;
                 if (dbg != lastDebug) { lastDebug = dbg; SpeedoDebug(dbg); }
                 if ((wasVisible != Visible || wasWant != wantVisible || wasCut != inCutscene) && visibilityChanged != null) { try { visibilityChanged(); } catch { } }
             }
@@ -1577,6 +1776,124 @@ public class SpectreTelemetry
             DrawHudDash(g, drawScale, NormalizeKind(shownKind));
         }
 
+        static readonly Dictionary<string, string> BrandAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "benefac", "benefactor" }, { "ubermach", "ubermacht" }, { "dundrear", "dundreary" },
+            { "gallivan", "gallivanter" }, { "inverto", "invetero" }
+        };
+
+        static readonly Dictionary<string, string> BrandNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "albany", "Albany" }, { "annis", "Annis" }, { "ascot", "Ascot" }, { "benefactor", "Benefactor" },
+            { "bf", "BF" }, { "bombora", "Bombora" }, { "bravado", "Bravado" }, { "brute", "Brute" },
+            { "buckingham", "Buckingham" }, { "calder", "Calder" }, { "canis", "Canis" }, { "clarion", "Clarion" },
+            { "classique", "Classique" }, { "coil", "Coil" }, { "declasse", "Declasse" }, { "dinka", "Dinka" },
+            { "dundreary", "Dundreary" }, { "emperor", "Emperor" }, { "fathom", "Fathom" }, { "gallivanter", "Gallivanter" },
+            { "granforma", "Granforma" }, { "grotti", "Grotti" }, { "hvy", "HVY" }, { "imponte", "Imponte" },
+            { "invetero", "Invetero" }, { "jobuilt", "JoBuilt" }, { "karin", "Karin" }, { "maibatsu", "Maibatsu" },
+            { "mammoth", "Mammoth" }, { "mercan", "Mer-Can" }, { "mtl", "MTL" }, { "nagasaki", "Nagasaki" },
+            { "obey", "Obey" }, { "ocelot", "Ocelot" }, { "pegassi", "Pegassi" }, { "pfister", "Pfister" },
+            { "piccia", "Piccia" }, { "principe", "Principe" }, { "progen", "Progen" }, { "reynolds", "Reynolds" },
+            { "schyster", "Schyster" }, { "seashark", "Seashark" }, { "sirius", "Sirius" }, { "truffade", "Truffade" },
+            { "ubermacht", "Ubermacht" }, { "vapid", "Vapid" }, { "western", "Western" }, { "willard", "Willard" }
+        };
+
+        static string NormalizeBrandKey(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+            var sb = new StringBuilder();
+            foreach (char c in value)
+                if (char.IsLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
+            string key = sb.ToString();
+            string alias;
+            return BrandAliases.TryGetValue(key, out alias) ? alias : key;
+        }
+
+        static string BrandLabel(string key)
+        {
+            string label;
+            return BrandNames.TryGetValue(key ?? "", out label) ? label : "";
+        }
+
+        Bitmap GetBrandLogo(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            if (brandLogoTried.ContainsKey(key))
+            {
+                Bitmap cached;
+                brandLogos.TryGetValue(key, out cached);
+                return cached;
+            }
+            brandLogoTried[key] = true;
+            Bitmap loaded = null;
+            try
+            {
+                string dir = SpectreTelemetry.BrandDir;
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    string path = Path.Combine(dir, key + ".png");
+                    if (File.Exists(path))
+                    {
+                        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                        using (var src = Image.FromStream(fs))
+                            loaded = new Bitmap(src);
+                    }
+                }
+            }
+            catch { loaded = null; }
+            brandLogos[key] = loaded;
+            return loaded;
+        }
+
+        void DrawBrandWatermark(Graphics g, float s)
+        {
+            string key = NormalizeBrandKey(shownMake);
+            if (key == "") return;
+            float panelW = Width - 66f * s;
+            Bitmap logo = GetBrandLogo(key);
+            if (logo != null)
+            {
+                float maxH = 44f * s;
+                float maxW = 96f * s;
+                float ratio = Math.Min(maxW / logo.Width, maxH / logo.Height);
+                float w = logo.Width * ratio, h = logo.Height * ratio;
+                float cx = panelW * 0.5f + 8f * s;
+                float cy = Height * 0.5f + 1f * s;
+                using (var ia = new ImageAttributes())
+                {
+                    ColorMatrix cm = new ColorMatrix(new float[][] {
+                        new float[] { 1f, 0f, 0f, 0f, 0f },
+                        new float[] { 0f, 1f, 0f, 0f, 0f },
+                        new float[] { 0f, 0f, 1f, 0f, 0f },
+                        new float[] { 0f, 0f, 0f, 0.22f, 0f },
+                        new float[] { 0f, 0f, 0f, 0f, 1f }
+                    });
+                    ia.SetColorMatrix(cm);
+                    Rectangle dest = new Rectangle((int)Math.Round(cx - w * 0.5f), (int)Math.Round(cy - h * 0.5f), Math.Max(1, (int)Math.Round(w)), Math.Max(1, (int)Math.Round(h)));
+                    g.DrawImage(logo, dest, 0f, 0f, (float)logo.Width, (float)logo.Height, GraphicsUnit.Pixel, ia);
+                }
+                return;
+            }
+            string label = BrandLabel(key);
+            if (label == "" || brandFont == null) return;
+            string text = label.ToUpperInvariant();
+            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+            using (var brush = new SolidBrush(Color.FromArgb(42, 255, 255, 255)))
+            {
+                SizeF measured = g.MeasureString(text, brandFont, 1000, StringFormat.GenericTypographic);
+                float fit = 1f;
+                if (measured.Width > panelW - 32f * s) fit = Math.Max(0.45f, (panelW - 32f * s) / measured.Width);
+                var st = g.Save();
+                try
+                {
+                    g.TranslateTransform(panelW * 0.5f + 6f * s, Height * 0.5f + 1f * s);
+                    g.ScaleTransform(fit, fit);
+                    g.DrawString(text, brandFont, brush, new PointF(0f, 0f), sf);
+                }
+                finally { g.Restore(st); }
+            }
+        }
+
         void DrawHudDash(Graphics g, float s, string kind)
         {
             Color panel = Color.FromArgb(32, 32, 44);
@@ -1593,6 +1910,13 @@ public class SpectreTelemetry
                 g.FillRectangle(panelBrush, 0, 0, Width, Height);
                 using (var hi = new SolidBrush(Color.FromArgb(18, 255, 255, 255)))
                 {
+                    var wmState = g.Save();
+                    try
+                    {
+                        g.SetClip(new RectangleF(1f, 1f, Width - tileW - 2f, Height - 2f));
+                        DrawBrandWatermark(g, s);
+                    }
+                    finally { g.Restore(wmState); }
                     g.FillRectangle(hi, 0, 0, Width - tileW, Math.Max(1f, 1f * s));
                 }
                 g.FillRectangle(tealBrush, Width - tileW, 0, tileW, Height);
@@ -1606,23 +1930,23 @@ public class SpectreTelemetry
                     g.DrawString(speedText, bigFont, textBrush, new RectangleF(textX, 4f * s, textW, 31f * s), sfLeft);
                     speedW = g.MeasureString(speedText, bigFont, 1000, StringFormat.GenericTypographic).Width;
                 }
-                float iconD = 16f * s;
-                float iconGap = 5f * s;
-                float iconStart = textX + speedW + 11f * s;
-                if (speedW > 0f && iconStart + iconD * 3f + iconGap * 2f <= Width - tileW - 4f * s)
+                float iconD = 21f * s;
+                float iconGap = 4.5f * s;
+                float iconStart = textX + speedW + 12f * s;
+                if (speedW > 0f && iconStart + iconD * 3f + iconGap * 2f <= Width - tileW - 3f * s)
                 {
                     float iconCy = 19.5f * s;
-                    Color engColor = Color.FromArgb(86, 190, 104);
-                    if (!shownEngOn) engColor = Color.FromArgb(132, 136, 150);
+                    Color engColor = Color.FromArgb(82, 214, 124);
+                    if (!shownEngOn) engColor = Color.FromArgb(128, 132, 148);
                     else if (shownEng >= 0 && shownEng < 35) engColor = Color.FromArgb(248, 90, 90);
                     else if (shownEng >= 0 && shownEng < 70) engColor = Color.FromArgb(251, 191, 36);
-                    Color fuelColor = Color.FromArgb(86, 190, 104);
-                    if (shownFuel < 0) fuelColor = Color.FromArgb(132, 136, 150);
+                    Color fuelColor = Color.FromArgb(82, 214, 124);
+                    if (shownFuel < 0) fuelColor = Color.FromArgb(128, 132, 148);
                     else if (shownFuel <= 15) fuelColor = Color.FromArgb(248, 90, 90);
                     else if (shownFuel <= 30) fuelColor = Color.FromArgb(251, 191, 36);
-                    Color boostColor = Color.FromArgb(132, 136, 150);
-                    if (shownBoost == 2) boostColor = Color.FromArgb(96, 222, 250);
-                    else if (shownBoost == 1) boostColor = Color.FromArgb(78, 178, 210);
+                    Color boostColor = Color.FromArgb(128, 132, 148);
+                    if (shownBoost == 2) boostColor = Color.FromArgb(112, 226, 255);
+                    else if (shownBoost == 1) boostColor = Color.FromArgb(74, 184, 236);
                     DrawSmallStatusIcon(g, s, "engine", iconStart + iconD * 0.5f, iconCy, iconD, engColor);
                     DrawSmallStatusIcon(g, s, "fuel", iconStart + iconD * 1.5f + iconGap, iconCy, iconD, fuelColor);
                     DrawSmallStatusIcon(g, s, "turbo", iconStart + iconD * 2.5f + iconGap * 2f, iconCy, iconD, boostColor);
@@ -1662,7 +1986,7 @@ public class SpectreTelemetry
 
         void DrawSmallStatusIcon(Graphics g, float s, string kind, float cx, float cy, float d, Color color)
         {
-            using (var pen = new Pen(color, Math.Max(1f, 1.55f * s)))
+            using (var pen = new Pen(color, Math.Max(1.2f, 2.0f * s)))
             using (var br = new SolidBrush(color))
             {
                 pen.StartCap = LineCap.Round;
@@ -1672,27 +1996,50 @@ public class SpectreTelemetry
                 g.DrawEllipse(pen, cx - r, cy - r, d, d);
                 if (kind == "engine")
                 {
-                    g.FillRectangle(br, cx - 3.2f * s, cy - 2f * s, 5.4f * s, 4.4f * s);
-                    g.FillRectangle(br, cx - 1.8f * s, cy - 3.4f * s, 2.2f * s, 1.5f * s);
-                    g.FillRectangle(br, cx + 2.2f * s, cy - 1.1f * s, 1.7f * s, 2f * s);
+                    // Classic engine silhouette: left pulley ring, block, top cover, exhaust and oil pan.
+                    using (var thin = new Pen(color, Math.Max(1.2f, 1.8f * s)))
+                    {
+                        thin.StartCap = LineCap.Round;
+                        thin.EndCap = LineCap.Round;
+                        g.DrawEllipse(thin, cx - 7.4f * s, cy - 1.5f * s, 3.4f * s, 3.4f * s);
+                    }
+                    g.FillRectangle(br, cx - 4.0f * s, cy - 2.3f * s, 7.6f * s, 4.6f * s);
+                    g.FillRectangle(br, cx - 1.6f * s, cy - 4.9f * s, 3.6f * s, 2.2f * s);
+                    g.FillRectangle(br, cx + 3.6f * s, cy - 1.3f * s, 2.4f * s, 2.5f * s);
+                    g.FillRectangle(br, cx - 2.6f * s, cy + 2.7f * s, 4.6f * s, 1.5f * s);
+                    using (var cut = new SolidBrush(Color.FromArgb(32, 32, 44)))
+                    {
+                        g.FillRectangle(cut, cx - 3.1f * s, cy - 1.1f * s, 5.8f * s, 0.8f * s);
+                    }
                 }
                 else if (kind == "fuel")
                 {
-                    g.FillRectangle(br, cx - 2.6f * s, cy - 2.8f * s, 4f * s, 5.8f * s);
-                    g.FillRectangle(br, cx - 1.7f * s, cy - 4f * s, 2.2f * s, 1.2f * s);
-                    g.DrawLine(pen, cx + 1.4f * s, cy - 1f * s, cx + 3.3f * s, cy - 1f * s);
-                    g.DrawLine(pen, cx + 3.3f * s, cy - 1f * s, cx + 3.3f * s, cy + 2.8f * s);
+                    // Fuel pump: tall body, top cap, hose and nozzle on the right.
+                    g.FillRectangle(br, cx - 4.4f * s, cy - 4.2f * s, 6.2f * s, 8.6f * s);
+                    g.FillRectangle(br, cx - 2.8f * s, cy - 5.8f * s, 3.2f * s, 1.8f * s);
+                    g.DrawLines(pen, new PointF[] {
+                        new PointF(cx + 2.4f * s, cy - 2.0f * s),
+                        new PointF(cx + 5.6f * s, cy - 2.0f * s),
+                        new PointF(cx + 5.6f * s, cy + 3.0f * s)
+                    });
                 }
                 else
                 {
-                    for (int i = 0; i < 2; i++)
+                    // Boost: bold double upward chevron.
+                    using (var chevPen = new Pen(color, Math.Max(1.2f, 2.2f * s)))
                     {
-                        float oy = cy - 2f * s + i * 3.2f * s;
-                        g.DrawLines(pen, new PointF[] {
-                            new PointF(cx - 3f * s, oy + 2.3f * s),
-                            new PointF(cx, oy),
-                            new PointF(cx + 3f * s, oy + 2.3f * s)
-                        });
+                        chevPen.StartCap = LineCap.Round;
+                        chevPen.EndCap = LineCap.Round;
+                        chevPen.LineJoin = LineJoin.Round;
+                        for (int i = 0; i < 2; i++)
+                        {
+                            float apexY = cy - 4.0f * s + i * 4.6f * s;
+                            g.DrawLines(chevPen, new PointF[] {
+                                new PointF(cx - 4.5f * s, apexY + 3.4f * s),
+                                new PointF(cx, apexY),
+                                new PointF(cx + 4.5f * s, apexY + 3.4f * s)
+                            });
+                        }
                     }
                 }
             }
@@ -2431,6 +2778,7 @@ try {
     if (-not ('SpectreTelemetry' -as [type])) {
         Add-Type -TypeDefinition $source -Language CSharp -ReferencedAssemblies 'System.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Management.dll'
     }
+    [SpectreTelemetry]::BrandDir = Join-Path $PSScriptRoot 'brands'
     [SpectreTelemetry]::Run($ProcessName, $SettingsPath, $LogPath, $Position, $Scale, [bool]$Extended, $SpeedPath, ($TelemetryEnabled -ne 0), ($Speedometer -ne 0), $SpeedUnit, $Lang)
 } catch {
     try { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 's'), $_.Exception.Message) } catch { }

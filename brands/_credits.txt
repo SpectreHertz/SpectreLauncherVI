@@ -1,0 +1,4 @@
+Brand emblems used as a faint watermark on the speedometer card.
+Vehicle manufacturer logos are fictional brands from Grand Theft Auto VI (Rockstar Games);
+emblem PNGs come from the community dumps DurtyFree/gta-v-data-dumps (vehicle-manufacturers-logos)
+and gta.wiki (Calder, Classique) and are bundled only for this local mod overlay.

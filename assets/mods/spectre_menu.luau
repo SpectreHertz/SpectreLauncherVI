@@ -387,6 +387,112 @@ local SPEED_HUD_CONTINUOUS = {
     boat = { idle = 900.0, redline = 6400.0 },
     jetski = { idle = 1100.0, redline = 7600.0 },
 }
+
+-- Vehicle brand key for the speedometer watermark. Curated cars use the make
+-- label from CAR_CATEGORIES; every other model is resolved through the game's
+-- 64-bit model key against the vehicle table below.
+local BRAND_KEY_ALIASES = {
+    benefac = "benefactor",
+    ubermach = "ubermacht",
+    dundrear = "dundreary",
+    gallivan = "gallivanter",
+    inverto = "invetero",
+}
+local function brand_key(name: string): string
+    local k = string.lower((name or ""):gsub("[^%w]", ""))
+    return BRAND_KEY_ALIASES[k] or k
+end
+local car_make_by_hash = {}
+for _, cat in ipairs(CAR_CATEGORIES) do
+    for _, car in ipairs(cat.cars) do
+        car_make_by_hash[string.upper(car.hash)] = brand_key(car.make)
+    end
+end
+-- { model name, vehicle make } for the game's vehicle models; non-car entries
+-- have no CAR_CATEGORIES record and need this table for their brand.
+local VEHICLE_MODEL_MAKES = {
+    { "216cstreamer", "" }, { "airbus", "" }, { "airgator", "" }, { "airmule", "" }, { "airtug", "hvy" }, { "akane", "declasse" }, { "aleutian", "vapid" },
+    { "allander", "karin" }, { "alvinov1", "principe" }, { "ambulance", "declasse" }, { "ambulance2", "" }, { "animus", "obey" }, { "apc", "" }, { "aphid", "bravado" },
+    { "arcturus", "dundrear" }, { "asterope2", "karin" }, { "astron", "pfister" }, { "avarus", "" }, { "azure", "seashark" }, { "baletrailer", "" },
+    { "baller2", "gallivan" }, { "Baller8", "gallivan" }, { "bandito", "" }, { "banshee", "bravado" }, { "benson", "" }, { "bfinjection4", "" }, { "biff", "" },
+    { "bison", "bravado" }, { "bison1800", "bravado" }, { "bison3800", "bravado" }, { "bison4", "bravado" }, { "bison900", "bravado" }, { "blade500", "" },
+    { "blast", "" }, { "blazer4", "nagasaki" }, { "blista2", "dinka" }, { "BMX", "" }, { "bobcatxl", "declasse" }, { "bogan", "bravado" }, { "bombora", "bombora" },
+    { "boxville", "brute" }, { "brigade", "" }, { "buccaneer", "albany" }, { "buffalo", "bravado" }, { "buffalo6", "bravado" }, { "bulldozer", "hvy" },
+    { "burrito", "declasse" }, { "bus2", "" }, { "bus2_dmg", "" }, { "bus2_frag", "" }, { "buzzard", "" }, { "caddy", "maibatsu" }, { "caddy2", "maibatsu" },
+    { "calder", "calder" }, { "caracara4x4", "vapid" }, { "carbonizzare", "grotti" }, { "carbonrs", "nagasaki" }, { "CARGOBOB", "" }, { "cavalcade3", "albany" },
+    { "chavosxs", "dinka" }, { "cheetah2", "grotti" }, { "chino", "dundrear" }, { "clarion", "clarion" }, { "cliffhanger", "western" }, { "coach", "" },
+    { "coastguard", "" }, { "comet7", "pfister" }, { "cometretro", "pfister" }, { "contender", "karin" }, { "coquette", "inverto" }, { "coquette2", "inverto" },
+    { "coquette4", "inverto" }, { "crake", "" }, { "crane", "mtl" }, { "crawler", "canis" }, { "cretacean", "" }, { "cruiser", "" }, { "crusher", "" },
+    { "cypher", "ubermach" }, { "declasse500", "declasse" }, { "devanity", "albany" }, { "deviant", "schyster" }, { "DIBNAH", "calder" }, { "digger", "brute" },
+    { "dinghy", "" }, { "dodo", "mammoth" }, { "dominator", "vapid" }, { "dominator7", "vapid" }, { "DOMINATOR9", "vapid" }, { "dominatorbuggy", "vapid" },
+    { "dominatorclassic", "vapid" }, { "dorado", "bravado" }, { "double", "dinka" }, { "drafter", "obey" }, { "dubsta", "benefac" }, { "dump", "mtl" }, { "duster", "" },
+    { "duster2", "" }, { "dzy200", "" }, { "DZY80", "" }, { "eboost", "" }, { "elegy", "annis" }, { "emerus", "" }, { "emperor", "albany" }, { "enduro", "dinka" },
+    { "erode", "" }, { "esskey", "principe" }, { "FCR", "ubermach" }, { "feroci", "karin" }, { "firetruk2", "mtl" }, { "flatdeck", "" }, { "forklift", "hvy" },
+    { "fortune", "" }, { "fr36", "" }, { "freight", "" }, { "freightcar", "" }, { "freightgrain", "" }, { "freighttrailer", "" }, { "furia", "" },
+    { "furrowTC2350", "" }, { "futo", "karin" }, { "ganado", "vapid" }, { "gauntlet4", "bravado" }, { "gauntlet5", "bravado" }, { "golfcarthotrod", "vapid" },
+    { "graintrailer", "" }, { "granger", "declasse" }, { "granger3600lx", "declasse" }, { "gresleyxt", "bravado" }, { "greta", "" }, { "grouse", "willard" },
+    { "growler", "pfister" }, { "guardiantx2", "vapid" }, { "hauler", "" }, { "hellion", "annis" }, { "hemming", "" }, { "hermes", "albany" }, { "hustler", "vapid" },
+    { "impaler5", "declasse" }, { "impaler6", "declasse" }, { "infernus2", "pegassi" }, { "inflatableflamingo", "" }, { "inflatabletowring", "" },
+    { "intruder", "karin" }, { "iota", "maibatsu" }, { "italirsx", "grotti" }, { "jet", "" }, { "jet2", "" }, { "journey", "" }, { "jubilee", "buckingham" },
+    { "jugular", "" }, { "kamacho", "canis" }, { "kayak", "" }, { "landstalker2", "dundrear" }, { "lasso", "willard" }, { "lazer", "" }, { "lectro", "principe" },
+    { "lombike", "" }, { "lowline", "vapid" }, { "lurepredator", "" }, { "mallard", "" }, { "mambagt", "declasse" }, { "mammatus", "" }, { "manana", "albany" },
+    { "manchez", "maibatsu" }, { "marquis", "calder" }, { "marshall", "vapid" }, { "maverick", "buckingham" }, { "mb210", "jobuilt" }, { "meritlx", "declasse" },
+    { "mesa", "canis" }, { "metromule", "" }, { "metrotrain2", "" }, { "minivan", "bravado" }, { "mobilityscooter", "maibatsu" }, { "montagne", "vapid" },
+    { "montagnepu", "vapid" }, { "montagnexl", "vapid" }, { "moocher", "willard" }, { "muckspreader", "" }, { "mule", "maibatsu" }, { "neon", "pfister" },
+    { "nepa", "" }, { "nightblade2", "western" }, { "nimbe", "nagasaki" }, { "nimbus", "" }, { "outlaw", "" }, { "packer", "mtl" }, { "paragon", "" },
+    { "parkland", "declasse" }, { "patriot3", "mammoth" }, { "penumbra", "maibatsu" }, { "penumbraff", "maibatsu" }, { "phantom3", "jobuilt" }, { "phoenix", "imponte" },
+    { "picador", "declasse" }, { "pmp700", "schyster" }, { "polmav", "buckingham" }, { "pontoon", "" }, { "primo", "albany" }, { "pulsebike", "western" },
+    { "quadtrailer", "" }, { "ragno", "" }, { "raiden", "" }, { "rancher", "declasse" }, { "rebel", "karin" }, { "reblagts", "ubermach" }, { "reclaimer", "vapid" },
+    { "reclaimerclassic", "vapid" }, { "rentalbus", "declasse" }, { "rhino", "" }, { "rhode", "" }, { "riata", "vapid" }, { "riataclassic", "vapid" }, { "ridgway", "" },
+    { "riot", "brute" }, { "ripley", "brute" }, { "rubble", "jobuilt" }, { "ruiner", "imponte" }, { "rumpo", "vapid" }, { "sanchez", "maibatsu" },
+    { "sandkingxt", "vapid" }, { "sandking_4Dr", "vapid" }, { "schafter3", "benefac" }, { "schafters", "benefac" }, { "schutzen", "benefac" }, { "scorcher", "" },
+    { "seacab", "" }, { "seaenchantress", "" }, { "seashark", "seashark" }, { "seasparrow", "nagasaki" }, { "sedna", "seashark" }, { "sentinelclassic2", "ubermach" },
+    { "sfb1000", "nagasaki" }, { "shamal", "buckingham" }, { "shasa", "calder" }, { "shifter", "vapid" }, { "shuttle", "vapid" }, { "skivvy", "" },
+    { "slamvan", "vapid" }, { "sovereign107", "western" }, { "speeder700gt", "" }, { "speedo", "vapid" }, { "sprayer", "" }, { "spreader", "" }, { "spritz", "benefac" },
+    { "squalo", "" }, { "stallion", "" }, { "stanier", "vapid" }, { "stanier55", "vapid" }, { "stanierg2", "vapid" }, { "stockade", "" }, { "sugoi", "dinka" },
+    { "sultan", "" }, { "sungrazer", "" }, { "supervolito", "buckingham" }, { "swamp", "bravado" }, { "swift", "buckingham" }, { "taco", "brute" },
+    { "tailgater2", "obey" }, { "tankercar", "" }, { "TAO", "nagasaki" }, { "telehandler", "hvy" }, { "tempesta", "pegassi" }, { "thrax", "" },
+    { "tiptruck", "declasse" }, { "torlan", "calder" }, { "toros", "pegassi" }, { "towtruck", "" }, { "tractor2", "" }, { "traileradvert", "" },
+    { "TRAILERBAGGAGE1", "hvy" }, { "TRAILERBAGGAGE2", "hvy" }, { "trailerboats1", "" }, { "trailerboats2", "" }, { "trailerboats3", "" }, { "trailerboats4", "" },
+    { "trailerboats5", "" }, { "trailerbox", "" }, { "trailercar", "" }, { "trailerfood", "" }, { "trailerfuel", "" }, { "trailergenerator", "" },
+    { "trailergooseneck", "" }, { "trailerjetfuel", "" }, { "trailerlivestock", "" }, { "trailermotorbike", "" }, { "trailers", "" }, { "trailersmall", "" },
+    { "trailersmoker", "" }, { "trailertip", "" }, { "trailerULD1", "" }, { "trailerULD2", "" }, { "trailerwyman", "" }, { "train", "" }, { "traincar2", "" },
+    { "transgressor", "" }, { "tribike", "" }, { "trotter", "willard" }, { "tulip", "declasse" }, { "tulip2", "declasse" }, { "valkyrie", "buckingham" },
+    { "vamos", "declasse" }, { "vectre", "" }, { "verus", "dinka" }, { "vigero3", "declasse" }, { "vitello", "pegassi" }, { "vivanite", "karin" },
+    { "volatus", "buckingham" }, { "voyager", "" }, { "vstr", "albany" }, { "WALTON", "declasse" }, { "wastelander", "hvy" }, { "wheelchair", "obey" },
+    { "Willard", "willard" }, { "windsor2", "buckingham" }, { "woodland", "schyster" }, { "wymankitcar", "" }, { "xls", "benefac" }, { "yakuruna", "calder" },
+    { "yosemite", "declasse" }, { "yosemite1500", "declasse" }, { "youga2", "bravado" }, { "yougaxl", "bravado" }, { "zion2", "ubermach" }, { "zombieb", "western" },
+    { "zorrusso", "" },
+}
+local vehicle_make_by_hash = nil
+local function get_vehicle_brand_key(model_hash: string): string
+    if type(model_hash) ~= "string" or model_hash == "" then
+        return ""
+    end
+    local key = string.upper(model_hash)
+    if car_make_by_hash[key] then
+        return car_make_by_hash[key]
+    end
+    if not vehicle_make_by_hash then
+        vehicle_make_by_hash = {}
+        for _, row in ipairs(VEHICLE_MODEL_MAKES) do
+            local make = brand_key(row[2])
+            local okh, h = pcall(vise.mm3_64, row[1])
+            if okh and type(h) == "string" then
+                vehicle_make_by_hash[string.upper(h)] = make
+            end
+            local lower = string.lower(row[1])
+            if lower ~= row[1] then
+                local okl, hl = pcall(vise.mm3_64, lower)
+                if okl and type(hl) == "string" then
+                    vehicle_make_by_hash[string.upper(hl)] = make
+                end
+            end
+        end
+    end
+    return vehicle_make_by_hash[key] or ""
+end
+
 local speed_hud_timer = 0.0
 local speed_hud_heartbeat = 0.0
 local speed_hud_in_car = false
@@ -418,12 +524,12 @@ end
 
 local speed_hud_idle_cut = false
 
-local function speed_hud_sig(speed: number, gear: string, rpm: number, kind: string, gps: number, hdg: number, alt: number, fuel: number, eng: number, eng_on: boolean, temp_half: number, clock_text: string, odo: number, cut: boolean): string
-    return string.format("%.2f|%s|%.0f|%s|%.0f|%d|%d|%d|%d|%s|%d|%s|%.1f|%s", speed, gear, rpm, kind, gps, hdg, alt, fuel, eng, tostring(eng_on), temp_half, clock_text, odo, tostring(cut))
+local function speed_hud_sig(speed: number, gear: string, rpm: number, kind: string, gps: number, hdg: number, alt: number, fuel: number, eng: number, eng_on: boolean, temp_half: number, clock_text: string, odo: number, boost: number, make: string, cut: boolean): string
+    return string.format("%.2f|%s|%.0f|%s|%.0f|%d|%d|%d|%d|%s|%d|%s|%.1f|%d|%s|%s", speed, gear, rpm, kind, gps, hdg, alt, fuel, eng, tostring(eng_on), temp_half, clock_text, odo, boost, make, tostring(cut))
 end
 
 local function speed_hud_idle_payload(cut: boolean)
-    return { inCar = false, speed = 0, gear = "", rpm = 0, kind = "", gps = -1, hdg = 0, alt = 0, fuel = -1, eng = -1, engOn = false, temp = -99.0, time = "", odo = 0, cut = cut }
+    return { inCar = false, speed = 0, gear = "", rpm = 0, kind = "", gps = -1, hdg = 0, alt = 0, fuel = -1, eng = -1, engOn = false, temp = -99.0, time = "", odo = 0, boost = 0, make = "", cut = cut }
 end
 
 -- True during cutscenes, scripted dialogues / cinematic camera so the overlay can fade out the HUD.
@@ -514,6 +620,15 @@ local function read_engine_state(veh): (boolean, number)
         pct = math.floor(math.clamp(norm, 0.0, 1.0) * 100.0 + 0.5)
     end
     return running, pct
+end
+
+local function read_boost_state(veh): number
+    local ok_has, has = pcall(vise.native.call, "VEHICLE::_HAS_NITROUS", "h->b", veh)
+    if not ok_has or has ~= true then
+        return 0
+    end
+    local ok_act, active = pcall(vise.native.call, "VEHICLE::IS_NITROUS_ACTIVE", "h->b", veh)
+    return if ok_act and active == true then 2 else 1
 end
 
 local function get_odo_store(): { [string]: number }
@@ -713,18 +828,17 @@ local function tick_speed_hud(dt: number, ped)
         flush_odo_store(false)
     end
     local odo = math.floor(speed_hud_odo_km * 10.0 + 0.5) / 10.0
-    local fuel = -1
-    local eng = -1
-    local eng_on = true
+    local fuel = read_fuel_percent(veh)
+    local eng_on, eng = read_engine_state(veh)
+    local boost = read_boost_state(veh)
+    local make = get_vehicle_brand_key(speed_hud_model)
     local temp_half = -198
     local clock_text = ""
     if speed_hud_kind == "car" then
-        fuel = read_fuel_percent(veh)
-        eng_on, eng = read_engine_state(veh)
         temp_half = read_temperature_half()
         clock_text = read_clock_text()
     end
-    local sig = speed_hud_sig(speed, gear, rpm, speed_hud_kind, gps, hdg, alt, fuel, eng, eng_on, temp_half, clock_text, odo, cut)
+    local sig = speed_hud_sig(speed, gear, rpm, speed_hud_kind, gps, hdg, alt, fuel, eng, eng_on, temp_half, clock_text, odo, boost, make, cut)
     speed_hud_in_car = true
     if sig ~= speed_hud_last_sig or speed_hud_heartbeat >= SPEED_HUD_HEARTBEAT then
         speed_hud_last_sig = sig
@@ -732,7 +846,7 @@ local function tick_speed_hud(dt: number, ped)
         pcall(vise.storage.set, SPEED_HUD_KEY, {
             inCar = true, speed = speed, gear = gear, rpm = rpm, kind = speed_hud_kind, gps = gps,
             hdg = hdg, alt = alt, fuel = fuel, eng = eng, engOn = eng_on, temp = temp_half / 2.0,
-            time = clock_text, odo = odo, cut = cut,
+            time = clock_text, odo = odo, boost = boost, make = make, cut = cut,
         })
     end
 end
