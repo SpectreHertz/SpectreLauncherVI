@@ -424,7 +424,7 @@ local reveal_sent = 0
 local applied_god = false
 local applied_ammo = false
 local applied_wanted = false
-local applied_slowmo = false
+local applied_time_scale = 1.0
 local applied_stamina = false
 local applied_focus = false
 local applied_fast_run = false
@@ -434,12 +434,11 @@ local inf_stamina_ped = nil
 local focus_timer = 0.0
 local STAMINA_CONFIG_INFINITE = 540
 local FAST_RUN_RATE = 1.6
+local MENU_FREEZE_SCALE = 0.05
 
 local dirty = true
 local ticks = 0
 local status = "Pronto."
-local pause_ui_dismissed = false
-local last_game_paused = false
 
 local wallet_balance = -1
 local bank_balance = -1
@@ -1085,10 +1084,11 @@ local function apply_now(ped)
         end
     end
 
-    if slow_mo or applied_slowmo then
-        local ok = pcall(vise.native.call, "MISC::SET_TIME_SCALE", "f32->", slow_mo and 0.25 or 1.0)
+    local want_scale = if menu_open then MENU_FREEZE_SCALE elseif slow_mo then 0.25 else 1.0
+    if want_scale ~= applied_time_scale then
+        local ok = pcall(vise.native.call, "MISC::SET_TIME_SCALE", "f32->", want_scale)
         if ok then
-            applied_slowmo = slow_mo
+            applied_time_scale = want_scale
         end
     end
 
@@ -1966,35 +1966,18 @@ end
 UI.open_with(toggle_menu, { key = MENU_KEY, pad = MENU_PAD_COMBO })
 
 vise.on_tick(function(dt: number)
+    UI.tick(dt)
     if not vise.native.available() then
-        UI.tick(dt)
         return
     end
-
-    pcall(vise.native.call, "MISC::SET_THIS_SCRIPT_CAN_BE_PAUSED", "b->", false)
-    local ok_pause, pause_flags = pcall(vise.native.call, "MISC::_GET_PAUSE_STATE_FLAGS", "->i32")
-    local game_paused = ok_pause and type(pause_flags) == "number" and pause_flags ~= 0
-    if game_paused ~= last_game_paused then
-        last_game_paused = game_paused
-        vise.log("spectre_menu: game pause state " .. (if game_paused then "on" else "off"))
-    end
-
-    UI.tick(dt)
 
     detect_cash_support()
     tick_reveal_map()
 
     local was_open = menu_open
     menu_open = page_ref ~= nil and UI.is_open(page_ref)
-    if menu_open and game_paused and not pause_ui_dismissed then
-        local closed = pcall(vise.native.call, "UIAPPS::_CLOSE_ALL_UIAPPS", "->")
-        pause_ui_dismissed = closed
-        if closed then
-            vise.log("spectre_menu: pause UI closed for the mod menu")
-        end
-    end
-    if not menu_open then
-        pause_ui_dismissed = false
+    if menu_open ~= was_open then
+        dirty = true
     end
     if menu_open and not was_open then
         read_clock()
@@ -2087,7 +2070,7 @@ vise.on_unload(function(reason: string)
             end
             restore_stamina_ped(sp or ped)
         end
-        if slow_mo or applied_slowmo then
+        if slow_mo or applied_time_scale ~= 1.0 then
             pcall(vise.native.call, "MISC::SET_TIME_SCALE", "f32->", 1.0)
         end
         if spawn_state ~= nil then
@@ -2100,7 +2083,8 @@ vise.on_unload(function(reason: string)
     god, infinite_ammo, never_wanted, slow_mo, infinite_stamina, infinite_focus = false, false, false, false, false, false
     fast_run, invisible, clock_paused = false, false, false
     reveal_active = false
-    applied_god, applied_ammo, applied_wanted, applied_slowmo, applied_stamina, applied_focus = false, false, false, false, false, false
+    applied_god, applied_ammo, applied_wanted, applied_stamina, applied_focus = false, false, false, false, false
+    applied_time_scale = 1.0
     applied_fast_run, applied_invisible, applied_clock_paused = false, false, false
     inf_stamina_ped = nil
     focus_timer = 0.0
