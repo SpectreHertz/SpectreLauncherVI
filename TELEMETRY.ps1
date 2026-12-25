@@ -746,6 +746,40 @@ public class SpectreTelemetry
     {
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+        [StructLayout(LayoutKind.Sequential)]
+        struct NativeRect { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct NativePoint { public int X, Y; }
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hWnd, out NativeRect rect);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hWnd, ref NativePoint point);
+
+        Rectangle GetGameClientRect()
+        {
+            try
+            {
+                Process[] list = Process.GetProcessesByName(procName);
+                foreach (Process p in list)
+                {
+                    try
+                    {
+                        if (p.MainWindowHandle == IntPtr.Zero) continue;
+                        NativeRect cr;
+                        if (!GetClientRect(p.MainWindowHandle, out cr)) continue;
+                        int w = cr.Right - cr.Left;
+                        int h = cr.Bottom - cr.Top;
+                        if (w < 320 || h < 240) continue;
+                        NativePoint pt = new NativePoint();
+                        if (!ClientToScreen(p.MainWindowHandle, ref pt)) continue;
+                        return new Rectangle(pt.X, pt.Y, w, h);
+                    }
+                    catch { }
+                    finally { try { p.Dispose(); } catch { } }
+                }
+            }
+            catch { }
+            var b = Screen.PrimaryScreen.Bounds;
+            return new Rectangle(b.X, b.Y, b.Width, b.Height);
+        }
 
         readonly string procName;
         readonly string speedPath;
@@ -773,6 +807,7 @@ public class SpectreTelemetry
         string unit;
         string lang;
         double scale;
+        float drawScale = 1f;
         Font bigFont;
         Font unitFont;
         Font gearFont;
@@ -843,7 +878,7 @@ public class SpectreTelemetry
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
             TopMost = true;
-            BackColor = Color.FromArgb(10, 14, 24);
+            BackColor = Color.FromArgb(31, 28, 51);
             DoubleBuffered = true;
             AutoScaleMode = AutoScaleMode.None;
             Opacity = 0.88;
@@ -961,36 +996,26 @@ public class SpectreTelemetry
             if (sc > 2.0) sc = 2.0;
             scale = sc;
             DisposeFonts();
-            float s = (float)scale;
-            string kind = NormalizeKind(shownKind);
-            bool car = kind == "car";
-            bigFont = new Font(car ? "Consolas" : "Segoe UI", (car ? 30f : 26f) * s, FontStyle.Bold, GraphicsUnit.Point);
-            unitFont = new Font("Segoe UI", (car ? 10f : 9f) * s, FontStyle.Bold, GraphicsUnit.Point);
-            gearFont = new Font(car ? "Consolas" : "Segoe UI", (car ? 20f : 26f) * s, FontStyle.Bold, GraphicsUnit.Point);
-            gearSmallFont = new Font("Segoe UI", 15f * s, FontStyle.Bold, GraphicsUnit.Point);
-            badgeFont = new Font("Segoe UI", 10f * s, FontStyle.Bold, GraphicsUnit.Point);
-            smallFont = new Font(car ? "Consolas" : "Segoe UI", (car ? 8.6f : 8.2f) * s, FontStyle.Bold, GraphicsUnit.Point);
-            tinyFont = new Font("Segoe UI", 7f * s, FontStyle.Bold, GraphicsUnit.Point);
-            dialFont = new Font("Segoe UI", 7.5f * s, FontStyle.Bold, GraphicsUnit.Point);
-            headingFont = new Font("Segoe UI", 9.5f * s, FontStyle.Bold, GraphicsUnit.Point);
-            compassFont = new Font("Segoe UI", 17f * s, FontStyle.Bold, GraphicsUnit.Point);
-            altFont = new Font("Segoe UI", 14f * s, FontStyle.Bold, GraphicsUnit.Point);
-            float bw = 360f;
-            float bh = 112f;
-            if (kind == "moto" || kind == "jetski") { bw = 240f; bh = 112f; }
-            else if (kind == "air") { bw = 244f; bh = 122f; }
-            else if (kind == "boat") { bw = 244f; bh = 116f; }
-            Width = (int)Math.Ceiling(bw * scale);
-            Height = (int)Math.Ceiling(bh * scale);
-            var area = Screen.PrimaryScreen.WorkingArea;
-            // Every HUD style sits at the bottom-right, raised to keep the in-game corner HUD clear.
-            Left = area.Right - Width - (int)(18 * scale);
-            Top = area.Bottom - Height - (int)(150 * scale);
-            baseOpacity = car ? 0.80 : 0.86;
+            Rectangle game = GetGameClientRect();
+            float hud = game.Height / 1080f;
+            if (hud < 0.5f) hud = 0.5f;
+            if (hud > 4f) hud = 4f;
+            float ui = (float)(scale * hud);
+            drawScale = ui;
+            bigFont = new Font("Segoe UI", 16.5f * ui, FontStyle.Bold, GraphicsUnit.Point);
+            smallFont = new Font("Segoe UI", 12.25f * ui, FontStyle.Regular, GraphicsUnit.Point);
+            Width = (int)Math.Ceiling(300f * ui);
+            Height = (int)Math.Ceiling(62f * ui);
+            // Same footprint as the game's turn indicator, stacked above it and its street-name card.
+            int left = game.Left + (int)Math.Round(32f * hud);
+            int bottom = game.Bottom - (int)Math.Round(322f * hud);
+            Left = left;
+            Top = bottom - Height;
+            baseOpacity = 0.95;
             try { Opacity = baseOpacity * fadeAlpha; } catch { }
             try
             {
-                int radius = Math.Max(8, (int)((car ? 16 : 18) * scale));
+                int radius = Math.Max(6, (int)Math.Round(10f * ui));
                 GraphicsPath path = RoundedPath(new Rectangle(0, 0, Width, Height), radius);
                 using (path)
                 {
@@ -1403,13 +1428,139 @@ public class SpectreTelemetry
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            float s = (float)scale;
-            string kind = NormalizeKind(shownKind);
-            Color accent = AccentFor(kind);
-            if (kind == "car") DrawCarDash(g, s, accent);
-            else if (kind == "moto" || kind == "jetski") DrawStripDash(g, s, accent, kind == "jetski");
-            else if (kind == "air") DrawAirDash(g, s, accent);
-            else DrawBoatDash(g, s, accent);
+            DrawHudDash(g, drawScale, NormalizeKind(shownKind));
+        }
+
+        void DrawHudDash(Graphics g, float s, string kind)
+        {
+            Color panel = Color.FromArgb(31, 28, 51);
+            Color teal = Color.FromArgb(69, 240, 214);
+            Color text = Color.FromArgb(248, 247, 252);
+            Color muted = Color.FromArgb(228, 226, 238);
+            float tileW = 66f * s;
+            using (var panelBrush = new SolidBrush(panel))
+            using (var tealBrush = new SolidBrush(teal))
+            using (var textBrush = new SolidBrush(text))
+            using (var mutedBrush = new SolidBrush(muted))
+            using (var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter })
+            {
+                g.FillRectangle(panelBrush, 0, 0, Width, Height);
+                using (var hi = new SolidBrush(Color.FromArgb(18, 255, 255, 255)))
+                {
+                    g.FillRectangle(hi, 0, 0, Width - tileW, Math.Max(1f, 1f * s));
+                }
+                g.FillRectangle(tealBrush, Width - tileW, 0, tileW, Height);
+                string unitText = unit == "mph" ? "mph" : "km/h";
+                string speedText = (shownValue >= 0 ? shownValue.ToString(CultureInfo.InvariantCulture) : "--") + " " + unitText;
+                float textX = 12f * s;
+                float textW = Math.Max(20f, Width - tileW - textX - 8f * s);
+                if (bigFont != null)
+                {
+                    g.DrawString(speedText, bigFont, textBrush, new RectangleF(textX, 5f * s, textW, 30f * s), sfLeft);
+                }
+                string sub;
+                if (kind == "air")
+                {
+                    sub = "HDG " + HeadingText(shownHdg) + "  \u00B7  ALT " + FormatAlt(shownAlt, unit);
+                }
+                else if (kind == "boat")
+                {
+                    sub = "HDG " + HeadingText(shownHdg);
+                    if (shownGps >= 0) sub += "  \u00B7  GPS " + FormatGps(shownGps, unit);
+                }
+                else
+                {
+                    string gtxt = string.IsNullOrEmpty(shownGear) || shownGear == "-" ? "N" : shownGear;
+                    sub = L("Marcia ", "Gear ") + gtxt;
+                    if (shownGps >= 0) sub += "  \u00B7  GPS " + FormatGps(shownGps, unit);
+                    else sub += "  \u00B7  " + HeadingText(shownHdg);
+                }
+                if (smallFont != null)
+                {
+                    g.DrawString(sub, smallFont, mutedBrush, new RectangleF(textX, 34f * s, textW, 22f * s), sfLeft);
+                }
+                DrawHudIcon(g, s, kind, Width - tileW / 2f, Height / 2f, panel, teal);
+            }
+        }
+
+        void DrawHudIcon(Graphics g, float s, string kind, float cx, float cy, Color ink, Color tile)
+        {
+            using (var inkBrush = new SolidBrush(ink))
+            using (var tileBrush = new SolidBrush(tile))
+            {
+                if (kind == "car")
+                {
+                    PointF[] body = {
+                        new PointF(cx - 20f * s, cy + 5f * s), new PointF(cx - 20f * s, cy - 1f * s),
+                        new PointF(cx - 12f * s, cy - 2f * s), new PointF(cx - 8f * s, cy - 8f * s),
+                        new PointF(cx + 4f * s, cy - 8f * s), new PointF(cx + 10f * s, cy - 2f * s),
+                        new PointF(cx + 19f * s, cy - 1f * s), new PointF(cx + 20f * s, cy + 3f * s),
+                        new PointF(cx + 20f * s, cy + 5f * s)
+                    };
+                    g.FillPolygon(inkBrush, body);
+                    PointF[] win1 = { new PointF(cx - 7f * s, cy - 6f * s), new PointF(cx - 1f * s, cy - 6f * s), new PointF(cx - 1f * s, cy - 2f * s), new PointF(cx - 10f * s, cy - 2f * s) };
+                    PointF[] win2 = { new PointF(cx + 1f * s, cy - 6f * s), new PointF(cx + 4f * s, cy - 6f * s), new PointF(cx + 8f * s, cy - 2f * s), new PointF(cx + 1f * s, cy - 2f * s) };
+                    g.FillPolygon(tileBrush, win1);
+                    g.FillPolygon(tileBrush, win2);
+                    float wr = 4.2f * s;
+                    g.FillEllipse(inkBrush, cx - 11f * s - wr, cy + 5f * s - wr, wr * 2f, wr * 2f);
+                    g.FillEllipse(inkBrush, cx + 11f * s - wr, cy + 5f * s - wr, wr * 2f, wr * 2f);
+                    float hr = 1.4f * s;
+                    g.FillEllipse(tileBrush, cx - 11f * s - hr, cy + 5f * s - hr, hr * 2f, hr * 2f);
+                    g.FillEllipse(tileBrush, cx + 11f * s - hr, cy + 5f * s - hr, hr * 2f, hr * 2f);
+                    return;
+                }
+                if (kind == "air")
+                {
+                    PointF[] plane = {
+                        new PointF(cx + 20f * s, cy), new PointF(cx + 4f * s, cy - 3f * s),
+                        new PointF(cx - 2f * s, cy - 13f * s), new PointF(cx - 6f * s, cy - 13f * s),
+                        new PointF(cx - 2f * s, cy - 3f * s), new PointF(cx - 12f * s, cy - 3f * s),
+                        new PointF(cx - 16f * s, cy - 8f * s), new PointF(cx - 19f * s, cy - 8f * s),
+                        new PointF(cx - 16f * s, cy), new PointF(cx - 19f * s, cy + 8f * s),
+                        new PointF(cx - 16f * s, cy + 8f * s), new PointF(cx - 12f * s, cy + 3f * s),
+                        new PointF(cx - 2f * s, cy + 3f * s), new PointF(cx - 6f * s, cy + 13f * s),
+                        new PointF(cx - 2f * s, cy + 13f * s), new PointF(cx + 4f * s, cy + 3f * s)
+                    };
+                    g.FillPolygon(inkBrush, plane);
+                    return;
+                }
+                if (kind == "boat")
+                {
+                    PointF[] sail = { new PointF(cx - 1f * s, cy - 14f * s), new PointF(cx - 1f * s, cy - 2f * s), new PointF(cx - 13f * s, cy - 2f * s) };
+                    PointF[] sail2 = { new PointF(cx + 2f * s, cy - 11f * s), new PointF(cx + 2f * s, cy - 2f * s), new PointF(cx + 11f * s, cy - 2f * s) };
+                    PointF[] hull = { new PointF(cx - 17f * s, cy + 2f * s), new PointF(cx + 17f * s, cy + 2f * s), new PointF(cx + 11f * s, cy + 8f * s), new PointF(cx - 11f * s, cy + 8f * s) };
+                    g.FillPolygon(inkBrush, sail);
+                    g.FillPolygon(inkBrush, sail2);
+                    g.FillPolygon(inkBrush, hull);
+                    return;
+                }
+                using (var pen = new Pen(ink, 3.2f * s))
+                {
+                    pen.StartCap = LineCap.Round;
+                    pen.EndCap = LineCap.Round;
+                    pen.LineJoin = LineJoin.Round;
+                    if (kind == "jetski")
+                    {
+                        PointF[] hull = { new PointF(cx - 18f * s, cy + 3f * s), new PointF(cx + 12f * s, cy + 3f * s), new PointF(cx + 9f * s, cy + 8f * s), new PointF(cx - 13f * s, cy + 8f * s) };
+                        g.FillPolygon(inkBrush, hull);
+                        g.DrawLine(pen, cx + 2f * s, cy - 2f * s, cx + 2f * s, cy - 10f * s);
+                        g.DrawLine(pen, cx - 4f * s, cy - 10f * s, cx + 8f * s, cy - 10f * s);
+                    }
+                    else
+                    {
+                        float wr = 5f * s;
+                        g.DrawEllipse(pen, cx - 12f * s - wr, cy + 4f * s - wr, wr * 2f, wr * 2f);
+                        g.DrawEllipse(pen, cx + 12f * s - wr, cy + 4f * s - wr, wr * 2f, wr * 2f);
+                        g.DrawLine(pen, cx - 12f * s, cy + 4f * s, cx - 4f * s, cy - 2f * s);
+                        g.DrawLine(pen, cx - 4f * s, cy - 2f * s, cx + 5f * s, cy - 2f * s);
+                        g.DrawLine(pen, cx + 5f * s, cy - 2f * s, cx + 12f * s, cy + 4f * s);
+                        g.DrawLine(pen, cx - 4f * s, cy - 2f * s, cx - 8f * s, cy - 2f * s);
+                        g.DrawLine(pen, cx + 2f * s, cy - 2f * s, cx + 5f * s, cy - 9f * s);
+                        g.DrawLine(pen, cx + 5f * s, cy - 9f * s, cx + 11f * s, cy - 9f * s);
+                    }
+                }
+            }
         }
 
         void FillPanel(Graphics g, RectangleF rect, int radius, Color accent)
