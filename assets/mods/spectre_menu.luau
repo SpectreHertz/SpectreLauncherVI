@@ -1966,7 +1966,9 @@ end
 UI.open_with(toggle_menu, { key = MENU_KEY, pad = MENU_PAD_COMBO })
 
 vise.on_tick(function(dt: number)
-    UI.tick(dt)
+    -- The world is slowed to 5% while the menu is open; keep the UI on real-time
+    -- steps so focus animation and held-direction repeat stay responsive.
+    UI.tick(math.max(dt, 1 / 60))
     if not vise.native.available() then
         return
     end
