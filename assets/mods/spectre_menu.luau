@@ -6,6 +6,66 @@
 local UI = require("ui_kit")
 local MENU_KEY = "HOME"
 local MENU_PAD_COMBO = { "LB", "RB", "DPAD_DOWN" }
+-- Gameplay control hashes disabled while the menu owns the input. The UI kit's own
+-- block passes the wrong boolean for GTA VI's 3-cell PAD::DISABLE_CONTROL_ACTION ABI,
+-- so the menu applies the block itself with disable = true (and keeps it until the
+-- closing button is released).
+local MENU_BLOCKED_ACTIONS = {
+    0x4CF871D0, -- phone
+    0x0F39B3D4, -- radar mode
+    0x972F8D1E, -- character wheel
+    0xE8342FF2, -- multiplayer info
+    0x580C4473, -- HUD special
+    0xF1301666, -- vehicle headlight
+    0xAC4BD4F1, -- wheel menu
+    0xD9D0E1C0, -- jump
+    0x8FFC75D6, -- sprint
+    0xCEFD9220, -- enter vehicle
+    0x07CE1E61, -- attack
+    0xF84FA74F, -- aim
+    0xB2F377E8, -- melee
+    0xE30CD707, -- reload
+    0xDE794E3E, -- cover
+    0xDB096B85, -- duck
+    0x06052D11, -- dive
+    0x7DCA9C75, -- talk
+    0xB73BCA77, -- context
+    0xF19BE385, -- context secondary
+    0x9469BE68, -- draw weapon
+    0xCEE12B50, -- special ability
+    0xD0842EDF, -- next weapon
+    0xF78D7337, -- previous weapon
+    0x7F8D09B8, -- next camera
+    0x9959A6F0, -- look behind
+    0xF8982F00, -- lock-on
+    0xF63A17F9, 0x26A18F47, 0x09A92B8B, -- lock-on options
+    0xF6BB7378, 0x424BD2D2, -- interact
+    0xFEFAB9B4, -- vehicle exit
+    0x63A0D258, -- horn
+    0x65D24C98, -- handbrake
+    0x22E0F7E7, 0x9785CE13, -- radio
+    0x889A626F, -- vehicle weapon
+    0x4D8FB4C1, 0xFDA83190, -- move
+}
+do
+    local extra_names = {
+        "INPUT_LOOK_LR", "INPUT_LOOK_UD", "INPUT_LOOK_UP_ONLY", "INPUT_LOOK_DOWN_ONLY",
+        "INPUT_LOOK_LEFT_ONLY", "INPUT_LOOK_RIGHT_ONLY", "INPUT_ATTACK", "INPUT_AIM",
+        "INPUT_MELEE_ATTACK_LIGHT", "INPUT_MELEE_ATTACK_HEAVY",
+        "INPUT_MOVE_LR", "INPUT_MOVE_UD", "INPUT_MOVE_UP_ONLY", "INPUT_MOVE_DOWN_ONLY",
+        "INPUT_MOVE_LEFT_ONLY", "INPUT_MOVE_RIGHT_ONLY", "INPUT_SPRINT", "INPUT_JUMP",
+        "INPUT_DUCK", "INPUT_ENTER", "INPUT_RELOAD", "INPUT_PHONE", "INPUT_COVER", "INPUT_DIVE",
+        "INPUT_TALK", "INPUT_CONTEXT", "INPUT_CONTEXT_SECONDARY", "INPUT_SELECT_WEAPON",
+        "INPUT_DRAW_WEAPON", "INPUT_VEH_MOVE_LR", "INPUT_VEH_MOVE_UD", "INPUT_VEH_ACCELERATE",
+        "INPUT_VEH_BRAKE", "INPUT_VEH_HORN", "INPUT_VEH_HANDBRAKE", "INPUT_VEH_EXIT",
+        "INPUT_VEH_ATTACK", "INPUT_VEH_AIM", "INPUT_VEH_NEXT_RADIO", "INPUT_VEH_PREV_RADIO",
+        "INPUT_FRONTEND_PAUSE", "INPUT_FRONTEND_PAUSE_ALTERNATE",
+    }
+    for _, name in ipairs(extra_names) do
+        MENU_BLOCKED_ACTIONS[#MENU_BLOCKED_ACTIONS + 1] = vise.joaat(name)
+    end
+end
+local MENU_BUTTON_ACTIONS = { "up", "down", "left", "right", "accept", "back", "alt", "extra", "tab_left", "tab_right" }
 local CASH_CAP = 999999999
 local WALLET = 0x96F2DE61 -- PATHSET_PLAYER_CURRENCY
 local BANK = 0x545AA73A -- PATHSET_PLAYER_CURRENCY_BANK
@@ -439,6 +499,7 @@ local MENU_FREEZE_SCALE = 0.05
 local dirty = true
 local ticks = 0
 local status = "Pronto."
+local menu_block_active = false
 
 local wallet_balance = -1
 local bank_balance = -1
@@ -1982,6 +2043,23 @@ vise.on_tick(function(dt: number)
     menu_open = page_ref ~= nil and UI.is_open(page_ref)
     if open_category_menu ~= nil and not UI.is_open(open_category_menu) then
         open_category_menu = nil
+    end
+    local held_menu_button = false
+    for _, action in ipairs(MENU_BUTTON_ACTIONS) do
+        if UI.input.held(action) then
+            held_menu_button = true
+            break
+        end
+    end
+    if menu_open then
+        menu_block_active = true
+    elseif menu_block_active and not held_menu_button then
+        menu_block_active = false
+    end
+    if menu_block_active then
+        for _, hash in ipairs(MENU_BLOCKED_ACTIONS) do
+            pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, hash, true)
+        end
     end
     if menu_open and open_category_menu == nil and page_ref ~= nil then
         local list = page_ref:list()
