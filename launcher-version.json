@@ -1,6 +1,6 @@
 ﻿{
-    "notes":  "Fixes VODKA RDNA update to 1.4.2: releases now ship both vodka-nr-win64.zip (experimental Neural Rendering) and vodka-rdna-win64.zip. The launcher now prefers the asset matching the build repository, excluding NR/neural variants.",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/4361f6e0a6b16dfdc161614e7df01cbf51caac4a/SpectreLauncherVI-launcher.zip",
-    "version":  "2.11.7",
-    "sha256":  "7588B7CBC1696F57867FE9810910DCFA4B974EFB51CF9A473D8F7E497C3A7004"
+    "notes":  "Installs VISE, the Spectre Menu, Spectre Estates and the speedometer on every build (VODKA, VODKA RDNA, Victory Bogdy, LarpCity, LARP, MiniXS and custom builds). The speedometer stays active with the mod menu off, Victory Bogdy\u0027s bundled Bogdy Menu is disabled, and VISE/Spectre survive build updates. Includes the redesigned speedometer with brand emblems, the expanded vehicle catalogue and gamepad fixes.",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/f9640f0c4485049f32b325ffdf10a90a79a1ecbb/SpectreLauncherVI-launcher.zip",
+    "version":  "2.11.8",
+    "sha256":  "256BEE746745BF9C18B4B1DA2DCA9F70F9303427D119C1EC30023E0BE5089105"
 }
