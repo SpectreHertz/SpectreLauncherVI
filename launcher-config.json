@@ -1,7 +1,7 @@
 ﻿{
     "language":  "it",
     "selectedBuild":  "larpcity",
-    "launcherVersion":  "2.11.7",
+    "launcherVersion":  "2.11.8",
     "launcherUpdateUrl":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/main/launcher-version.json",
     "gameDir":  "",
     "builds":  {

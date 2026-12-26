@@ -30,6 +30,9 @@ Copy-Item -LiteralPath (Join-Path $root 'scripts') -Destination (Join-Path $stag
 if (Test-Path -LiteralPath (Join-Path $root 'assets')) {
     Copy-Item -LiteralPath (Join-Path $root 'assets') -Destination (Join-Path $stage 'assets') -Recurse -Force
 }
+if (Test-Path -LiteralPath (Join-Path $root 'brands')) {
+    Copy-Item -LiteralPath (Join-Path $root 'brands') -Destination (Join-Path $stage 'brands') -Recurse -Force
+}
 
 $zip = Join-Path $OutDir 'SpectreLauncherVI-launcher.zip'
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
