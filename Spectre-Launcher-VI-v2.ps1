@@ -33,7 +33,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.11.8'
+$script:appVersion = '2.11.9'
 $script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
@@ -728,6 +728,7 @@ $script:i18n = @{
         'telemetry.topCenter'='Alto centro'; 'telemetry.topLeft'='Alto sinistra'; 'telemetry.topRight'='Alto destra'
         'telemetry.bottomCenter'='Basso centro'; 'telemetry.bottomLeft'='Basso sinistra'; 'telemetry.bottomRight'='Basso destra'
         'msg.bcpackMissing'='Victory Bogdy richiede il file BCPack. Impostalo in Impostazioni.'
+        'msg.clancyNeedsLauncher'='Clancy richiede DirectX 12 Agility SDK e FSR: il download automatico non e'' riuscito. Si apre Clancy Launcher: completa la configurazione una volta e premi PLAY.'
         'settings.saved'='Impostazioni salvate.'; 'settings.invalid'='Cartella non valida: game_scarlett_master.exe non trovato.'
         'msg.selectGame'='Seleziona la cartella del gioco per iniziare.'; 'msg.gameMissing'='Cartella del gioco non impostata. Vai in Impostazioni.'
         'confirm.installMissing'='L''eseguibile di {0} non è presente. Scaricarlo o compilarlo ora?'
@@ -1121,6 +1122,7 @@ $script:i18n = @{
         'telemetry.topCenter'='Top center'; 'telemetry.topLeft'='Top left'; 'telemetry.topRight'='Top right'
         'telemetry.bottomCenter'='Bottom center'; 'telemetry.bottomLeft'='Bottom left'; 'telemetry.bottomRight'='Bottom right'
         'msg.bcpackMissing'='Victory Bogdy requires the BCPack file. Set it in Settings.'
+        'msg.clancyNeedsLauncher'='Clancy needs the DirectX 12 Agility SDK and FSR: the automatic download failed. Opening Clancy Launcher: finish its one-time setup and press PLAY.'
         'settings.saved'='Settings saved.'; 'settings.invalid'='Invalid folder: game_scarlett_master.exe not found.'
         'msg.selectGame'='Select the game folder to start.'; 'msg.gameMissing'='Game folder not set. Open Settings.'
         'confirm.installMissing'='The {0} executable is missing. Download or build it now?'
@@ -4052,11 +4054,116 @@ function Test-BogdyBuild($b) {
     return ([string]$b.installer -eq 'bogdy' -or [string]$b.process -like 'victory-amd*')
 }
 
+function Test-ClancyBuild($b) {
+    if (-not $b) { return $false }
+    $s = (([string]$b.portwatchId) + ' ' + ([string]$b.portwatchRepo) + ' ' + ([string]$b.repoUrl) + ' ' + ([string]$b.updateRepo) + ' ' + ([string]$b.repo) + ' ' + ([string]$b.name) + ' ' + ([string]$b.process) + ' ' + ([string]$b.exe)).ToLowerInvariant()
+    return ($s -match 'clancy')
+}
+
+function Get-ClancyRoot($b) {
+    if (-not $b) { return '' }
+    $exeDir = Get-BuildExeDir $b
+    if ($exeDir) {
+        if ((Split-Path -Leaf $exeDir) -ieq 'bin') { return (Split-Path -Parent $exeDir) }
+        return $exeDir
+    }
+    $repo = Get-RepoPath $b
+    if ($repo) { return $repo }
+    return ''
+}
+
+function Ensure-ClancyDependencies($b) {
+    $croot = Get-ClancyRoot $b
+    if (-not $croot) { return $false }
+    $binDir = Join-Path $croot 'bin'
+    $d3dDir = Join-Path $binDir 'D3D12'
+    $fsrDir = Join-Path $binDir 'fsr'
+    $coreDll = Join-Path $d3dDir 'D3D12Core.dll'
+    $layersDll = Join-Path $d3dDir 'd3d12SDKLayers.dll'
+    if (-not (Test-Path -LiteralPath $coreDll) -or -not (Test-Path -LiteralPath $layersDll)) {
+        New-Item -ItemType Directory -Force -Path $d3dDir | Out-Null
+        # Reuse the Agility SDK already shipped by VODKA / LarpCity when signed.
+        foreach ($srcDir in @((Join-Path $root 'run-vodka-rdna\D3D12'), (Join-Path $root 'run-larpcity\bin\D3D12'), (Join-Path $root 'run-vodka\D3D12'))) {
+            foreach ($n in @('D3D12Core.dll', 'd3d12SDKLayers.dll')) {
+                $dst = Join-Path $d3dDir $n
+                if (Test-Path -LiteralPath $dst) { continue }
+                $src = Join-Path $srcDir $n
+                if (-not (Test-Path -LiteralPath $src)) { continue }
+                try {
+                    $sig = Get-AuthenticodeSignature -LiteralPath $src
+                    if ($sig -and $sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -match 'Microsoft') {
+                        Copy-Item -LiteralPath $src -Destination $dst -Force
+                    }
+                } catch { }
+            }
+        }
+        if (-not (Test-Path -LiteralPath $coreDll) -or -not (Test-Path -LiteralPath $layersDll)) {
+            $cache = Join-Path $env:TEMP 'spectre-clancy-deps'
+            New-Item -ItemType Directory -Force -Path $cache | Out-Null
+            $nupkg = Join-Path $cache 'microsoft.direct3d.d3d12.1.620.2.nupkg'
+            $pkgOk = $false
+            if (Test-Path -LiteralPath $nupkg) {
+                try {
+                    Add-Type -AssemblyName System.IO.Compression.FileSystem
+                    $z0 = [System.IO.Compression.ZipFile]::OpenRead($nupkg)
+                    $pkgOk = (@($z0.Entries | Where-Object { $_.FullName -eq 'build/native/bin/x64/D3D12Core.dll' }).Count -gt 0)
+                    $z0.Dispose()
+                } catch { $pkgOk = $false }
+            }
+            if (-not $pkgOk) {
+                if (Test-Path -LiteralPath $nupkg) { Remove-Item -LiteralPath $nupkg -Force -ErrorAction SilentlyContinue }
+                Invoke-DownloadWithProgress 'https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.620.2/microsoft.direct3d.d3d12.1.620.2.nupkg' $nupkg 'DirectX 12 Agility SDK 1.620.2'
+            }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $z = [System.IO.Compression.ZipFile]::OpenRead($nupkg)
+            try {
+                foreach ($n in @('D3D12Core.dll', 'd3d12SDKLayers.dll')) {
+                    $entry = $z.Entries | Where-Object { $_.FullName -eq ('build/native/bin/x64/' + $n) } | Select-Object -First 1
+                    if (-not $entry) { continue }
+                    $tmp = Join-Path $cache ('extract-' + $n)
+                    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $tmp, $true)
+                    try {
+                        $sig = Get-AuthenticodeSignature -LiteralPath $tmp
+                        if ($sig -and $sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -match 'Microsoft') {
+                            Copy-Item -LiteralPath $tmp -Destination (Join-Path $d3dDir $n) -Force
+                        }
+                    } finally {
+                        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+                    }
+                }
+            } finally { $z.Dispose() }
+        }
+    }
+    # FSR DLLs are optional for Clancy: reuse the signed ones already installed for VODKA/VODKA RDNA/LarpCity.
+    if (-not (Test-Path -LiteralPath (Join-Path $fsrDir 'amd_fidelityfx_loader_dx12.dll')) -or -not (Test-Path -LiteralPath (Join-Path $fsrDir 'amd_fidelityfx_upscaler_dx12.dll'))) {
+        $sources = @((Join-Path $root 'run-vodka-rdna\fsr'), (Join-Path $root 'run-vodka\fsr'), (Join-Path $root 'run-larpcity\bin\fsr'), (Join-Path $root 'run-larpcity\fsr'))
+        $srcFound = $null
+        foreach ($s in $sources) {
+            if ((Test-Path -LiteralPath (Join-Path $s 'amd_fidelityfx_loader_dx12.dll')) -and (Test-Path -LiteralPath (Join-Path $s 'amd_fidelityfx_upscaler_dx12.dll'))) { $srcFound = $s; break }
+        }
+        if ($srcFound) {
+            New-Item -ItemType Directory -Force -Path $fsrDir | Out-Null
+            foreach ($n in @('amd_fidelityfx_loader_dx12.dll', 'amd_fidelityfx_upscaler_dx12.dll', 'amd_fidelityfx_framegeneration_dx12.dll', 'LICENSE.md')) {
+                $src = Join-Path $srcFound $n
+                $dst = Join-Path $fsrDir $n
+                if ((Test-Path -LiteralPath $src) -and -not (Test-Path -LiteralPath $dst)) {
+                    try {
+                        $sig = Get-AuthenticodeSignature -LiteralPath $src
+                        if ($n -eq 'LICENSE.md' -or ($sig -and $sig.Status -eq 'Valid')) { Copy-Item -LiteralPath $src -Destination $dst -Force }
+                    } catch { }
+                }
+            }
+        }
+    }
+    return (Test-Path -LiteralPath $coreDll)
+}
+
 function Test-ModMenuSupported($b) {
     if (-not $b) { return $false }
     $kind = (([string]$b.portwatchId) + ' ' + ([string]$b.name) + ' ' + ([string]$b.repo) + ' ' + ([string]$b.process) + ' ' + ([string]$b.exe)).ToLowerInvariant()
     # Kelvaroq/Coroq only load script hooks from their own Mods page, not an xinput proxy.
     if ($kind -match 'kelvaroq|coroq') { return $false }
+    if (Test-ClancyBuild $b) { return $true }
     if ([string]$b.launchMode -in @('cmd', 'vodka', 'minixs')) { return $true }
     if ([string]$b.installer -in @('bogdy', 'larpamd', 'larpcity', 'vodka', 'minixs')) { return $true }
     if ($b.custom -or [string]$b.launchMode -eq 'exe') {
@@ -4087,6 +4194,12 @@ function Disable-BogdyBundledMods([string]$exeDir) {
 
 function Test-ViseInstalled($b) {
     if (-not $b) { return $false }
+    if (Test-ClancyBuild $b) {
+        $croot = Get-ClancyRoot $b
+        if (-not $croot) { return $false }
+        $viseDir = Join-Path $croot 'mods\vise'
+        return ((Test-Path -LiteralPath (Join-Path $viseDir 'vise_core.dll')) -and (Test-Path -LiteralPath (Join-Path $viseDir 'plugins\vise-luau.asi')) -and (Test-Path -LiteralPath (Join-Path $viseDir 'profiles\1.0.2.1.json')))
+    }
     $exeDir = Get-BuildExeDir $b
     if (-not $exeDir) { return $false }
     if (-not (Test-Path -LiteralPath (Join-Path $exeDir 'vise_core.dll'))) { return $false }
@@ -4118,6 +4231,18 @@ function Get-SpectreEstatesScriptPath {
 
 function Get-SpectreCarsAssetDir {
     return (Join-Path $root 'assets\mods\spectre_cars')
+}
+
+function Get-SpectreScriptDir($b) {
+    if (-not $b) { return '' }
+    if (Test-ClancyBuild $b) {
+        $croot = Get-ClancyRoot $b
+        if ($croot) { return (Join-Path $croot 'mods\vise\scripts') }
+        return ''
+    }
+    $exeDir = Get-BuildExeDir $b
+    if (-not $exeDir) { return '' }
+    return (Join-Path $exeDir 'scripts')
 }
 
 function Enable-ViseModMenuOverlay($exeDir) {
@@ -4163,12 +4288,7 @@ function Get-ViseReleaseInfo {
     return (Get-ModReleaseInfo @{ repo = 'letilav0/VISE'; assetPattern = '^VISE-Runner-Bundle-.*-windows-x64\.zip$' })
 }
 
-function Install-ViseRuntime($b) {
-    $exeDir = Get-BuildExeDir $b
-    if (-not $exeDir) { throw 'Cartella runner non trovata' }
-    $bogdy = Test-BogdyBuild $b
-    if ($bogdy) { Disable-BogdyBundledMods $exeDir }
-    if (Test-ViseInstalled $b) { return $true }
+function Get-ViseBundleRoot {
     $rel = Get-ViseReleaseInfo
     $sumUrl = "https://github.com/letilav0/VISE/releases/download/$($rel.Tag)/SHA256SUMS.txt"
     $sumContent = (Invoke-WebRequest -Uri $sumUrl -UseBasicParsing -TimeoutSec 25).Content
@@ -4203,10 +4323,75 @@ function Install-ViseRuntime($b) {
         $installer = Get-ChildItem -LiteralPath $stage -Recurse -File -Filter 'Install-VISE.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
     }
     if (-not $installer) { throw 'Install-VISE.cmd non trovato' }
-    $arg = '/c ""' + $installer.FullName + '" /install "' + $exeDir + '" --no-trainer'
+    return (Split-Path -Parent $installer.FullName)
+}
+
+function Write-ViseConfigForClancy([string]$viseDir) {
+    $ini = Join-Path $viseDir 'vise.ini'
+    if (-not (Test-Path -LiteralPath $ini)) {
+        $content = @(
+            '[vise]',
+            'tick_hz = 60',
+            'game_tick = frame',
+            'log_level = info',
+            'enable_luau_watch = true',
+            'enable_overlay = true',
+            'frame_gen_compat = off',
+            'hide_cursor = false',
+            'auto_skip_intro = false',
+            '',
+            '[luau]',
+            'max_scripts = 64'
+        ) -join "`r`n"
+        [IO.File]::WriteAllText($ini, $content + "`r`n", (New-Object Text.UTF8Encoding($false)))
+    } else {
+        Enable-ViseModMenuOverlay $viseDir
+    }
+}
+
+function Install-ViseForClancy($b) {
+    $croot = Get-ClancyRoot $b
+    if (-not $croot) { throw 'Cartella Clancy non trovata' }
+    $viseDir = Join-Path $croot 'mods\vise'
+    if (Test-ViseInstalled $b) { return $true }
+    $bundle = Get-ViseBundleRoot
+    $pluginsSrc = Join-Path $bundle 'plugins'
+    $scriptsSrc = Join-Path $bundle 'scripts'
+    $profilesSrc = Join-Path $bundle 'profiles'
+    New-Item -ItemType Directory -Force -Path $viseDir, (Join-Path $viseDir 'plugins'), (Join-Path $viseDir 'scripts'), (Join-Path $viseDir 'profiles') | Out-Null
+    Copy-Item -LiteralPath (Join-Path $bundle 'vise_core.dll') -Destination (Join-Path $viseDir 'vise_core.dll') -Force
+    foreach ($opt in @('ViceHook.dll', 'vise-bundle.json')) {
+        $src = Join-Path $bundle $opt
+        if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $viseDir $opt) -Force }
+    }
+    foreach ($plugin in @('vise-luau.asi', 'vise-textures.asi')) {
+        $src = Join-Path $pluginsSrc $plugin
+        if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $viseDir ('plugins\' + $plugin)) -Force }
+    }
+    if (Test-Path -LiteralPath $profilesSrc) {
+        Copy-Item -Path (Join-Path $profilesSrc '*') -Destination (Join-Path $viseDir 'profiles') -Recurse -Force
+    }
+    if (Test-Path -LiteralPath $scriptsSrc) {
+        Copy-Item -Path (Join-Path $scriptsSrc '*') -Destination (Join-Path $viseDir 'scripts') -Recurse -Force
+    }
+    Write-ViseConfigForClancy $viseDir
+    return (Test-ViseInstalled $b)
+}
+
+function Install-ViseRuntime($b) {
+    if (Test-ClancyBuild $b) { return (Install-ViseForClancy $b) }
+    $exeDir = Get-BuildExeDir $b
+    if (-not $exeDir) { throw 'Cartella runner non trovata' }
+    $bogdy = Test-BogdyBuild $b
+    if ($bogdy) { Disable-BogdyBundledMods $exeDir }
+    if (Test-ViseInstalled $b) { return $true }
+    $bundle = Get-ViseBundleRoot
+    $installer = Join-Path $bundle 'Install-VISE.cmd'
+    if (-not (Test-Path -LiteralPath $installer)) { throw 'Install-VISE.cmd non trovato' }
+    $arg = '/c ""' + $installer + '" /install "' + $exeDir + '" --no-trainer'
     if ($bogdy) { $arg += ' -DisableExternalViceHook' }
     $arg += '"'
-    $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList $arg -WorkingDirectory (Split-Path -Parent $installer.FullName) -WindowStyle Hidden -Wait -PassThru
+    $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList $arg -WorkingDirectory $bundle -WindowStyle Hidden -Wait -PassThru
     if (-not (Test-ViseInstalled $b)) { throw ('Install-VISE exit ' + $proc.ExitCode) }
     $disabled = Join-Path $exeDir 'plugins\.disabled'
     New-Item -ItemType Directory -Force -Path $disabled | Out-Null
@@ -4240,9 +4425,8 @@ function Test-SpectreMenuScriptState([string]$dest, [bool]$menuOn) {
 }
 
 function Remove-SpectreMenuFiles($b) {
-    $exeDir = Get-BuildExeDir $b
-    if (-not $exeDir) { return }
-    $scriptDir = Join-Path $exeDir 'scripts'
+    $scriptDir = Get-SpectreScriptDir $b
+    if (-not $scriptDir) { return }
     foreach ($name in @('spectre_menu.luau', 'spectre_estates.luau')) {
         $p = Join-Path $scriptDir $name
         if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
@@ -4256,7 +4440,8 @@ function Remove-SpectreMenuFiles($b) {
 function Deploy-SpectreMenuFiles($b, [bool]$menuOn) {
     $exeDir = Get-BuildExeDir $b
     if (-not $exeDir) { throw 'Cartella runner non trovata' }
-    $scriptDir = Join-Path $exeDir 'scripts'
+    $scriptDir = Get-SpectreScriptDir $b
+    if (-not $scriptDir) { throw 'Cartella script VISE non trovata' }
     New-Item -ItemType Directory -Force -Path $scriptDir | Out-Null
     Write-SpectreMenuScript (Join-Path $scriptDir 'spectre_menu.luau') $menuOn
     $srcCars = Get-SpectreCarsAssetDir
@@ -4276,7 +4461,8 @@ function Deploy-SpectreMenuFiles($b, [bool]$menuOn) {
     } elseif (Test-Path -LiteralPath $estatesDest) {
         Remove-Item -LiteralPath $estatesDest -Force -ErrorAction SilentlyContinue
     }
-    Enable-ViseModMenuOverlay $exeDir
+    $overlayDir = if (Test-ClancyBuild $b) { Join-Path (Get-ClancyRoot $b) 'mods\vise' } else { $exeDir }
+    Enable-ViseModMenuOverlay $overlayDir
 }
 
 function Ensure-SpectreStack($b, [bool]$allowInstall = $true) {
@@ -4365,9 +4551,9 @@ function Update-ModMenuState {
         if (-not $supported) {
             $ui.TxtModMenuStatus.Text = (T 'settings.modMenuNoBuild')
         } elseif ($enabled) {
-            $exeDir = Get-BuildExeDir $b
-            $menuDest = if ($exeDir) { Join-Path $exeDir 'scripts\spectre_menu.luau' } else { '' }
-            $estatesDest = if ($exeDir) { Join-Path $exeDir 'scripts\spectre_estates.luau' } else { '' }
+            $scriptDir = Get-SpectreScriptDir $b
+            $menuDest = if ($scriptDir) { Join-Path $scriptDir 'spectre_menu.luau' } else { '' }
+            $estatesDest = if ($scriptDir) { Join-Path $scriptDir 'spectre_estates.luau' } else { '' }
             $menuOk = (Test-ViseInstalled $b) -and (Test-SpectreMenuScriptState $menuDest $true)
             if ($script:cfg.estatesModEnabled -eq $true) { $menuOk = $menuOk -and (Test-Path -LiteralPath $estatesDest) }
             $ui.TxtModMenuStatus.Text = if ($menuOk) { (T 'settings.modMenuOn') } else { (T 'settings.modMenuPending') }
@@ -4385,8 +4571,10 @@ function Repair-ModMenuIfNeeded($b) {
     if (-not (Test-ModMenuSupported $b)) { return }
     $exeDir = Get-BuildExeDir $b
     if (-not $exeDir) { return }
+    $scriptDir = Get-SpectreScriptDir $b
+    if (-not $scriptDir) { return }
     $hadVise = Test-ViseInstalled $b
-    $scriptFile = Join-Path $exeDir 'scripts\spectre_menu.luau'
+    $scriptFile = Join-Path $scriptDir 'spectre_menu.luau'
     $hadState = Test-SpectreMenuScriptState $scriptFile $wantMenu
     $ok = $false
     try { $ok = Ensure-SpectreStack $b $true } catch { $ok = $false }
@@ -5678,9 +5866,13 @@ function Write-TelemetryLayout {
 
 function Get-SpeedometerDataPath($b) {
     try {
-        $exeDir = Split-Path -Parent (Get-ExePath $b)
-        if (-not $exeDir) { return '' }
-        return (Join-Path $exeDir 'scripts\.data\spectre_menu.json')
+        $scriptDir = Get-SpectreScriptDir $b
+        if (-not $scriptDir) {
+            $exeDir = Split-Path -Parent (Get-ExePath $b)
+            if (-not $exeDir) { return '' }
+            $scriptDir = Join-Path $exeDir 'scripts'
+        }
+        return (Join-Path $scriptDir '.data\spectre_menu.json')
     } catch { return '' }
 }
 
@@ -7958,6 +8150,10 @@ function Get-CustomEngine($b) {
     $exeName = ''
     try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
     $proc = [string]$b.process
+    if (Test-ClancyBuild $b -or $exeName -ieq 'clancy' -or $proc -ieq 'clancy') { return 'clancy' }
+    try {
+        if (Test-Path -LiteralPath (Join-Path $repo 'bin\clancy.exe')) { return 'clancy' }
+    } catch { }
 
     # Marker files written by the known runtimes or shipped with their sources.
     $markers = @{
@@ -8078,7 +8274,7 @@ function Get-CustomDocInfo($b) {
     if ($txt.Length -gt 262144) { $txt = $txt.Substring(0, 262144) }
     $info.Text = $txt
 
-    foreach ($prefix in @('KN_', 'DARNER_', 'VICTORY_', 'LARP_', 'KESTREL_')) {
+    foreach ($prefix in @('KN_', 'DARNER_', 'VICTORY_', 'LARP_', 'KESTREL_', 'CLANCY_')) {
         if ($txt -match ('(?m)\b' + [regex]::Escape($prefix) + '[A-Z0-9_]+')) { $info.EnvPrefix = $prefix; break }
     }
     if ($txt -match '(?im)\brun\b[^\r\n`]{0,200}--execute') {
@@ -8262,6 +8458,7 @@ function Initialize-CustomBuild($b) {
             elseif ($doc.EnvPrefix -eq 'DARNER_') { $engine = 'darner' }
             elseif ($doc.EnvPrefix -eq 'VICTORY_') { $engine = 'victory' }
             elseif ($doc.EnvPrefix -eq 'LARP_') { $engine = 'larp' }
+            elseif ($doc.EnvPrefix -eq 'CLANCY_') { $engine = 'clancy' }
         }
     }
     if ([string]$b.engine -ne $engine) {
@@ -8277,7 +8474,21 @@ function Initialize-CustomBuild($b) {
         if (Test-Path -LiteralPath $cand) { $rootScript = [string]$b.launchScript }
     }
 
-    if ($engine -in @('darner', 'larp', 'victory', 'kestrel')) {
+    if ($engine -eq 'clancy') {
+        $b.saveFamily = 'larp'
+        if (-not [string]$b.console) { $b.console = 'series-s' }
+        $clancyBin = Join-Path (Get-RepoPath $b) 'bin\clancy.exe'
+        if (Test-Path -LiteralPath $clancyBin) {
+            $b.exe = 'bin\clancy.exe'
+            $exeBase = 'clancy'
+            $exePath = $clancyBin
+            $hasExe = $true
+        }
+        $b.process = 'clancy'
+        $b.launchMode = 'exe'
+        $b.launchScript = ''
+        $b.launchArgs = 'run "{game}" --execute --console series-s'
+    } elseif ($engine -in @('darner', 'larp', 'victory', 'kestrel')) {
         if ($engine -eq 'larp' -or $engine -eq 'kestrel') { $b.saveFamily = 'larp' } else { $b.saveFamily = 'victory' }
         if (-not [string]$b.console) { $b.console = 'series-s' }
         if ($exeBase) { $b.process = $exeBase }
@@ -8316,6 +8527,7 @@ function Initialize-CustomBuild($b) {
             if ($engine -eq 'larp') { Sync-LarpRuntimeLibs $b }
             elseif ($engine -eq 'darner' -or $engine -eq 'victory') { Sync-VictoryRuntimeLibs $b }
             elseif ($engine -eq 'kestrel') { Sync-KestrelRuntimeLibs $b }
+            elseif ($engine -eq 'clancy') { }
             else { Sync-GenericRuntimeLibs $b }
         } catch { Add-LogT 'log.larpLibsFail' @($_.Exception.Message) }
     }
@@ -8421,7 +8633,12 @@ function Resolve-CustomExe($b) {
     if ([string]$b.launchMode -notin @('script', 'external')) { $b.launchMode = 'exe' }
     if (-not [string]$b.launchArgs) {
         if ($b.process -eq 'larp') { $b.launchArgs = 'run "{game}" --execute --console series-s' }
+        elseif ($b.process -eq 'clancy' -or $engine -eq 'clancy') { $b.launchArgs = 'run "{game}" --execute --console series-s' }
         elseif ($b.process -like 'victory*' -or $b.process -eq 'darner') { $b.launchArgs = 'run "{game}" --execute' }
+    }
+    if ($b.process -eq 'clancy' -or $engine -eq 'clancy') {
+        $b | Add-Member -NotePropertyName saveFamily -NotePropertyValue 'larp' -Force
+        $b | Add-Member -NotePropertyName engine -NotePropertyValue 'clancy' -Force
     }
     Save-Config
     Add-LogT 'log.customExeSet' @($b.exe)
@@ -8558,6 +8775,22 @@ function Start-SelectedGame {
                     if (Test-Path -LiteralPath $cand) { $env:KN_CONTROLS_INI = $cand; break }
                 }
             }
+            if ($b.engine -eq 'clancy' -or [string]$b.process -eq 'clancy' -or $exeBase -eq 'clancy' -or (Test-ClancyBuild $b)) {
+                $env:CLANCY_GAME_DIR = [string]$script:cfg.gameDir
+                $env:CLANCY_DATA_DIR = $dataDir
+                $env:CLANCY_CACHE_DIR = $cacheDir
+                # Sensible defaults for a direct launch; build user.env can override them.
+                $env:CLANCY_DISPLAY_SIZE = 'host'
+                $env:CLANCY_DISPLAY_MODE = 'borderless'
+                $env:CLANCY_FRAME_RATE = '60'
+                $clancyLocalData = Join-Path $env:LOCALAPPDATA 'clancy\data'
+                if ((Test-Path -LiteralPath $clancyLocalData) -and -not (Get-ChildItem -LiteralPath $dataDir -Force -ErrorAction SilentlyContinue)) {
+                    try {
+                        Copy-Item -Path (Join-Path $clancyLocalData '*') -Destination $dataDir -Recurse -Force -ErrorAction SilentlyContinue
+                        Add-LogT 'log.savesMigrated' @($clancyLocalData, $dataDir)
+                    } catch { }
+                }
+            }
         }
     }
     Apply-LarpLaunchOptions $b
@@ -8608,8 +8841,20 @@ function Start-SelectedGame {
     } elseif ($b.launchMode -eq 'exe') {
         $exe = Get-ExePath $b
         if (-not (Test-Path -LiteralPath $exe)) { Add-LogT 'log.exeMissing' @($exe); return }
+        $isClancy = ((Test-ClancyBuild $b) -or [string]$b.engine -eq 'clancy' -or [string]$b.process -eq 'clancy')
+        if ($isClancy) {
+            try { $null = Ensure-ClancyDependencies $b } catch { Add-Log ('clancy deps: ' + $_.Exception.Message) }
+            $clancyRoot = Get-ClancyRoot $b
+            if ($clancyRoot -and -not (Test-Path -LiteralPath (Join-Path $clancyRoot 'bin\D3D12\D3D12Core.dll'))) {
+                Show-Notification (T 'app.title') (T 'msg.clancyNeedsLauncher') 'warning' 12
+                $clLauncher = Join-Path $clancyRoot 'Clancy Launcher.exe'
+                if (Test-Path -LiteralPath $clLauncher) { try { Start-Process -FilePath $clLauncher -WorkingDirectory $clancyRoot | Out-Null } catch { } }
+                return
+            }
+        }
         $gameExe = Join-Path ([string]$script:cfg.gameDir) 'game_scarlett_master.exe'
         $argLine = [string]$b.launchArgs
+        if (-not $argLine -and $isClancy) { $argLine = 'run "{game}" --execute --console ' + $console }
         $sbArgs = @(Get-LaunchOptionCliArgs $b)
         if ($sbArgs.Count -gt 0) { $argLine = (($argLine + ' ' + ($sbArgs -join ' ')).Trim()) }
         $extra = Get-ExtraLaunchArgs $b
@@ -8619,7 +8864,7 @@ function Start-SelectedGame {
         if ($argLine) {
             $argLine = $argLine.Replace('{game}', $gameExe).Replace('{gameDir}', [string]$script:cfg.gameDir).Replace('{repo}', (Get-RepoPath $b))
         }
-        if ($b.engine -in @('larp', 'victory', 'darner', 'kestrel') -or @('larp', 'victory', 'darner', 'kestrel') -contains [string]$b.process -or [string]$b.process -like 'victory*' -or [string]$b.process -like 'darner*' -or [string]$b.process -like 'kestrel*') {
+        if ($b.engine -in @('larp', 'victory', 'darner', 'kestrel', 'clancy') -or @('larp', 'victory', 'darner', 'kestrel', 'clancy') -contains [string]$b.process -or [string]$b.process -like 'victory*' -or [string]$b.process -like 'darner*' -or [string]$b.process -like 'kestrel*') {
             if ($argLine -match '--console\s+\S+') {
                 $argLine = $argLine -replace '--console\s+\S+', "--console $console"
             } elseif ($argLine -match '^\s*run\b') {
@@ -8948,7 +9193,14 @@ function Install-CustomRelease($b, [string]$tagOverride = '', [switch]$Probe) {
         $b.process = $process
         $b.launchMode = 'exe'
         $eng = Get-CustomEngine $b
-        if ($eng -eq 'larp' -or $process -eq 'larp') {
+        if ((Test-ClancyBuild $b) -or $eng -eq 'clancy' -or $process -eq 'clancy') {
+            if (Test-Path -LiteralPath (Join-Path $dest 'bin\clancy.exe')) { $b.exe = 'bin\clancy.exe' }
+            $b.process = 'clancy'
+            $b.launchMode = 'exe'
+            $b.launchArgs = 'run "{game}" --execute --console series-s'
+            $b.saveFamily = 'larp'
+            $b | Add-Member -NotePropertyName engine -NotePropertyValue 'clancy' -Force
+        } elseif ($eng -eq 'larp' -or $process -eq 'larp') {
             $b.launchArgs = 'run "{game}" --execute --console series-s'
             $b.saveFamily = 'larp'
         } elseif ($eng -eq 'darner' -or $process -eq 'darner') {
@@ -8969,6 +9221,8 @@ function Install-CustomRelease($b, [string]$tagOverride = '', [switch]$Probe) {
         }
         Save-Config
         if (-not $Probe) {
+            try { if (Test-ClancyBuild $b) { $null = Ensure-ClancyDependencies $b } } catch { Add-Log ('clancy deps: ' + $_.Exception.Message) }
+            try { Repair-ModMenuIfNeeded $b } catch { }
             Set-Bar 100; Pump
             $script:buildUpdateTags.Remove($script:buildId)
             try { Update-DefaultBuildList } catch { }
@@ -9029,9 +9283,17 @@ function Update-PrecompiledCustom($b, [string]$tagOverride = '') {
                 Where-Object { $_.Parent.Name -ieq 'bin' } | Select-Object -First 1
             if ($src) {
                 $t = Join-Path $destDir $n
-                if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }
-                Copy-Item -LiteralPath $src.FullName -Destination $t -Recurse -Force
+                if ((Test-ClancyBuild $b -or [string]$b.engine -eq 'clancy') -and ($n -in @('fsr', 'D3D12'))) {
+                    New-Item -ItemType Directory -Force -Path $t | Out-Null
+                    Copy-Item -Path (Join-Path $src.FullName '*') -Destination $t -Recurse -Force -ErrorAction SilentlyContinue
+                } else {
+                    if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }
+                    Copy-Item -LiteralPath $src.FullName -Destination $t -Recurse -Force
+                }
             }
+        }
+        if (Test-ClancyBuild $b -or [string]$b.engine -eq 'clancy') {
+            try { $null = Ensure-ClancyDependencies $b } catch { }
         }
         $bi = Get-BuildInfoPath $b
         if ($bi) { @("tag=$tag", "updated=$((Get-Date).ToString('o'))") | Set-Content -LiteralPath $bi -Encoding ASCII }
