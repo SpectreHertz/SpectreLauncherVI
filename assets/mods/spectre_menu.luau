@@ -4,6 +4,9 @@
 -- Native calls run only inside vise.on_tick; the UI kit draws its screens from the same tick.
 
 local UI = require("ui_kit")
+-- The launcher rewrites this line to false on builds where the menu is off but
+-- the speedometer still needs the telemetry this script writes.
+local MENU_HOTKEY_ENABLED = true
 local MENU_KEY = "HOME"
 local MENU_PAD_COMBO = { "LB", "RB", "DPAD_DOWN" }
 -- Gameplay control hashes disabled while the menu owns the input. The UI kit's own
@@ -120,197 +123,348 @@ local CAR_CATEGORIES = {
     {
         label = "SUPERCAR",
         cars = {
-            { name = "Cheetah Classic", make = "Grotti", hash = "0xA7F6AF9F0637077C", img = "spectre_cars/cheetah2.jpg" }, -- vise-validate: model-hash
-            { name = "Emerus", make = "Progen", hash = "0x9132B1FA6B156C7C", img = "spectre_cars/emerus.jpg" }, -- vise-validate: model-hash
-            { name = "Furia", make = "Piccia", hash = "0x53A3F4AE497E0C3B", img = "spectre_cars/furia.jpg" }, -- vise-validate: model-hash
-            { name = "Infernus Classic", make = "Pegassi", hash = "0x541613F9417C82BA", img = "spectre_cars/infernus2.jpg" }, -- vise-validate: model-hash
-            { name = "Itali RSX", make = "Grotti", hash = "0xFC18EF4CCE88602D", img = "spectre_cars/italirsx.jpg" }, -- vise-validate: model-hash
-            { name = "Tempesta", make = "Pegassi", hash = "0xC5DFEB180225A12A", img = "spectre_cars/tempesta.jpg" }, -- vise-validate: model-hash
-            { name = "Thrax", make = "Truffade", hash = "0x98616824B640027A", img = "spectre_cars/thrax.jpg" }, -- vise-validate: model-hash
-            { name = "Vitello", make = "Pegassi", hash = "0xB6D4DCD1E5ACCBE0", img = "spectre_cars/vitello.jpg" }, -- vise-validate: model-hash
-            { name = "Zorrusso", make = "Granforma", hash = "0xE2DB600C92AC9F01", img = "spectre_cars/zorrusso.jpg" }, -- vise-validate: model-hash
+            { name = "Cheetah Classic", make = "Grotti", hash = "0xA7F6AF9F0637077C", img = "spectre_cars/cheetah2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Emerus", make = "Progen", hash = "0x9132B1FA6B156C7C", img = "spectre_cars/emerus.jpg" },
+ -- vise-validate: model-hash
+            { name = "Furia", make = "Piccia", hash = "0x53A3F4AE497E0C3B", img = "spectre_cars/furia.jpg" },
+ -- vise-validate: model-hash
+            { name = "Infernus Classic", make = "Pegassi", hash = "0x541613F9417C82BA", img = "spectre_cars/infernus2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Itali RSX", make = "Grotti", hash = "0xFC18EF4CCE88602D", img = "spectre_cars/italirsx.jpg" },
+ -- vise-validate: model-hash
+            { name = "Tempesta", make = "Pegassi", hash = "0xC5DFEB180225A12A", img = "spectre_cars/tempesta.jpg" },
+ -- vise-validate: model-hash
+            { name = "Thrax", make = "Truffade", hash = "0x98616824B640027A", img = "spectre_cars/thrax.jpg" },
+ -- vise-validate: model-hash
+            { name = "Vitello", make = "Pegassi", hash = "0xB6D4DCD1E5ACCBE0", img = "spectre_cars/vitello.jpg" },
+ -- vise-validate: model-hash
+            { name = "Zorrusso", make = "Granforma", hash = "0xE2DB600C92AC9F01", img = "spectre_cars/zorrusso.jpg" },
+ -- vise-validate: model-hash
         },
     },
     {
         label = "SPORTIVE",
         cars = {
-            { name = "Banshee", make = "Bravado", hash = "0x4892BE1F9E76DE37", img = "spectre_cars/banshee.jpg" }, -- vise-validate: model-hash
-            { name = "Carbonizzare", make = "Grotti", hash = "0xAB50F48174204E80", img = "spectre_cars/carbonizzare.jpg" }, -- vise-validate: model-hash
-            { name = "Comet Retro Custom", make = "Pfister", hash = "0xD13C87879EDBAE35", img = "spectre_cars/cometretro.jpg" }, -- vise-validate: model-hash
-            { name = "Comet S2 Cabrio", make = "Pfister", hash = "0xF061C09618DF81F2", img = "spectre_cars/comet7.jpg" }, -- vise-validate: model-hash
-            { name = "Coquette", make = "Invetero", hash = "0xEAAF21F38026627D", img = "spectre_cars/coquette.jpg" }, -- vise-validate: model-hash
-            { name = "Coquette D10", make = "Invetero", hash = "0x96F79E5E3405B7E9", img = "spectre_cars/coquette4.jpg" }, -- vise-validate: model-hash
-            { name = "Growler", make = "Pfister", hash = "0x45F41128D3E3CCE2", img = "spectre_cars/growler.jpg" }, -- vise-validate: model-hash
-            { name = "Kit Car", make = "Reynolds", hash = "0x4D7D198C1208432D", img = "spectre_cars/wymankitcar.jpg" }, -- vise-validate: model-hash
-            { name = "Mamba GT", make = "Declasse", hash = "0x7BC49229355A3150", img = "spectre_cars/mambagt.jpg" }, -- vise-validate: model-hash
-            { name = "Neon", make = "Pfister", hash = "0xE37CF089BDAFE9F0", img = "spectre_cars/neon.jpg" }, -- vise-validate: model-hash
-            { name = "Schafter V12", make = "Benefactor", hash = "0x503D4B6178ED53FF", img = "spectre_cars/schafter3.jpg" }, -- vise-validate: model-hash
-            { name = "Sentinel Classic", make = "Ubermacht", hash = "0x4956E53AFB9AE09A", img = "spectre_cars/sentinelclassic2.jpg" }, -- vise-validate: model-hash
-            { name = "Sultan", make = "Emperor", hash = "0x17E47FD641C94862", img = "spectre_cars/sultan.jpg" }, -- vise-validate: model-hash
+            { name = "Banshee", make = "Bravado", hash = "0x4892BE1F9E76DE37", img = "spectre_cars/banshee.jpg" },
+ -- vise-validate: model-hash
+            { name = "Carbonizzare", make = "Grotti", hash = "0xAB50F48174204E80", img = "spectre_cars/carbonizzare.jpg" },
+ -- vise-validate: model-hash
+            { name = "Comet Retro Custom", make = "Pfister", hash = "0xD13C87879EDBAE35", img = "spectre_cars/cometretro.jpg" },
+ -- vise-validate: model-hash
+            { name = "Comet S2 Cabrio", make = "Pfister", hash = "0xF061C09618DF81F2", img = "spectre_cars/comet7.jpg" },
+ -- vise-validate: model-hash
+            { name = "Coquette", make = "Invetero", hash = "0xEAAF21F38026627D", img = "spectre_cars/coquette.jpg" },
+ -- vise-validate: model-hash
+            { name = "Coquette D10", make = "Invetero", hash = "0x96F79E5E3405B7E9", img = "spectre_cars/coquette4.jpg" },
+ -- vise-validate: model-hash
+            { name = "Growler", make = "Pfister", hash = "0x45F41128D3E3CCE2", img = "spectre_cars/growler.jpg" },
+ -- vise-validate: model-hash
+            { name = "Kit Car", make = "Reynolds", hash = "0x4D7D198C1208432D", img = "spectre_cars/wymankitcar.jpg" },
+ -- vise-validate: model-hash
+            { name = "Mamba GT", make = "Declasse", hash = "0x7BC49229355A3150", img = "spectre_cars/mambagt.jpg" },
+ -- vise-validate: model-hash
+            { name = "Neon", make = "Pfister", hash = "0xE37CF089BDAFE9F0", img = "spectre_cars/neon.jpg" },
+ -- vise-validate: model-hash
+            { name = "Schafter V12", make = "Benefactor", hash = "0x503D4B6178ED53FF", img = "spectre_cars/schafter3.jpg" },
+ -- vise-validate: model-hash
+            { name = "Sentinel Classic", make = "Ubermacht", hash = "0x4956E53AFB9AE09A", img = "spectre_cars/sentinelclassic2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Sultan", make = "Emperor", hash = "0x17E47FD641C94862", img = "spectre_cars/sultan.jpg" },
+ -- vise-validate: model-hash
         },
     },
     {
         label = "MUSCLE",
         cars = {
-            { name = "Bobcat 500", make = "Declasse", hash = "0xB9B9435DF4F32CE5", img = "spectre_cars/declasse500.jpg" }, -- vise-validate: model-hash
-            { name = "Buccaneer", make = "Albany", hash = "0x5E9E7A5F19DC7A1A", img = "spectre_cars/buccaneer.jpg" }, -- vise-validate: model-hash
-            { name = "Chino", make = "Dundreary", hash = "0x6B51DDE796318472", img = "spectre_cars/chino.jpg" }, -- vise-validate: model-hash
-            { name = "Coquette Classic", make = "Invetero", hash = "0xD71B36A1BD18A62C", img = "spectre_cars/coquette2.jpg" }, -- vise-validate: model-hash
-            { name = "Devanity", make = "Albany", hash = "0xE0E74980BEB45423", img = "spectre_cars/devanity.jpg" }, -- vise-validate: model-hash
-            { name = "Dominator", make = "Vapid", hash = "0x01A1AE9AB2380F78", img = "spectre_cars/dominator.jpg" }, -- vise-validate: model-hash
-            { name = "65 Dominator", make = "Vapid", hash = "0x5C47104599AA0B25", img = "spectre_cars/dominatorclassic.jpg" }, -- vise-validate: model-hash
-            { name = "Dominator ASP", make = "Vapid", hash = "0xC9B18CF6B7CCF553", img = "spectre_cars/dominator7.jpg" }, -- vise-validate: model-hash
-            { name = "Dominator GT", make = "Vapid", hash = "0x72D7BF7ED381CA0C", img = "spectre_cars/dominator9.jpg" }, -- vise-validate: model-hash
-            { name = "Ganado", make = "Vapid", hash = "0x65A46D35B8A9CFAD", img = "spectre_cars/ganado.jpg" }, -- vise-validate: model-hash
-            { name = "Gauntlet Classic Custom", make = "Bravado", hash = "0x89A0FB6C8537830E", img = "spectre_cars/gauntlet5.jpg" }, -- vise-validate: model-hash
-            { name = "Gauntlet Hellfire", make = "Bravado", hash = "0x1E4C5B339626C217", img = "spectre_cars/gauntlet4.jpg" }, -- vise-validate: model-hash
-            { name = "Hermes", make = "Albany", hash = "0xD15B07BA93B816BD", img = "spectre_cars/hermes.jpg" }, -- vise-validate: model-hash
-            { name = "Manana", make = "Albany", hash = "0x3FF96578A9E94CCE", img = "spectre_cars/manana.jpg" }, -- vise-validate: model-hash
-            { name = "Phoenix", make = "Imponte", hash = "0x7D409A35DAD5745B", img = "spectre_cars/phoenix.jpg" }, -- vise-validate: model-hash
-            { name = "Picador", make = "Declasse", hash = "0x0BF60E4074345147", img = "spectre_cars/picador.jpg" }, -- vise-validate: model-hash
-            { name = "Slamvan", make = "Vapid", hash = "0xC5101D817A676095", img = "spectre_cars/slamvan.jpg" }, -- vise-validate: model-hash
-            { name = "Stallion", make = "Classique", hash = "0x48AE8B3AD2BCF538", img = "spectre_cars/stallion.jpg" }, -- vise-validate: model-hash
-            { name = "55 Stanier", make = "Vapid", hash = "0xE5735C4129014981", img = "spectre_cars/stanier55.jpg" }, -- vise-validate: model-hash
-            { name = "Tulip", make = "Declasse", hash = "0x3D45E1E69EC09232", img = "spectre_cars/tulip.jpg" }, -- vise-validate: model-hash
-            { name = "Tulip M-100", make = "Declasse", hash = "0x606B327520962239", img = "spectre_cars/tulip2.jpg" }, -- vise-validate: model-hash
-            { name = "Vamos", make = "Declasse", hash = "0x4D2A4F546914F0A4", img = "spectre_cars/vamos.jpg" }, -- vise-validate: model-hash
-            { name = "Vigero ZX Convertible", make = "Declasse", hash = "0x30034415462A23E1", img = "spectre_cars/vigero3.jpg" }, -- vise-validate: model-hash
-            { name = "Yosemite", make = "Declasse", hash = "0x3A3B70BC9FAEDEE9", img = "spectre_cars/yosemite.jpg" }, -- vise-validate: model-hash
+            { name = "Bobcat 500", make = "Declasse", hash = "0xB9B9435DF4F32CE5", img = "spectre_cars/declasse500.jpg" },
+ -- vise-validate: model-hash
+            { name = "Buccaneer", make = "Albany", hash = "0x5E9E7A5F19DC7A1A", img = "spectre_cars/buccaneer.jpg" },
+ -- vise-validate: model-hash
+            { name = "Chino", make = "Dundreary", hash = "0x6B51DDE796318472", img = "spectre_cars/chino.jpg" },
+ -- vise-validate: model-hash
+            { name = "Coquette Classic", make = "Invetero", hash = "0xD71B36A1BD18A62C", img = "spectre_cars/coquette2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Devanity", make = "Albany", hash = "0xE0E74980BEB45423", img = "spectre_cars/devanity.jpg" },
+ -- vise-validate: model-hash
+            { name = "Dominator", make = "Vapid", hash = "0x01A1AE9AB2380F78", img = "spectre_cars/dominator.jpg" },
+ -- vise-validate: model-hash
+            { name = "65 Dominator", make = "Vapid", hash = "0x5C47104599AA0B25", img = "spectre_cars/dominatorclassic.jpg" },
+ -- vise-validate: model-hash
+            { name = "Dominator ASP", make = "Vapid", hash = "0xC9B18CF6B7CCF553", img = "spectre_cars/dominator7.jpg" },
+ -- vise-validate: model-hash
+            { name = "Dominator GT", make = "Vapid", hash = "0x72D7BF7ED381CA0C", img = "spectre_cars/dominator9.jpg" },
+ -- vise-validate: model-hash
+            { name = "Ganado", make = "Vapid", hash = "0x65A46D35B8A9CFAD", img = "spectre_cars/ganado.jpg" },
+ -- vise-validate: model-hash
+            { name = "Gauntlet Classic Custom", make = "Bravado", hash = "0x89A0FB6C8537830E", img = "spectre_cars/gauntlet5.jpg" },
+ -- vise-validate: model-hash
+            { name = "Gauntlet Hellfire", make = "Bravado", hash = "0x1E4C5B339626C217", img = "spectre_cars/gauntlet4.jpg" },
+ -- vise-validate: model-hash
+            { name = "Hermes", make = "Albany", hash = "0xD15B07BA93B816BD", img = "spectre_cars/hermes.jpg" },
+ -- vise-validate: model-hash
+            { name = "Manana", make = "Albany", hash = "0x3FF96578A9E94CCE", img = "spectre_cars/manana.jpg" },
+ -- vise-validate: model-hash
+            { name = "Phoenix", make = "Imponte", hash = "0x7D409A35DAD5745B", img = "spectre_cars/phoenix.jpg" },
+ -- vise-validate: model-hash
+            { name = "Picador", make = "Declasse", hash = "0x0BF60E4074345147", img = "spectre_cars/picador.jpg" },
+ -- vise-validate: model-hash
+            { name = "Slamvan", make = "Vapid", hash = "0xC5101D817A676095", img = "spectre_cars/slamvan.jpg" },
+ -- vise-validate: model-hash
+            { name = "Stallion", make = "Classique", hash = "0x48AE8B3AD2BCF538", img = "spectre_cars/stallion.jpg" },
+ -- vise-validate: model-hash
+            { name = "55 Stanier", make = "Vapid", hash = "0xE5735C4129014981", img = "spectre_cars/stanier55.jpg" },
+ -- vise-validate: model-hash
+            { name = "Tulip", make = "Declasse", hash = "0x3D45E1E69EC09232", img = "spectre_cars/tulip.jpg" },
+ -- vise-validate: model-hash
+            { name = "Tulip M-100", make = "Declasse", hash = "0x606B327520962239", img = "spectre_cars/tulip2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Vamos", make = "Declasse", hash = "0x4D2A4F546914F0A4", img = "spectre_cars/vamos.jpg" },
+ -- vise-validate: model-hash
+            { name = "Vigero ZX Convertible", make = "Declasse", hash = "0x30034415462A23E1", img = "spectre_cars/vigero3.jpg" },
+ -- vise-validate: model-hash
+            { name = "Yosemite", make = "Declasse", hash = "0x3A3B70BC9FAEDEE9", img = "spectre_cars/yosemite.jpg" },
+ -- vise-validate: model-hash
         },
     },
     {
         label = "COUPE",
         cars = {
-            { name = "8F Drafter", make = "Obey", hash = "0x23C17EE8ED35894A", img = "spectre_cars/drafter.jpg" }, -- vise-validate: model-hash
-            { name = "Akane", make = "Declasse", hash = "0x81C17FD1616D25F4", img = "spectre_cars/akane.jpg" }, -- vise-validate: model-hash
-            { name = "Apoc", make = "Ubermacht", hash = "0x460AE9E4BC7992D1", img = "spectre_cars/zion2.jpg" }, -- vise-validate: model-hash
-            { name = "Arcturus", make = "Dundreary", hash = "0x6CA96923A869BA29", img = "spectre_cars/arcturus.jpg" }, -- vise-validate: model-hash
-            { name = "Blista Compact", make = "Dinka", hash = "0x2C2AED8CDC208C27", img = "spectre_cars/blista2.jpg" }, -- vise-validate: model-hash
-            { name = "Cypher", make = "Ubermacht", hash = "0x321B763D05866BAD", img = "spectre_cars/cypher.jpg" }, -- vise-validate: model-hash
-            { name = "Elegy Retro Custom", make = "Annis", hash = "0xD3A19CECE719C563", img = "spectre_cars/elegy.jpg" }, -- vise-validate: model-hash
-            { name = "FR36", make = "Fathom", hash = "0xD8AD81C94214C243", img = "spectre_cars/fr36.jpg" }, -- vise-validate: model-hash
-            { name = "Futo", make = "Karin", hash = "0x4C4015FEB328AF2C", img = "spectre_cars/futo.jpg" }, -- vise-validate: model-hash
-            { name = "Hustler", make = "Vapid", hash = "0x2F81C06CC0A606B0", img = "spectre_cars/hustler.jpg" }, -- vise-validate: model-hash
-            { name = "Lasso", make = "Willard", hash = "0xEBFC100021CE01E2", img = "spectre_cars/lasso.jpg" }, -- vise-validate: model-hash
-            { name = "Paragon", make = "Ascot", hash = "0xD97CB42A0C5CC67D", img = "spectre_cars/paragon.jpg" }, -- vise-validate: model-hash
-            { name = "Penumbra", make = "Maibatsu", hash = "0xF213540D1A44A7F7", img = "spectre_cars/penumbra.jpg" }, -- vise-validate: model-hash
-            { name = "Penumbra FF", make = "Maibatsu", hash = "0xAB82B7E169E2278E", img = "spectre_cars/penumbraff.jpg" }, -- vise-validate: model-hash
-            { name = "Ruiner", make = "Imponte", hash = "0xFD7543F31248CA3A", img = "spectre_cars/ruiner.jpg" }, -- vise-validate: model-hash
-            { name = "Schutzen", make = "Benefactor", hash = "0x2334AD44ED971FF4", img = "spectre_cars/schutzen.jpg" }, -- vise-validate: model-hash
-            { name = "Vectre", make = "Emperor", hash = "0xCAD62DB35E82D608", img = "spectre_cars/vectre.jpg" }, -- vise-validate: model-hash
-            { name = "Windsor Drop", make = "Buckingham", hash = "0xE35F4C932B2E9C3F", img = "spectre_cars/windsor2.jpg" }, -- vise-validate: model-hash
+            { name = "8F Drafter", make = "Obey", hash = "0x23C17EE8ED35894A", img = "spectre_cars/drafter.jpg" },
+ -- vise-validate: model-hash
+            { name = "Akane", make = "Declasse", hash = "0x81C17FD1616D25F4", img = "spectre_cars/akane.jpg" },
+ -- vise-validate: model-hash
+            { name = "Apoc", make = "Ubermacht", hash = "0x460AE9E4BC7992D1", img = "spectre_cars/zion2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Arcturus", make = "Dundreary", hash = "0x6CA96923A869BA29", img = "spectre_cars/arcturus.jpg" },
+ -- vise-validate: model-hash
+            { name = "Blista Compact", make = "Dinka", hash = "0x2C2AED8CDC208C27", img = "spectre_cars/blista2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Cypher", make = "Ubermacht", hash = "0x321B763D05866BAD", img = "spectre_cars/cypher.jpg" },
+ -- vise-validate: model-hash
+            { name = "Elegy Retro Custom", make = "Annis", hash = "0xD3A19CECE719C563", img = "spectre_cars/elegy.jpg" },
+ -- vise-validate: model-hash
+            { name = "FR36", make = "Fathom", hash = "0xD8AD81C94214C243", img = "spectre_cars/fr36.jpg" },
+ -- vise-validate: model-hash
+            { name = "Futo", make = "Karin", hash = "0x4C4015FEB328AF2C", img = "spectre_cars/futo.jpg" },
+ -- vise-validate: model-hash
+            { name = "Hustler", make = "Vapid", hash = "0x2F81C06CC0A606B0", img = "spectre_cars/hustler.jpg" },
+ -- vise-validate: model-hash
+            { name = "Lasso", make = "Willard", hash = "0xEBFC100021CE01E2", img = "spectre_cars/lasso.jpg" },
+ -- vise-validate: model-hash
+            { name = "Paragon", make = "Ascot", hash = "0xD97CB42A0C5CC67D", img = "spectre_cars/paragon.jpg" },
+ -- vise-validate: model-hash
+            { name = "Penumbra", make = "Maibatsu", hash = "0xF213540D1A44A7F7", img = "spectre_cars/penumbra.jpg" },
+ -- vise-validate: model-hash
+            { name = "Penumbra FF", make = "Maibatsu", hash = "0xAB82B7E169E2278E", img = "spectre_cars/penumbraff.jpg" },
+ -- vise-validate: model-hash
+            { name = "Ruiner", make = "Imponte", hash = "0xFD7543F31248CA3A", img = "spectre_cars/ruiner.jpg" },
+ -- vise-validate: model-hash
+            { name = "Schutzen", make = "Benefactor", hash = "0x2334AD44ED971FF4", img = "spectre_cars/schutzen.jpg" },
+ -- vise-validate: model-hash
+            { name = "Vectre", make = "Emperor", hash = "0xCAD62DB35E82D608", img = "spectre_cars/vectre.jpg" },
+ -- vise-validate: model-hash
+            { name = "Windsor Drop", make = "Buckingham", hash = "0xE35F4C932B2E9C3F", img = "spectre_cars/windsor2.jpg" },
+ -- vise-validate: model-hash
         },
     },
     {
         label = "BERLINE",
         cars = {
-            { name = "Animus", make = "Obey", hash = "0xDA58F0E6EFC40711", img = "spectre_cars/animus.jpg" }, -- vise-validate: model-hash
-            { name = "Asterope GZ", make = "Karin", hash = "0x3E06C57806FDECD2", img = "spectre_cars/asterope2.jpg" }, -- vise-validate: model-hash
-            { name = "Bogan", make = "Bravado", hash = "0xF2AE22B4FF884488", img = "spectre_cars/bogan.jpg" }, -- vise-validate: model-hash
-            { name = "Buffalo", make = "Bravado", hash = "0x4A107770FE63D53A", img = "spectre_cars/buffalo.jpg" }, -- vise-validate: model-hash
-            { name = "Buffalo STX", make = "Bravado", hash = "0x006FB8715D528CAE", img = "spectre_cars/buffalo6.jpg" }, -- vise-validate: model-hash
-            { name = "Chavos XS", make = "Dinka", hash = "0x08B52B6B0C6D8F2C", img = "spectre_cars/chavosxs.jpg" }, -- vise-validate: model-hash
-            { name = "Emperor", make = "Albany", hash = "0x8DB3B5E206EACA67", img = "spectre_cars/emperor.jpg" }, -- vise-validate: model-hash
-            { name = "Feroci", make = "Karin", hash = "0x096412BE222F408B", img = "spectre_cars/feroci.jpg" }, -- vise-validate: model-hash
-            { name = "Greta", make = "BF", hash = "0x1A57DBC37E9F7092", img = "spectre_cars/greta.jpg" }, -- vise-validate: model-hash
-            { name = "Grouse", make = "Willard", hash = "0xD9B8ECE077B55D68", img = "spectre_cars/grouse.jpg" }, -- vise-validate: model-hash
-            { name = "20 Impaler", make = "Declasse", hash = "0xD955DFF62D34D472", img = "spectre_cars/meritlx.jpg" }, -- vise-validate: model-hash
-            { name = "80 Impaler", make = "Declasse", hash = "0x263BED25BE0A4AFA", img = "spectre_cars/impaler6.jpg" }, -- vise-validate: model-hash
-            { name = "Impaler SZ", make = "Declasse", hash = "0xA8F68CE7E46E0D83", img = "spectre_cars/impaler5.jpg" }, -- vise-validate: model-hash
-            { name = "Intruder", make = "Karin", hash = "0xF859BABFBA9680C7", img = "spectre_cars/intruder.jpg" }, -- vise-validate: model-hash
-            { name = "Jugular", make = "Ocelot", hash = "0x910B1F8191B0BE04", img = "spectre_cars/jugular.jpg" }, -- vise-validate: model-hash
-            { name = "Lowline", make = "Vapid", hash = "0xE72C86983FEF4C16", img = "spectre_cars/lowline.jpg" }, -- vise-validate: model-hash
-            { name = "Parkland", make = "Declasse", hash = "0xB0BE6E84D970FC62", img = "spectre_cars/parkland.jpg" }, -- vise-validate: model-hash
-            { name = "PMP 700", make = "Schyster", hash = "0x3907B800D6180FB1", img = "spectre_cars/pmp700.jpg" }, -- vise-validate: model-hash
-            { name = "Primo", make = "Albany", hash = "0x334A71C4C0F2E29E", img = "spectre_cars/primo.jpg" }, -- vise-validate: model-hash
-            { name = "Raiden", make = "Coil", hash = "0xF2126B1FE8E6E83C", img = "spectre_cars/raiden.jpg" }, -- vise-validate: model-hash
-            { name = "Schafter S", make = "Benefactor", hash = "0xFC18BB001EEEAB2F", img = "spectre_cars/schafters.jpg" }, -- vise-validate: model-hash
-            { name = "Stanier", make = "Vapid", hash = "0x72373068D9E0599E", img = "spectre_cars/stanier.jpg" }, -- vise-validate: model-hash
-            { name = "Stanier G2", make = "Vapid", hash = "0xBF0A70C52349C98F", img = "spectre_cars/stanierg2.jpg" }, -- vise-validate: model-hash
-            { name = "Sugoi", make = "Dinka", hash = "0x370BE17E0B6B7ED5", img = "spectre_cars/sugoi.jpg" }, -- vise-validate: model-hash
-            { name = "Sungrazer", make = "Sirius", hash = "0x4491DD0C59FF2889", img = "spectre_cars/sungrazer.jpg" }, -- vise-validate: model-hash
-            { name = "Tailgater S", make = "Obey", hash = "0x973E6181F0D879DD", img = "spectre_cars/tailgater2.jpg" }, -- vise-validate: model-hash
-            { name = "V-STR", make = "Albany", hash = "0xFD47A5EC186F2E11", img = "spectre_cars/vstr.jpg" }, -- vise-validate: model-hash
-            { name = "Woodland", make = "Schyster", hash = "0x78BDE0055076A5DE", img = "spectre_cars/woodland.jpg" }, -- vise-validate: model-hash
-            { name = "Transient", make = "Willard", hash = "0xB30F87FE30CA5AC0", img = "spectre_cars/willard.jpg" }, -- vise-validate: model-hash
+            { name = "Animus", make = "Obey", hash = "0xDA58F0E6EFC40711", img = "spectre_cars/animus.jpg" },
+ -- vise-validate: model-hash
+            { name = "Asterope GZ", make = "Karin", hash = "0x3E06C57806FDECD2", img = "spectre_cars/asterope2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Bogan", make = "Bravado", hash = "0xF2AE22B4FF884488", img = "spectre_cars/bogan.jpg" },
+ -- vise-validate: model-hash
+            { name = "Buffalo", make = "Bravado", hash = "0x4A107770FE63D53A", img = "spectre_cars/buffalo.jpg" },
+ -- vise-validate: model-hash
+            { name = "Buffalo STX", make = "Bravado", hash = "0x006FB8715D528CAE", img = "spectre_cars/buffalo6.jpg" },
+ -- vise-validate: model-hash
+            { name = "Chavos XS", make = "Dinka", hash = "0x08B52B6B0C6D8F2C", img = "spectre_cars/chavosxs.jpg" },
+ -- vise-validate: model-hash
+            { name = "Emperor", make = "Albany", hash = "0x8DB3B5E206EACA67", img = "spectre_cars/emperor.jpg" },
+ -- vise-validate: model-hash
+            { name = "Feroci", make = "Karin", hash = "0x096412BE222F408B", img = "spectre_cars/feroci.jpg" },
+ -- vise-validate: model-hash
+            { name = "Greta", make = "BF", hash = "0x1A57DBC37E9F7092", img = "spectre_cars/greta.jpg" },
+ -- vise-validate: model-hash
+            { name = "Grouse", make = "Willard", hash = "0xD9B8ECE077B55D68", img = "spectre_cars/grouse.jpg" },
+ -- vise-validate: model-hash
+            { name = "20 Impaler", make = "Declasse", hash = "0xD955DFF62D34D472", img = "spectre_cars/meritlx.jpg" },
+ -- vise-validate: model-hash
+            { name = "80 Impaler", make = "Declasse", hash = "0x263BED25BE0A4AFA", img = "spectre_cars/impaler6.jpg" },
+ -- vise-validate: model-hash
+            { name = "Impaler SZ", make = "Declasse", hash = "0xA8F68CE7E46E0D83", img = "spectre_cars/impaler5.jpg" },
+ -- vise-validate: model-hash
+            { name = "Intruder", make = "Karin", hash = "0xF859BABFBA9680C7", img = "spectre_cars/intruder.jpg" },
+ -- vise-validate: model-hash
+            { name = "Jugular", make = "Ocelot", hash = "0x910B1F8191B0BE04", img = "spectre_cars/jugular.jpg" },
+ -- vise-validate: model-hash
+            { name = "Lowline", make = "Vapid", hash = "0xE72C86983FEF4C16", img = "spectre_cars/lowline.jpg" },
+ -- vise-validate: model-hash
+            { name = "Parkland", make = "Declasse", hash = "0xB0BE6E84D970FC62", img = "spectre_cars/parkland.jpg" },
+ -- vise-validate: model-hash
+            { name = "PMP 700", make = "Schyster", hash = "0x3907B800D6180FB1", img = "spectre_cars/pmp700.jpg" },
+ -- vise-validate: model-hash
+            { name = "Primo", make = "Albany", hash = "0x334A71C4C0F2E29E", img = "spectre_cars/primo.jpg" },
+ -- vise-validate: model-hash
+            { name = "Raiden", make = "Coil", hash = "0xF2126B1FE8E6E83C", img = "spectre_cars/raiden.jpg" },
+ -- vise-validate: model-hash
+            { name = "Schafter S", make = "Benefactor", hash = "0xFC18BB001EEEAB2F", img = "spectre_cars/schafters.jpg" },
+ -- vise-validate: model-hash
+            { name = "Stanier", make = "Vapid", hash = "0x72373068D9E0599E", img = "spectre_cars/stanier.jpg" },
+ -- vise-validate: model-hash
+            { name = "Stanier G2", make = "Vapid", hash = "0xBF0A70C52349C98F", img = "spectre_cars/stanierg2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Sugoi", make = "Dinka", hash = "0x370BE17E0B6B7ED5", img = "spectre_cars/sugoi.jpg" },
+ -- vise-validate: model-hash
+            { name = "Sungrazer", make = "Sirius", hash = "0x4491DD0C59FF2889", img = "spectre_cars/sungrazer.jpg" },
+ -- vise-validate: model-hash
+            { name = "Tailgater S", make = "Obey", hash = "0x973E6181F0D879DD", img = "spectre_cars/tailgater2.jpg" },
+ -- vise-validate: model-hash
+            { name = "V-STR", make = "Albany", hash = "0xFD47A5EC186F2E11", img = "spectre_cars/vstr.jpg" },
+ -- vise-validate: model-hash
+            { name = "Woodland", make = "Schyster", hash = "0x78BDE0055076A5DE", img = "spectre_cars/woodland.jpg" },
+ -- vise-validate: model-hash
+            { name = "Transient", make = "Willard", hash = "0xB30F87FE30CA5AC0", img = "spectre_cars/willard.jpg" },
+ -- vise-validate: model-hash
         },
     },
     {
         label = "SUV",
         cars = {
-            { name = "Aleutian", make = "Vapid", hash = "0x96CED66C211414ED", img = "spectre_cars/aleutian.jpg" }, -- vise-validate: model-hash
-            { name = "Allander", make = "Karin", hash = "0xF6A2671DB763F034", img = "spectre_cars/allander.jpg" }, -- vise-validate: model-hash
-            { name = "Astron", make = "Pfister", hash = "0x233129AD7F008CCF", img = "spectre_cars/astron.jpg" }, -- vise-validate: model-hash
-            { name = "Baller", make = "Gallivanter", hash = "0xAC66DA55BED1EB5F", img = "spectre_cars/baller2.jpg" }, -- vise-validate: model-hash
-            { name = "Baller ST-D", make = "Gallivanter", hash = "0x40992EE4E6B8203D", img = "spectre_cars/baller8.jpg" }, -- vise-validate: model-hash
-            { name = "Cavalcade XL", make = "Albany", hash = "0xE10EC77986103679", img = "spectre_cars/cavalcade3.jpg" }, -- vise-validate: model-hash
-            { name = "Crawler", make = "Canis", hash = "0xAEBBE86DFF3FAC68", img = "spectre_cars/crawler.jpg" }, -- vise-validate: model-hash
-            { name = "Dorado", make = "Bravado", hash = "0x109C27150483CB0F", img = "spectre_cars/dorado.jpg" }, -- vise-validate: model-hash
-            { name = "Dubsta", make = "Benefactor", hash = "0x2E0B7176D1978A5C", img = "spectre_cars/dubsta.jpg" }, -- vise-validate: model-hash
-            { name = "Granger", make = "Declasse", hash = "0x1226EFAFEE3CCE80", img = "spectre_cars/granger.jpg" }, -- vise-validate: model-hash
-            { name = "Granger 3600LX", make = "Declasse", hash = "0xEAA63C6E490A96D5", img = "spectre_cars/granger3600lx.jpg" }, -- vise-validate: model-hash
-            { name = "Gresley XT", make = "Bravado", hash = "0x879E06ECBD2569E2", img = "spectre_cars/gresleyxt.jpg" }, -- vise-validate: model-hash
-            { name = "Hellion", make = "Annis", hash = "0xFDF0D712CD97F52C", img = "spectre_cars/hellion.jpg" }, -- vise-validate: model-hash
-            { name = "Jubilee", make = "Buckingham", hash = "0xDFEDAFE6AF0544CA", img = "spectre_cars/jubilee.jpg" }, -- vise-validate: model-hash
-            { name = "Kamacho", make = "Canis", hash = "0x42DC813EB4C33611", img = "spectre_cars/kamacho.jpg" }, -- vise-validate: model-hash
-            { name = "Landstalker XL", make = "Dundreary", hash = "0x0969E976D376E60B", img = "spectre_cars/landstalker2.jpg" }, -- vise-validate: model-hash
-            { name = "Mesa", make = "Canis", hash = "0xBFB1B6CF400D352A", img = "spectre_cars/mesa.jpg" }, -- vise-validate: model-hash
-            { name = "Montagne", make = "Vapid", hash = "0xAB8A9425D879B1C4", img = "spectre_cars/montagne.jpg" }, -- vise-validate: model-hash
-            { name = "Montagne XL", make = "Vapid", hash = "0xA50F1E0137DD851F", img = "spectre_cars/montagnexl.jpg" }, -- vise-validate: model-hash
-            { name = "Rebla GTS", make = "Ubermacht", hash = "0x98DF87F7F6F8963D", img = "spectre_cars/reblagts.jpg" }, -- vise-validate: model-hash
-            { name = "Toros", make = "Pegassi", hash = "0xA01897A6CC17886A", img = "spectre_cars/toros.jpg" }, -- vise-validate: model-hash
-            { name = "XLS", make = "Benefactor", hash = "0x4BAA0F622BBAB2AD", img = "spectre_cars/xls.jpg" }, -- vise-validate: model-hash
+            { name = "Aleutian", make = "Vapid", hash = "0x96CED66C211414ED", img = "spectre_cars/aleutian.jpg" },
+ -- vise-validate: model-hash
+            { name = "Allander", make = "Karin", hash = "0xF6A2671DB763F034", img = "spectre_cars/allander.jpg" },
+ -- vise-validate: model-hash
+            { name = "Astron", make = "Pfister", hash = "0x233129AD7F008CCF", img = "spectre_cars/astron.jpg" },
+ -- vise-validate: model-hash
+            { name = "Baller", make = "Gallivanter", hash = "0xAC66DA55BED1EB5F", img = "spectre_cars/baller2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Baller ST-D", make = "Gallivanter", hash = "0x40992EE4E6B8203D", img = "spectre_cars/baller8.jpg" },
+ -- vise-validate: model-hash
+            { name = "Cavalcade XL", make = "Albany", hash = "0xE10EC77986103679", img = "spectre_cars/cavalcade3.jpg" },
+ -- vise-validate: model-hash
+            { name = "Crawler", make = "Canis", hash = "0xAEBBE86DFF3FAC68", img = "spectre_cars/crawler.jpg" },
+ -- vise-validate: model-hash
+            { name = "Dorado", make = "Bravado", hash = "0x109C27150483CB0F", img = "spectre_cars/dorado.jpg" },
+ -- vise-validate: model-hash
+            { name = "Dubsta", make = "Benefactor", hash = "0x2E0B7176D1978A5C", img = "spectre_cars/dubsta.jpg" },
+ -- vise-validate: model-hash
+            { name = "Granger", make = "Declasse", hash = "0x1226EFAFEE3CCE80", img = "spectre_cars/granger.jpg" },
+ -- vise-validate: model-hash
+            { name = "Granger 3600LX", make = "Declasse", hash = "0xEAA63C6E490A96D5", img = "spectre_cars/granger3600lx.jpg" },
+ -- vise-validate: model-hash
+            { name = "Gresley XT", make = "Bravado", hash = "0x879E06ECBD2569E2", img = "spectre_cars/gresleyxt.jpg" },
+ -- vise-validate: model-hash
+            { name = "Hellion", make = "Annis", hash = "0xFDF0D712CD97F52C", img = "spectre_cars/hellion.jpg" },
+ -- vise-validate: model-hash
+            { name = "Jubilee", make = "Buckingham", hash = "0xDFEDAFE6AF0544CA", img = "spectre_cars/jubilee.jpg" },
+ -- vise-validate: model-hash
+            { name = "Kamacho", make = "Canis", hash = "0x42DC813EB4C33611", img = "spectre_cars/kamacho.jpg" },
+ -- vise-validate: model-hash
+            { name = "Landstalker XL", make = "Dundreary", hash = "0x0969E976D376E60B", img = "spectre_cars/landstalker2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Mesa", make = "Canis", hash = "0xBFB1B6CF400D352A", img = "spectre_cars/mesa.jpg" },
+ -- vise-validate: model-hash
+            { name = "Montagne", make = "Vapid", hash = "0xAB8A9425D879B1C4", img = "spectre_cars/montagne.jpg" },
+ -- vise-validate: model-hash
+            { name = "Montagne XL", make = "Vapid", hash = "0xA50F1E0137DD851F", img = "spectre_cars/montagnexl.jpg" },
+ -- vise-validate: model-hash
+            { name = "Rebla GTS", make = "Ubermacht", hash = "0x98DF87F7F6F8963D", img = "spectre_cars/reblagts.jpg" },
+ -- vise-validate: model-hash
+            { name = "Toros", make = "Pegassi", hash = "0xA01897A6CC17886A", img = "spectre_cars/toros.jpg" },
+ -- vise-validate: model-hash
+            { name = "XLS", make = "Benefactor", hash = "0x4BAA0F622BBAB2AD", img = "spectre_cars/xls.jpg" },
+ -- vise-validate: model-hash
         },
     },
     {
         label = "PICKUP",
         cars = {
-            { name = "Bison", make = "Bravado", hash = "0x81BDC927EE9C8D03", img = "spectre_cars/bison.jpg" }, -- vise-validate: model-hash
-            { name = "Bison 900", make = "Bravado", hash = "0x9F29DF31FB88898F", img = "spectre_cars/bison900.jpg" }, -- vise-validate: model-hash
-            { name = "Bison 1800", make = "Bravado", hash = "0x090032E09079F6FE", img = "spectre_cars/bison1800.jpg" }, -- vise-validate: model-hash
-            { name = "Bison 3800", make = "Bravado", hash = "0x8F3AF4A6D6096AE5", img = "spectre_cars/bison3800.jpg" }, -- vise-validate: model-hash
-            { name = "Bobcat XL", make = "Declasse", hash = "0x5003005B5D442414", img = "spectre_cars/bobcatxl.jpg" }, -- vise-validate: model-hash
-            { name = "Caracara 4x4", make = "Vapid", hash = "0x72FF33CB56CBAFCB", img = "spectre_cars/caracara4x4.jpg" }, -- vise-validate: model-hash
-            { name = "Contender", make = "Karin", hash = "0xDEAC79748CD8CB2C", img = "spectre_cars/contender.jpg" }, -- vise-validate: model-hash
-            { name = "Montagne Pickup", make = "Vapid", hash = "0xF8725D4D916C3935", img = "spectre_cars/montagnepu.jpg" }, -- vise-validate: model-hash
-            { name = "Rancher", make = "Declasse", hash = "0xFDC2384703533C75", img = "spectre_cars/rancher.jpg" }, -- vise-validate: model-hash
-            { name = "Rebel", make = "Karin", hash = "0xE6D023B848F1A02C", img = "spectre_cars/rebel.jpg" }, -- vise-validate: model-hash
-            { name = "Reclaimer", make = "Vapid", hash = "0x2C53994D504CB073", img = "spectre_cars/reclaimer.jpg" }, -- vise-validate: model-hash
-            { name = "70 Reclaimer", make = "Vapid", hash = "0x272CFEA2B47C0A26", img = "spectre_cars/reclaimerclassic.jpg" }, -- vise-validate: model-hash
-            { name = "Riata", make = "Vapid", hash = "0x1798B68C10F9C5D6", img = "spectre_cars/riata.jpg" }, -- vise-validate: model-hash
-            { name = "Sandking XL", make = "Vapid", hash = "0x5414B212485DF7C9", img = "spectre_cars/sandking_4dr.jpg" }, -- vise-validate: model-hash
-            { name = "Sandking XT", make = "Vapid", hash = "0x0BC314DB3E5FF14F", img = "spectre_cars/sandkingxt.jpg" }, -- vise-validate: model-hash
-            { name = "Walton", make = "Declasse", hash = "0xB74B3DC9EF39491E", img = "spectre_cars/walton.jpg" }, -- vise-validate: model-hash
-            { name = "Yosemite 1500", make = "Declasse", hash = "0x896C98E9E590C2EB", img = "spectre_cars/yosemite1500.jpg" }, -- vise-validate: model-hash
+            { name = "Bison", make = "Bravado", hash = "0x81BDC927EE9C8D03", img = "spectre_cars/bison.jpg" },
+ -- vise-validate: model-hash
+            { name = "Bison 900", make = "Bravado", hash = "0x9F29DF31FB88898F", img = "spectre_cars/bison900.jpg" },
+ -- vise-validate: model-hash
+            { name = "Bison 1800", make = "Bravado", hash = "0x090032E09079F6FE", img = "spectre_cars/bison1800.jpg" },
+ -- vise-validate: model-hash
+            { name = "Bison 3800", make = "Bravado", hash = "0x8F3AF4A6D6096AE5", img = "spectre_cars/bison3800.jpg" },
+ -- vise-validate: model-hash
+            { name = "Bobcat XL", make = "Declasse", hash = "0x5003005B5D442414", img = "spectre_cars/bobcatxl.jpg" },
+ -- vise-validate: model-hash
+            { name = "Caracara 4x4", make = "Vapid", hash = "0x72FF33CB56CBAFCB", img = "spectre_cars/caracara4x4.jpg" },
+ -- vise-validate: model-hash
+            { name = "Contender", make = "Karin", hash = "0xDEAC79748CD8CB2C", img = "spectre_cars/contender.jpg" },
+ -- vise-validate: model-hash
+            { name = "Montagne Pickup", make = "Vapid", hash = "0xF8725D4D916C3935", img = "spectre_cars/montagnepu.jpg" },
+ -- vise-validate: model-hash
+            { name = "Rancher", make = "Declasse", hash = "0xFDC2384703533C75", img = "spectre_cars/rancher.jpg" },
+ -- vise-validate: model-hash
+            { name = "Rebel", make = "Karin", hash = "0xE6D023B848F1A02C", img = "spectre_cars/rebel.jpg" },
+ -- vise-validate: model-hash
+            { name = "Reclaimer", make = "Vapid", hash = "0x2C53994D504CB073", img = "spectre_cars/reclaimer.jpg" },
+ -- vise-validate: model-hash
+            { name = "70 Reclaimer", make = "Vapid", hash = "0x272CFEA2B47C0A26", img = "spectre_cars/reclaimerclassic.jpg" },
+ -- vise-validate: model-hash
+            { name = "Riata", make = "Vapid", hash = "0x1798B68C10F9C5D6", img = "spectre_cars/riata.jpg" },
+ -- vise-validate: model-hash
+            { name = "Sandking XL", make = "Vapid", hash = "0x5414B212485DF7C9", img = "spectre_cars/sandking_4dr.jpg" },
+ -- vise-validate: model-hash
+            { name = "Sandking XT", make = "Vapid", hash = "0x0BC314DB3E5FF14F", img = "spectre_cars/sandkingxt.jpg" },
+ -- vise-validate: model-hash
+            { name = "Walton", make = "Declasse", hash = "0xB74B3DC9EF39491E", img = "spectre_cars/walton.jpg" },
+ -- vise-validate: model-hash
+            { name = "Yosemite 1500", make = "Declasse", hash = "0x896C98E9E590C2EB", img = "spectre_cars/yosemite1500.jpg" },
+ -- vise-validate: model-hash
         },
     },
     {
         label = "FUORISTRADA",
         cars = {
-            { name = "Bandito", make = "BF", hash = "0xAE4C6DB4025AB2FE", img = "spectre_cars/bandito.jpg" }, -- vise-validate: model-hash
-            { name = "Blast", make = "Mer-Can", hash = "0xFDA9BEA1D416F987", img = "spectre_cars/blast.jpg" }, -- vise-validate: model-hash
-            { name = "Dominator Buggy", make = "Vapid", hash = "0x10B562DEC1E138AA", img = "spectre_cars/dominatorbuggy.jpg" }, -- vise-validate: model-hash
-            { name = "Injection", make = "BF", hash = "0xE1548070616D0EAA", img = "spectre_cars/bfinjection4.jpg" }, -- vise-validate: model-hash
-            { name = "Marshall", make = "Vapid", hash = "0x218ED6596DF2B209", img = "spectre_cars/marshall.jpg" }, -- vise-validate: model-hash
-            { name = "Outlaw", make = "Mer-Can", hash = "0x047F7E807B407545", img = "spectre_cars/outlaw.jpg" }, -- vise-validate: model-hash
-            { name = "Swamp Blaster", make = "Bravado", hash = "0x1064EA864C37F874", img = "spectre_cars/swamp.jpg" }, -- vise-validate: model-hash
-            { name = "Wastelander", make = "HVY", hash = "0x37BBC46694970469", img = "spectre_cars/wastelander.jpg" }, -- vise-validate: model-hash
+            { name = "Bandito", make = "BF", hash = "0xAE4C6DB4025AB2FE", img = "spectre_cars/bandito.jpg" },
+ -- vise-validate: model-hash
+            { name = "Blast", make = "Mer-Can", hash = "0xFDA9BEA1D416F987", img = "spectre_cars/blast.jpg" },
+ -- vise-validate: model-hash
+            { name = "Dominator Buggy", make = "Vapid", hash = "0x10B562DEC1E138AA", img = "spectre_cars/dominatorbuggy.jpg" },
+ -- vise-validate: model-hash
+            { name = "Injection", make = "BF", hash = "0xE1548070616D0EAA", img = "spectre_cars/bfinjection4.jpg" },
+ -- vise-validate: model-hash
+            { name = "Marshall", make = "Vapid", hash = "0x218ED6596DF2B209", img = "spectre_cars/marshall.jpg" },
+ -- vise-validate: model-hash
+            { name = "Outlaw", make = "Mer-Can", hash = "0x047F7E807B407545", img = "spectre_cars/outlaw.jpg" },
+ -- vise-validate: model-hash
+            { name = "Swamp Blaster", make = "Bravado", hash = "0x1064EA864C37F874", img = "spectre_cars/swamp.jpg" },
+ -- vise-validate: model-hash
+            { name = "Wastelander", make = "HVY", hash = "0x37BBC46694970469", img = "spectre_cars/wastelander.jpg" },
+ -- vise-validate: model-hash
         },
     },
     {
         label = "VAN",
         cars = {
-            { name = "Boxville", make = "Brute", hash = "0xEFBDE46D13A6E565", img = "spectre_cars/boxville.jpg" }, -- vise-validate: model-hash
-            { name = "Burrito", make = "Declasse", hash = "0x6D2E53BDC0867BE1", img = "spectre_cars/burrito.jpg" }, -- vise-validate: model-hash
-            { name = "Rumpo", make = "Vapid", hash = "0xF1F7FF01F23FE089", img = "spectre_cars/rumpo.jpg" }, -- vise-validate: model-hash
-            { name = "Shifter", make = "Vapid", hash = "0x72B512241F9BB986", img = "spectre_cars/shifter.jpg" }, -- vise-validate: model-hash
-            { name = "Shuttle", make = "Vapid", hash = "0xC38702A78B32861B", img = "spectre_cars/shuttle.jpg" }, -- vise-validate: model-hash
-            { name = "Sojourn", make = "Bravado", hash = "0xAFB9906D03F76A66", img = "spectre_cars/minivan.jpg" }, -- vise-validate: model-hash
-            { name = "Speedo", make = "Vapid", hash = "0xFBE64412FD712CE6", img = "spectre_cars/speedo.jpg" }, -- vise-validate: model-hash
-            { name = "Spritz", make = "Benefactor", hash = "0xCECE28CC3ED61D3E", img = "spectre_cars/spritz.jpg" }, -- vise-validate: model-hash
-            { name = "Vivanite", make = "Karin", hash = "0xBCAF15C845737BDD", img = "spectre_cars/vivanite.jpg" }, -- vise-validate: model-hash
-            { name = "Youga Classic", make = "Bravado", hash = "0x9694FFEC76339500", img = "spectre_cars/youga2.jpg" }, -- vise-validate: model-hash
-            { name = "Youga XL", make = "Bravado", hash = "0x96E180FBD7265F71", img = "spectre_cars/yougaxl.jpg" }, -- vise-validate: model-hash
+            { name = "Boxville", make = "Brute", hash = "0xEFBDE46D13A6E565", img = "spectre_cars/boxville.jpg" },
+ -- vise-validate: model-hash
+            { name = "Burrito", make = "Declasse", hash = "0x6D2E53BDC0867BE1", img = "spectre_cars/burrito.jpg" },
+ -- vise-validate: model-hash
+            { name = "Rumpo", make = "Vapid", hash = "0xF1F7FF01F23FE089", img = "spectre_cars/rumpo.jpg" },
+ -- vise-validate: model-hash
+            { name = "Shifter", make = "Vapid", hash = "0x72B512241F9BB986", img = "spectre_cars/shifter.jpg" },
+ -- vise-validate: model-hash
+            { name = "Shuttle", make = "Vapid", hash = "0xC38702A78B32861B", img = "spectre_cars/shuttle.jpg" },
+ -- vise-validate: model-hash
+            { name = "Sojourn", make = "Bravado", hash = "0xAFB9906D03F76A66", img = "spectre_cars/minivan.jpg" },
+ -- vise-validate: model-hash
+            { name = "Speedo", make = "Vapid", hash = "0xFBE64412FD712CE6", img = "spectre_cars/speedo.jpg" },
+ -- vise-validate: model-hash
+            { name = "Spritz", make = "Benefactor", hash = "0xCECE28CC3ED61D3E", img = "spectre_cars/spritz.jpg" },
+ -- vise-validate: model-hash
+            { name = "Vivanite", make = "Karin", hash = "0xBCAF15C845737BDD", img = "spectre_cars/vivanite.jpg" },
+ -- vise-validate: model-hash
+            { name = "Youga Classic", make = "Bravado", hash = "0x9694FFEC76339500", img = "spectre_cars/youga2.jpg" },
+ -- vise-validate: model-hash
+            { name = "Youga XL", make = "Bravado", hash = "0x96E180FBD7265F71", img = "spectre_cars/yougaxl.jpg" },
+ -- vise-validate: model-hash
         },
     },
     {
@@ -2031,7 +2185,7 @@ time_row = find_rows("clock_hour")[1]
 status_rows = find_rows("status")
 
 local function toggle_menu()
-    if page_ref == nil then
+    if not MENU_HOTKEY_ENABLED or page_ref == nil then
         return
     end
     if UI.is_open(page_ref) then

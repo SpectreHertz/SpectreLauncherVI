@@ -129,6 +129,7 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
         speedometerEnabled = $true
         speedometerUnit = 'kmh'
         estatesModEnabled = $false
+        modMenuEnabled = $false
         removedBuilds = [pscustomobject]@{}
         builds = [pscustomobject]@{
             larp = [pscustomobject]@{
@@ -194,6 +195,21 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
 }
 if (-not $script:cfg.PSObject.Properties['removedBuilds'] -or $null -eq $script:cfg.removedBuilds) {
     $script:cfg | Add-Member -NotePropertyName removedBuilds -NotePropertyValue ([pscustomobject]@{}) -Force
+}
+# Mod menu is a launcher-wide choice: one toggle covers every build, while the
+# speedometer keeps working on builds where the menu hotkey is off.
+if (-not $script:cfg.PSObject.Properties['modMenuEnabled']) {
+    $legacyModMenu = $false
+    foreach ($mp in @($script:cfg.builds.PSObject.Properties)) {
+        $mb = $mp.Value
+        if ($mb.PSObject.Properties['modMenu'] -and [bool]$mb.modMenu) { $legacyModMenu = $true }
+        if ($legacyModMenu -or -not $mb.exe -or -not $mb.repo) { continue }
+        try {
+            $mbExeDir = Split-Path -Parent (Join-Path (Join-Path $root $mb.repo) ([string]$mb.exe))
+            if ((Test-Path -LiteralPath (Join-Path $mbExeDir 'vise_core.dll')) -and (Test-Path -LiteralPath (Join-Path $mbExeDir 'scripts\spectre_menu.luau'))) { $legacyModMenu = $true }
+        } catch { }
+    }
+    $script:cfg | Add-Member -NotePropertyName modMenuEnabled -NotePropertyValue $legacyModMenu -Force
 }
 # Projects that moved off their old (blocked) GitHub repos: drop stale removal records so they are restored on the new hosts.
 try {
@@ -700,14 +716,15 @@ $script:i18n = @{
         'settings.telemetryDesc'='F8 mostra/nasconde la barra compatta; doppio F8 attiva la modalità estesa. La barra non intercetta i clic, non ruba il focus e si nasconde quando il gioco non è in primo piano.'
         'settings.telemetryPos'='Posizione:'; 'settings.telemetryScale'='Scala:'
         'settings.modMenu'='Mod menu (sperimentale)'
-        'settings.modMenuDesc'='Installa VISE, il menu Spectre e Spectre Estates (immobili) nella build selezionata. Default off. Solo single-player: non usarlo online.'
-        'settings.modMenuOn'='Attivo. Riavvia il gioco: HOME menu Spectre, INSERT Spectre Estates. Solo single-player.'
-        'settings.modMenuOff'='Disattivato. Nessun cheat attivo.'
+        'settings.modMenuDesc'='Installa VISE, il menu Spectre, Spectre Estates e il tachimetro su tutte le build del launcher. Default off. Solo single-player: non usarlo online.'
+        'settings.modMenuOn'='Attivo su tutte le build. Riavvia il gioco: HOME menu Spectre, INSERT Spectre Estates; il tachimetro resta disponibile. Solo single-player.'
+        'settings.modMenuOff'='Disattivato. Il tachimetro resta attivo su ogni build; il menu non si apre.'
         'settings.modMenuBusy'='Installazione/rimozione in corso...'
         'settings.modMenuGame'='Chiudi il gioco prima di attivare o disattivare il mod menu.'
         'settings.modMenuFail'='Mod menu non attivato: {0}'
-        'settings.modMenuNoBuild'='Seleziona una build LARP/VODKA.'
-        'settings.modMenuMissing'='Script del menu mancante: riattiva il toggle.'
+        'settings.modMenuNoBuild'='Build non supportata: Kelvaroq richiede l''hook VISE dedicato.'
+        'settings.modMenuMissing'='Script del menu mancante: verra'' ripristinato al prossimo avvio del gioco.'
+        'settings.modMenuPending'='Si installa automaticamente al prossimo avvio della build selezionata.'
         'telemetry.topCenter'='Alto centro'; 'telemetry.topLeft'='Alto sinistra'; 'telemetry.topRight'='Alto destra'
         'telemetry.bottomCenter'='Basso centro'; 'telemetry.bottomLeft'='Basso sinistra'; 'telemetry.bottomRight'='Basso destra'
         'msg.bcpackMissing'='Victory Bogdy richiede il file BCPack. Impostalo in Impostazioni.'
@@ -1092,14 +1109,15 @@ $script:i18n = @{
         'settings.telemetryDesc'='F8 shows/hides the compact bar; double F8 switches to extended mode. The bar is click-through, never steals focus, and hides automatically when the game is not in the foreground.'
         'settings.telemetryPos'='Position:'; 'settings.telemetryScale'='Scale:'
         'settings.modMenu'='Mod menu (experimental)'
-        'settings.modMenuDesc'='Installs VISE, the Spectre menu and Spectre Estates (properties) into the selected build. Default off. Single-player only: do not use it online.'
-        'settings.modMenuOn'='Enabled. Restart the game: HOME Spectre menu, INSERT Spectre Estates. Single-player only.'
-        'settings.modMenuOff'='Disabled. No cheats active.'
+        'settings.modMenuDesc'='Installs VISE, the Spectre menu, Spectre Estates and the speedometer on every build in the launcher. Default off. Single-player only: do not use it online.'
+        'settings.modMenuOn'='Enabled on every build. Restart the game: HOME Spectre menu, INSERT Spectre Estates; the speedometer stays available. Single-player only.'
+        'settings.modMenuOff'='Disabled. The speedometer stays available on every build; the menu does not open.'
         'settings.modMenuBusy'='Installing/removing...'
         'settings.modMenuGame'='Close the game before enabling or disabling the mod menu.'
         'settings.modMenuFail'='Mod menu not enabled: {0}'
-        'settings.modMenuNoBuild'='Select a LARP/VODKA build.'
-        'settings.modMenuMissing'='Menu script missing: toggle it again.'
+        'settings.modMenuNoBuild'='Unsupported build: Kelvaroq needs the dedicated VISE hook.'
+        'settings.modMenuMissing'='Menu script missing: it will be restored on the next game launch.'
+        'settings.modMenuPending'='Installs automatically on the next launch of the selected build.'
         'telemetry.topCenter'='Top center'; 'telemetry.topLeft'='Top left'; 'telemetry.topRight'='Top right'
         'telemetry.bottomCenter'='Bottom center'; 'telemetry.bottomLeft'='Bottom left'; 'telemetry.bottomRight'='Bottom right'
         'msg.bcpackMissing'='Victory Bogdy requires the BCPack file. Set it in Settings.'
@@ -1267,7 +1285,7 @@ $itExtra = @{
     'overlay.speed'='Mostra tachimetro in auto'
     'overlay.speedDesc'='Compare in basso a destra solo quando sei in un veicolo e si nasconde a piedi; durante dialoghi e filmati si dissolve e ricompare quando finiscono. Mentre e'' visibile la barra telemetria resta nascosta. Mostra velocita'', marcia e giri stimati e cambia stile in base al veicolo (auto, moto, velivolo, barca, scooter d''acqua). Richiede il mod menu attivo (solo single-player).'
     'overlay.speedUnit'='Unita:'
-    'overlay.speedNeedMod'='Tachimetro attivo, ma il mod menu e'' disattivato: il tachimetro comparira'' solo con il mod menu attivo.'
+    'overlay.speedNeedMod'='Tachimetro attivo: viene preparato automaticamente su ogni build, anche con il menu disattivato.'
     'build.subtitle'='Scegli la versione da usare. Se non sai quale scegliere, premi "Setup consigliato" nella Home: seleziona automaticamente la build adatta alla tua GPU.'
     'build.console'='Console:'
     'home.quickSetupDesc'='Rileva la GPU, seleziona la build consigliata (VODKA RDNA per AMD, VODKA per NVIDIA) e prepara la configurazione.'
@@ -1354,7 +1372,7 @@ $enExtra = @{
     'overlay.speed'='Show in-vehicle speedometer'
     'overlay.speedDesc'='Appears at the bottom-right only while you are in a vehicle and hides on foot; during dialogues and cutscenes it fades out and returns when they end. While it is visible the telemetry bar stays hidden. Shows speed, gear and estimated RPM and adapts its style to the vehicle type (car, motorcycle, aircraft, boat, jet ski). Requires the mod menu enabled (single-player only).'
     'overlay.speedUnit'='Unit:'
-    'overlay.speedNeedMod'='Speedometer enabled, but the mod menu is off: it will appear only with the mod menu active.'
+    'overlay.speedNeedMod'='Speedometer enabled: it is prepared automatically on every build, even with the menu off.'
     'build.subtitle'='Choose which version to use. If unsure, press "Recommended setup" on Home: it selects the build that fits your GPU automatically.'
     'build.console'='Console:'
     'home.quickSetupDesc'='Detects the GPU, selects the recommended build (VODKA RDNA for AMD, VODKA for NVIDIA) and prepares the setup.'
@@ -4018,14 +4036,76 @@ function Refresh-ModsPage {
     }
 }
 
-# ----- Spectre Menu (VISE Luau, default off, single-player only) -----
+# ----- Spectre Menu + Speedometer (VISE Luau, available on every build) -----
+function Get-BuildExeDir($b) {
+    if (-not $b) { return '' }
+    try {
+        if (-not [string]$b.exe) { return '' }
+        $exe = Get-ExePath $b
+        if (-not $exe -or -not (Test-Path -LiteralPath $exe -PathType Leaf)) { return '' }
+        return (Split-Path -Parent $exe)
+    } catch { return '' }
+}
+
+function Test-BogdyBuild($b) {
+    if (-not $b) { return $false }
+    return ([string]$b.installer -eq 'bogdy' -or [string]$b.process -like 'victory-amd*')
+}
+
+function Test-ModMenuSupported($b) {
+    if (-not $b) { return $false }
+    $kind = (([string]$b.portwatchId) + ' ' + ([string]$b.name) + ' ' + ([string]$b.repo) + ' ' + ([string]$b.process) + ' ' + ([string]$b.exe)).ToLowerInvariant()
+    # Kelvaroq/Coroq only load script hooks from their own Mods page, not an xinput proxy.
+    if ($kind -match 'kelvaroq|coroq') { return $false }
+    if ([string]$b.launchMode -in @('cmd', 'vodka', 'minixs')) { return $true }
+    if ([string]$b.installer -in @('bogdy', 'larpamd', 'larpcity', 'vodka', 'minixs')) { return $true }
+    if ($b.custom -or [string]$b.launchMode -eq 'exe') {
+        try { return [bool]((Get-BuildExeDir $b) -ne '') } catch { return $false }
+    }
+    return $false
+}
+
+function Disable-BogdyBundledMods([string]$exeDir) {
+    if (-not $exeDir) { return }
+    $mods = Join-Path $exeDir 'mods'
+    $dest = Join-Path $exeDir 'mods_disabled_external'
+    foreach ($rel in @('BogdyMenu.asi', 'ViceHook.dll', 'BogdyMenu', '.victory-launcher-bogdy-menu.txt')) {
+        $src = Join-Path $mods $rel
+        if (-not (Test-Path -LiteralPath $src)) { continue }
+        try {
+            New-Item -ItemType Directory -Force -Path $dest | Out-Null
+            $target = Join-Path $dest $rel
+            if (Test-Path -LiteralPath $target) {
+                $item = Get-Item -LiteralPath $target -Force
+                if ($item.PSIsContainer) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
+                else { Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue }
+            }
+            Move-Item -LiteralPath $src -Destination $target -Force
+        } catch { }
+    }
+}
+
 function Test-ViseInstalled($b) {
     if (-not $b) { return $false }
-    $exe = Get-ExePath $b
-    if (-not $exe) { return $false }
-    $exeDir = Split-Path -Parent $exe
+    $exeDir = Get-BuildExeDir $b
     if (-not $exeDir) { return $false }
-    return ((Test-Path -LiteralPath (Join-Path $exeDir 'vise_core.dll')) -and (Test-Path -LiteralPath (Join-Path $exeDir 'plugins\vise-luau.asi')))
+    if (-not (Test-Path -LiteralPath (Join-Path $exeDir 'vise_core.dll'))) { return $false }
+    if (-not (Test-Path -LiteralPath (Join-Path $exeDir 'plugins\vise-luau.asi'))) { return $false }
+    $xinput = Join-Path $exeDir 'xinput1_4.dll'
+    if (-not (Test-Path -LiteralPath $xinput)) { return $false }
+    try {
+        $manifest = Join-Path $exeDir '.vise-manage-manifest.json'
+        if (Test-Path -LiteralPath $manifest) {
+            $doc = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+            foreach ($entry in @($doc.files)) {
+                if ([string]$entry.path -ieq 'xinput1_4.dll' -and [string]$entry.sha256) {
+                    $got = (Get-FileHash -LiteralPath $xinput -Algorithm SHA256).Hash.ToLowerInvariant()
+                    return ($got -eq ([string]$entry.sha256).ToLowerInvariant())
+                }
+            }
+        }
+    } catch { }
+    return $true
 }
 
 function Get-SpectreMenuScriptPath {
@@ -4084,6 +4164,10 @@ function Get-ViseReleaseInfo {
 }
 
 function Install-ViseRuntime($b) {
+    $exeDir = Get-BuildExeDir $b
+    if (-not $exeDir) { throw 'Cartella runner non trovata' }
+    $bogdy = Test-BogdyBuild $b
+    if ($bogdy) { Disable-BogdyBundledMods $exeDir }
     if (Test-ViseInstalled $b) { return $true }
     $rel = Get-ViseReleaseInfo
     $sumUrl = "https://github.com/letilav0/VISE/releases/download/$($rel.Tag)/SHA256SUMS.txt"
@@ -4097,37 +4181,126 @@ function Install-ViseRuntime($b) {
         }
     }
     if (-not $sha) { throw 'SHA-256 VISE non trovato nella release' }
-    $zip = Join-Path $env:TEMP ('spectre-vise-' + [guid]::NewGuid().ToString('N') + '.zip')
-    $stage = Join-Path $env:TEMP ('spectre-vise-' + [guid]::NewGuid().ToString('N'))
-    try {
+    $cache = Join-Path $env:TEMP ('spectre-vise-cache-' + [string]$rel.Tag)
+    $zip = Join-Path $cache ([string]$rel.Name)
+    $stage = Join-Path $cache 'bundle'
+    New-Item -ItemType Directory -Force -Path $cache | Out-Null
+    $haveZip = $false
+    if (Test-Path -LiteralPath $zip) {
+        try { $haveZip = ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -eq ([string]$sha).ToLowerInvariant()) } catch { }
+    }
+    if (-not $haveZip) {
+        if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
         Invoke-DownloadWithProgress $rel.Url $zip $rel.Name $sha
+    }
+    $installer = $null
+    if (Test-Path -LiteralPath $stage) {
+        $installer = Get-ChildItem -LiteralPath $stage -Recurse -File -Filter 'Install-VISE.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
+    if (-not $installer) {
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
         Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
         $installer = Get-ChildItem -LiteralPath $stage -Recurse -File -Filter 'Install-VISE.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
-        if (-not $installer) { throw 'Install-VISE.cmd non trovato' }
-        $exe = Get-ExePath $b
-        $exeDir = Split-Path -Parent $exe
-        if (-not $exeDir -or -not (Test-Path -LiteralPath $exeDir)) { throw 'Cartella runner non trovata' }
-        $arg = '/c ""' + $installer.FullName + '" /install "' + $exeDir + '" --no-trainer"'
-        $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList $arg -WorkingDirectory (Split-Path -Parent $installer.FullName) -WindowStyle Hidden -Wait -PassThru
-        if (-not (Test-ViseInstalled $b)) { throw ('Install-VISE exit ' + $proc.ExitCode) }
-        $disabled = Join-Path $exeDir 'plugins\.disabled'
-        New-Item -ItemType Directory -Force -Path $disabled | Out-Null
-        foreach ($name in @('vise-mnk.asi', 'vise-vfs.asi')) {
-            $plugin = Join-Path $exeDir ('plugins\' + $name)
-            if (Test-Path -LiteralPath $plugin) { Move-Item -LiteralPath $plugin -Destination (Join-Path $disabled $name) -Force }
-        }
-        $viceHook = Join-Path $exeDir 'ViceHook.dll'
-        if (Test-Path -LiteralPath $viceHook) { Move-Item -LiteralPath $viceHook -Destination (Join-Path $exeDir 'ViceHook.dll.spectre-disabled') -Force }
-        return $true
-    } finally {
-        if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
-        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
     }
+    if (-not $installer) { throw 'Install-VISE.cmd non trovato' }
+    $arg = '/c ""' + $installer.FullName + '" /install "' + $exeDir + '" --no-trainer'
+    if ($bogdy) { $arg += ' -DisableExternalViceHook' }
+    $arg += '"'
+    $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList $arg -WorkingDirectory (Split-Path -Parent $installer.FullName) -WindowStyle Hidden -Wait -PassThru
+    if (-not (Test-ViseInstalled $b)) { throw ('Install-VISE exit ' + $proc.ExitCode) }
+    $disabled = Join-Path $exeDir 'plugins\.disabled'
+    New-Item -ItemType Directory -Force -Path $disabled | Out-Null
+    foreach ($name in @('vise-mnk.asi', 'vise-vfs.asi', 'vise-console.asi', 'hello.asi')) {
+        $plugin = Join-Path $exeDir ('plugins\' + $name)
+        if (Test-Path -LiteralPath $plugin) { Move-Item -LiteralPath $plugin -Destination (Join-Path $disabled $name) -Force }
+    }
+    $viceHook = Join-Path $exeDir 'ViceHook.dll'
+    if (Test-Path -LiteralPath $viceHook) { Move-Item -LiteralPath $viceHook -Destination (Join-Path $exeDir 'ViceHook.dll.spectre-disabled') -Force }
+    if ($bogdy) { Disable-BogdyBundledMods $exeDir }
+    return $true
+}
+
+function Write-SpectreMenuScript([string]$dest, [bool]$menuOn) {
+    $src = Get-SpectreMenuScriptPath
+    if (-not (Test-Path -LiteralPath $src)) { throw 'assets\mods\spectre_menu.luau mancante' }
+    $text = [IO.File]::ReadAllText($src)
+    if (-not $menuOn) {
+        $text = $text.Replace('local MENU_HOTKEY_ENABLED = true', 'local MENU_HOTKEY_ENABLED = false')
+    }
+    [IO.File]::WriteAllText($dest, $text, (New-Object Text.UTF8Encoding($false)))
+}
+
+function Test-SpectreMenuScriptState([string]$dest, [bool]$menuOn) {
+    if (-not $dest -or -not (Test-Path -LiteralPath $dest)) { return $false }
+    try {
+        $text = [IO.File]::ReadAllText($dest)
+        $off = $text.Contains('local MENU_HOTKEY_ENABLED = false')
+        return ($off -eq (-not $menuOn))
+    } catch { return $false }
+}
+
+function Remove-SpectreMenuFiles($b) {
+    $exeDir = Get-BuildExeDir $b
+    if (-not $exeDir) { return }
+    $scriptDir = Join-Path $exeDir 'scripts'
+    foreach ($name in @('spectre_menu.luau', 'spectre_estates.luau')) {
+        $p = Join-Path $scriptDir $name
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
+    }
+    $cars = Join-Path $scriptDir 'spectre_cars'
+    if (Test-Path -LiteralPath $cars) { Remove-Item -LiteralPath $cars -Recurse -Force -ErrorAction SilentlyContinue }
+    $speed = Join-Path $scriptDir '.data\spectre_menu.json'
+    if (Test-Path -LiteralPath $speed) { Remove-Item -LiteralPath $speed -Force -ErrorAction SilentlyContinue }
+}
+
+function Deploy-SpectreMenuFiles($b, [bool]$menuOn) {
+    $exeDir = Get-BuildExeDir $b
+    if (-not $exeDir) { throw 'Cartella runner non trovata' }
+    $scriptDir = Join-Path $exeDir 'scripts'
+    New-Item -ItemType Directory -Force -Path $scriptDir | Out-Null
+    Write-SpectreMenuScript (Join-Path $scriptDir 'spectre_menu.luau') $menuOn
+    $srcCars = Get-SpectreCarsAssetDir
+    if (Test-Path -LiteralPath $srcCars -PathType Container) {
+        $carsDest = Join-Path $scriptDir 'spectre_cars'
+        $srcCarCount = @(Get-ChildItem -LiteralPath $srcCars -File -Filter '*.jpg' -ErrorAction SilentlyContinue).Count
+        $liveCarCount = if (Test-Path -LiteralPath $carsDest) { @(Get-ChildItem -LiteralPath $carsDest -File -Filter '*.jpg' -ErrorAction SilentlyContinue).Count } else { 0 }
+        if (-not (Test-Path -LiteralPath $carsDest) -or ($srcCarCount -gt 0 -and $liveCarCount -lt $srcCarCount)) {
+            New-Item -ItemType Directory -Force -Path $carsDest | Out-Null
+            Copy-Item -Path (Join-Path $srcCars '*') -Destination $carsDest -Recurse -Force
+        }
+    }
+    $estatesDest = Join-Path $scriptDir 'spectre_estates.luau'
+    if ($script:cfg.estatesModEnabled -eq $true) {
+        $srcEstates = Get-SpectreEstatesScriptPath
+        if (Test-Path -LiteralPath $srcEstates) { Copy-Item -LiteralPath $srcEstates -Destination $estatesDest -Force }
+    } elseif (Test-Path -LiteralPath $estatesDest) {
+        Remove-Item -LiteralPath $estatesDest -Force -ErrorAction SilentlyContinue
+    }
+    Enable-ViseModMenuOverlay $exeDir
+}
+
+function Ensure-SpectreStack($b, [bool]$allowInstall = $true) {
+    if (-not $b) { return $false }
+    $wantMenu = ($script:cfg.modMenuEnabled -eq $true)
+    $wantSpeed = ($script:cfg.speedometerEnabled -ne $false)
+    if (-not $wantMenu -and -not $wantSpeed) {
+        Remove-SpectreMenuFiles $b
+        return $false
+    }
+    if (-not (Test-ModMenuSupported $b)) { return $false }
+    $exeDir = Get-BuildExeDir $b
+    if (-not $exeDir) { return $false }
+    if (-not (Test-ViseInstalled $b)) {
+        if (-not $allowInstall) { return $false }
+        $null = Install-ViseRuntime $b
+    }
+    Deploy-SpectreMenuFiles $b $wantMenu
+    return $true
 }
 
 function Set-ModMenuEnabled($b, [bool]$enable) {
     if (-not $b) { return }
-    if (-not (Test-ModsSupported $b)) {
+    if ($enable -and -not (Test-ModMenuSupported $b)) {
         Show-Notification (T 'app.title') (T 'settings.modMenuNoBuild') 'warning' 8
         Update-ModMenuState
         return
@@ -4137,58 +4310,37 @@ function Set-ModMenuEnabled($b, [bool]$enable) {
         Update-ModMenuState
         return
     }
-    $exe = Get-ExePath $b
-    if (-not (Test-Path -LiteralPath $exe)) {
+    if ($enable -and -not (Get-BuildExeDir $b)) {
         Show-Notification (T 'app.title') ((T 'msg.exeMissing') -f $b.name) 'warning' 8
         Update-ModMenuState
         return
     }
-    $exeDir = Split-Path -Parent $exe
-    $scriptDir = Join-Path $exeDir 'scripts'
-    $dest = Join-Path $scriptDir 'spectre_menu.luau'
     if ($ui.ChkModMenu) { $ui.ChkModMenu.IsEnabled = $false }
     if ($ui.TxtModMenuStatus) { $ui.TxtModMenuStatus.Text = (T 'settings.modMenuBusy') }
     try {
+        $script:cfg | Add-Member -NotePropertyName modMenuEnabled -NotePropertyValue ([bool]$enable) -Force
+        foreach ($p in @($script:cfg.builds.PSObject.Properties)) {
+            if ($p.Value.PSObject.Properties['modMenu']) { $p.Value.modMenu = $false }
+        }
+        Save-Config
+        $done = 0
+        $failures = @()
+        foreach ($p in @($script:cfg.builds.PSObject.Properties)) {
+            $bb = $p.Value
+            if (-not (Test-ModMenuSupported $bb)) { continue }
+            if (-not (Get-BuildExeDir $bb)) { continue }
+            try {
+                $ok = Ensure-SpectreStack $bb $true
+                if ($ok -or (-not $enable)) { $done++ }
+            } catch { $failures += ($bb.name + ': ' + $_.Exception.Message) }
+        }
+        if ($enable -and $done -eq 0 -and $failures.Count -gt 0) { throw $failures[0] }
         if ($enable) {
-            $src = Get-SpectreMenuScriptPath
-            $srcEstates = Get-SpectreEstatesScriptPath
-            $srcCars = Get-SpectreCarsAssetDir
-            $estatesOn = ($script:cfg.estatesModEnabled -eq $true)
-            if (-not (Test-Path -LiteralPath $src)) { throw 'assets\mods\spectre_menu.luau mancante' }
-            if (-not (Test-Path -LiteralPath $srcCars -PathType Container)) { throw 'assets\mods\spectre_cars mancante' }
-            if ($estatesOn -and -not (Test-Path -LiteralPath $srcEstates)) { throw 'assets\mods\spectre_estates.luau mancante' }
-            if (-not (Test-ViseInstalled $b)) { $null = Install-ViseRuntime $b }
-            New-Item -ItemType Directory -Force -Path $scriptDir | Out-Null
-            Copy-Item -LiteralPath $src -Destination $dest -Force
-            $carsDest = Join-Path $scriptDir 'spectre_cars'
-            New-Item -ItemType Directory -Force -Path $carsDest | Out-Null
-            Copy-Item -Path (Join-Path $srcCars '*') -Destination $carsDest -Recurse -Force
-            $estatesDest = Join-Path $scriptDir 'spectre_estates.luau'
-            if ($estatesOn) {
-                Copy-Item -LiteralPath $srcEstates -Destination $estatesDest -Force
-            } elseif (Test-Path -LiteralPath $estatesDest) {
-                Remove-Item -LiteralPath $estatesDest -Force -ErrorAction SilentlyContinue
-            }
-            Enable-ViseModMenuOverlay $exeDir
-            $b | Add-Member -NotePropertyName modMenu -NotePropertyValue $true -Force
-            Save-Config
             Show-Notification (T 'app.title') (T 'settings.modMenuOn') 'success' 8
         } else {
-            foreach ($scriptName in @('spectre_menu.luau', 'spectre_estates.luau')) {
-                $scriptPath = Join-Path $scriptDir $scriptName
-                if (Test-Path -LiteralPath $scriptPath) { Remove-Item -LiteralPath $scriptPath -Force }
-            }
-            $carsDest = Join-Path $scriptDir 'spectre_cars'
-            if (Test-Path -LiteralPath $carsDest) { Remove-Item -LiteralPath $carsDest -Recurse -Force -ErrorAction SilentlyContinue }
-            $b | Add-Member -NotePropertyName modMenu -NotePropertyValue $false -Force
-            Save-Config
             Show-Notification (T 'app.title') (T 'settings.modMenuOff') 'info' 8
         }
     } catch {
-        if ($enable) {
-            $b | Add-Member -NotePropertyName modMenu -NotePropertyValue $false -Force
-            Save-Config
-        }
         Show-Notification (T 'app.title') ((T 'settings.modMenuFail') -f $_.Exception.Message) 'error' 10
     } finally {
         if ($ui.ChkModMenu) { $ui.ChkModMenu.IsEnabled = $true }
@@ -4205,20 +4357,20 @@ function Update-ModMenuState {
         if ($ui.TxtModMenuStatus) { $ui.TxtModMenuStatus.Text = '' }
         return
     }
-    $supported = Test-ModsSupported $b
-    $enabled = [bool]$b.modMenu
+    $supported = Test-ModMenuSupported $b
+    $enabled = ($script:cfg.modMenuEnabled -eq $true)
     $ui.ChkModMenu.IsEnabled = $supported
-    $ui.ChkModMenu.IsChecked = $enabled
+    $ui.ChkModMenu.IsChecked = ($enabled -and $supported)
     if ($ui.TxtModMenuStatus) {
         if (-not $supported) {
             $ui.TxtModMenuStatus.Text = (T 'settings.modMenuNoBuild')
         } elseif ($enabled) {
-            $exeDir = Split-Path -Parent (Get-ExePath $b)
-            $menuDest = Join-Path $exeDir 'scripts\spectre_menu.luau'
-            $estatesDest = Join-Path $exeDir 'scripts\spectre_estates.luau'
-            $menuOk = Test-Path -LiteralPath $menuDest
+            $exeDir = Get-BuildExeDir $b
+            $menuDest = if ($exeDir) { Join-Path $exeDir 'scripts\spectre_menu.luau' } else { '' }
+            $estatesDest = if ($exeDir) { Join-Path $exeDir 'scripts\spectre_estates.luau' } else { '' }
+            $menuOk = (Test-ViseInstalled $b) -and (Test-SpectreMenuScriptState $menuDest $true)
             if ($script:cfg.estatesModEnabled -eq $true) { $menuOk = $menuOk -and (Test-Path -LiteralPath $estatesDest) }
-            $ui.TxtModMenuStatus.Text = if ($menuOk) { (T 'settings.modMenuOn') } else { (T 'settings.modMenuMissing') }
+            $ui.TxtModMenuStatus.Text = if ($menuOk) { (T 'settings.modMenuOn') } else { (T 'settings.modMenuPending') }
         } else {
             $ui.TxtModMenuStatus.Text = (T 'settings.modMenuOff')
         }
@@ -4226,53 +4378,22 @@ function Update-ModMenuState {
 }
 
 function Repair-ModMenuIfNeeded($b) {
-    if (-not $b -or -not [bool]$b.modMenu) { return }
-    if (-not (Test-ModsSupported $b)) { return }
-    if (-not (Test-ViseInstalled $b)) { return }
-    $exeDir = Split-Path -Parent (Get-ExePath $b)
+    if (-not $b) { return }
+    $wantMenu = ($script:cfg.modMenuEnabled -eq $true)
+    $wantSpeed = ($script:cfg.speedometerEnabled -ne $false)
+    if (-not $wantMenu -and -not $wantSpeed) { return }
+    if (-not (Test-ModMenuSupported $b)) { return }
+    $exeDir = Get-BuildExeDir $b
     if (-not $exeDir) { return }
-    $scriptDir = Join-Path $exeDir 'scripts'
-    $files = @(
-        @{ Src = (Get-SpectreMenuScriptPath); Name = 'spectre_menu.luau' }
-    )
-    $estatesOn = ($script:cfg.estatesModEnabled -eq $true)
-    $estatesLive = Join-Path $scriptDir 'spectre_estates.luau'
-    if ($estatesOn) {
-        $files += @{ Src = (Get-SpectreEstatesScriptPath); Name = 'spectre_estates.luau' }
-    } elseif (Test-Path -LiteralPath $estatesLive) {
-        try { Remove-Item -LiteralPath $estatesLive -Force -ErrorAction SilentlyContinue } catch { }
+    $hadVise = Test-ViseInstalled $b
+    $scriptFile = Join-Path $exeDir 'scripts\spectre_menu.luau'
+    $hadState = Test-SpectreMenuScriptState $scriptFile $wantMenu
+    $ok = $false
+    try { $ok = Ensure-SpectreStack $b $true } catch { $ok = $false }
+    if ($ok -and (-not $hadVise -or -not $hadState)) {
+        try { Add-LogT 'log.modMenuRepaired' @($b.name) } catch { }
+        try { Update-ModMenuState } catch { }
     }
-    $srcCars = Get-SpectreCarsAssetDir
-    $carsLive = Join-Path $scriptDir 'spectre_cars'
-    if (-not (Test-Path -LiteralPath $srcCars -PathType Container)) { return }
-    $carsMissing = $false
-    if (-not (Test-Path -LiteralPath $carsLive -PathType Container)) {
-        $carsMissing = $true
-    } else {
-        $srcCarCount = @(Get-ChildItem -LiteralPath $srcCars -File -Filter '*.jpg' -ErrorAction SilentlyContinue).Count
-        $liveCarCount = @(Get-ChildItem -LiteralPath $carsLive -File -Filter '*.jpg' -ErrorAction SilentlyContinue).Count
-        if ($srcCarCount -gt 0 -and $liveCarCount -lt $srcCarCount) { $carsMissing = $true }
-    }
-    $missing = $carsMissing
-    foreach ($file in $files) {
-        if (-not (Test-Path -LiteralPath $file.Src)) { return }
-        if (-not (Test-Path -LiteralPath (Join-Path $scriptDir $file.Name))) { $missing = $true }
-    }
-    Enable-ViseModMenuOverlay $exeDir
-    if (-not $missing) { return }
-    try {
-        New-Item -ItemType Directory -Force -Path $scriptDir | Out-Null
-        foreach ($file in $files) {
-            $dst = Join-Path $scriptDir $file.Name
-            if (-not (Test-Path -LiteralPath $dst)) { Copy-Item -LiteralPath $file.Src -Destination $dst -Force }
-        }
-        if ($carsMissing) {
-            New-Item -ItemType Directory -Force -Path $carsLive | Out-Null
-            Copy-Item -Path (Join-Path $srcCars '*') -Destination $carsLive -Recurse -Force
-        }
-        Add-LogT 'log.modMenuRepaired' @($b.name)
-        Update-ModMenuState
-    } catch { }
 }
 
 function Get-CacheMB($b) {    $homePath = Get-HomePath $b
@@ -5636,6 +5757,8 @@ function Save-GameSettings {
     }
     Save-Config
     Write-TelemetryLayout
+    try { Repair-ModMenuIfNeeded (Get-Build) } catch { }
+    try { Update-ModMenuState } catch { }
     Update-Status
     Add-LogT 'settings.saved'
 }
@@ -8791,7 +8914,7 @@ function Install-CustomRelease($b, [string]$tagOverride = '', [switch]$Probe) {
             $topDirs = @(Get-ChildItem -LiteralPath $stage -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '__MACOSX' })
             $topFiles = @(Get-ChildItem -LiteralPath $stage -File -Force -ErrorAction SilentlyContinue)
             if ($topDirs.Count -eq 1 -and $topFiles.Count -eq 0) { $srcRoot = $topDirs[0].FullName }
-            $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'options.ini', 'bindings.ini', 'user.ps1', 'user.env', 'game-dir.txt', 'victory.toml', 'mods', '.git', '.runtime', 'runtime-manifest.txt')
+            $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'options.ini', 'bindings.ini', 'user.ps1', 'user.env', 'game-dir.txt', 'victory.toml', 'mods', '.git', '.runtime', 'runtime-manifest.txt', 'vise_core.dll', 'xinput1_4.dll', 'vise.ini', 'vise-bundle.json', 'ViceHook.dll', 'ViceHook.ini', 'ViceHook.dll.spectre-disabled', 'ViceHook.ini.spectre-disabled', 'plugins', 'profiles', 'scripts', 'mods_disabled_external', '.vise-manage-manifest.json', '.vise-install-manifest.json', 'vise.log')
             Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
                 if ($preserve -contains $_.Name) { return }
                 $target = Join-Path $dest $_.Name
@@ -9087,7 +9210,7 @@ function Install-BogdyBuild($b) {
                     Select-Object -First 1
                 if ($sub) { $srcRoot = $sub.FullName }
             }
-            $preserve = @('data', 'cache', 'logs', 'backups', 'victory.toml')
+            $preserve = @('data', 'cache', 'logs', 'backups', 'victory.toml', 'vise_core.dll', 'xinput1_4.dll', 'vise.ini', 'vise-bundle.json', 'ViceHook.dll', 'ViceHook.ini', 'ViceHook.dll.spectre-disabled', 'ViceHook.ini.spectre-disabled', 'plugins', 'profiles', 'scripts', 'mods_disabled_external', '.vise-manage-manifest.json', '.vise-install-manifest.json', 'vise.log')
             Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
                 if ($preserve -contains $_.Name) { return }
                 $target = Join-Path $dest $_.Name
@@ -9100,6 +9223,7 @@ function Install-BogdyBuild($b) {
             }
         }
 
+        if (Test-Path -LiteralPath (Join-Path $dest 'vise_core.dll')) { Disable-BogdyBundledMods $dest }
         $exeFile = Get-ChildItem -LiteralPath $dest -Recurse -File -Filter 'victory*.exe' -ErrorAction SilentlyContinue |
             Sort-Object @{Expression={ if ($_.Name -match 'amd') { 0 } else { 1 } }}, @{Expression={ $_.FullName.Split('\').Count }} |
             Select-Object -First 1
@@ -9117,6 +9241,7 @@ function Install-BogdyBuild($b) {
         Set-Bar 100; Pump
         $script:buildUpdateTags.Remove($script:buildId)
         try { Update-DefaultBuildList } catch { }
+        try { Repair-ModMenuIfNeeded $b } catch { }
         Add-LogT 'log.updated' @($b.name, "$tag ($relExe)")
         Update-Status
         Show-Notification (T 'app.title') ((T 'msg.bogdyUpdated') -f $b.name, $tag) 'info' 8
@@ -9761,8 +9886,11 @@ function Install-LarpRuntime($b = $null, [string]$tagOverride = '', [string]$ass
             if ($preserve -contains $_.Name) { return }
             if ($_.Name -ieq 'bin') {
                 New-Item -ItemType Directory -Force -Path $binDest | Out-Null
+                $binHasVise = Test-Path -LiteralPath (Join-Path $binDest 'vise_core.dll')
+                $viseKeep = @('xinput1_4.dll', 'vise_core.dll', 'vise.ini', 'vise-bundle.json', 'ViceHook.dll', 'ViceHook.ini', 'ViceHook.dll.spectre-disabled', 'ViceHook.ini.spectre-disabled', 'plugins', 'profiles', 'scripts', '.vise-manage-manifest.json', '.vise-install-manifest.json', 'vise.log', 'mods_disabled_external')
                 Get-ChildItem -LiteralPath $_.FullName -Force | ForEach-Object {
                     if ($keepLaunch -and $_.Name -ieq 'launch.ps1') { return }
+                    if ($binHasVise -and ($viseKeep -contains $_.Name)) { return }
                     $target = Join-Path $binDest $_.Name
                     if ($_.PSIsContainer) {
                         if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
@@ -10384,12 +10512,16 @@ if ($ui.ChkSpeedometer) {
         Write-TelemetryLayout
         $b = Get-Build
         if ($enabled -and $b) {
-            if (-not [bool]$b.modMenu) {
-                Show-Notification (T 'app.title') (T 'overlay.speedNeedMod') 'warning' 8
+            if (-not (Get-Process -Name $b.process -ErrorAction SilentlyContinue)) {
+                try { Repair-ModMenuIfNeeded $b } catch { }
             }
+            try { Update-ModMenuState } catch { }
             if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) {
                 try { Start-TelemetryOverlay $b } catch { }
             }
+        } elseif ($b -and ($script:cfg.modMenuEnabled -ne $true)) {
+            try { Repair-ModMenuIfNeeded $b } catch { }
+            try { Update-ModMenuState } catch { }
         }
     })
 }
