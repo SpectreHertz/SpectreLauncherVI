@@ -1,6 +1,6 @@
 ﻿{
-    "notes":  "Installs VISE, the Spectre Menu, Spectre Estates and the speedometer on every build (VODKA, VODKA RDNA, Victory Bogdy, LarpCity, LARP, MiniXS and custom builds). The speedometer stays active with the mod menu off, Victory Bogdy\u0027s bundled Bogdy Menu is disabled, and VISE/Spectre survive build updates. Includes the redesigned speedometer with brand emblems, the expanded vehicle catalogue and gamepad fixes.",
-    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/f9640f0c4485049f32b325ffdf10a90a79a1ecbb/SpectreLauncherVI-launcher.zip",
-    "version":  "2.11.8",
-    "sha256":  "256BEE746745BF9C18B4B1DA2DCA9F70F9303427D119C1EC30023E0BE5089105"
+    "notes":  "Adds Clancy (ka1qux/clancy-larp): launched directly as clancy.exe run, with CLANCY_DATA_DIR/CLANCY_CACHE_DIR mapped to the launcher folders and saves synchronised through the shared save vault. Provisions the DirectX 12 Agility SDK 1.620.2 DLLs and reuses the signed FSR DLLs, installs VISE in mods\\vise (Spectre Menu, Spectre Estates and speedometer), sets host resolution, borderless and 60 fps defaults (overridable in user.env) and preserves VISE and dependencies across Clancy updates. Includes everything from 2.11.8.",
+    "url":  "https://raw.githubusercontent.com/SpectreHertz/SpectreLauncherVI/b517cb8913dbb1fac0d24e7c2c3f4d1d03182480/SpectreLauncherVI-launcher.zip",
+    "version":  "2.11.9",
+    "sha256":  "540BC866754A871B2E26B15709B2E44672322E22FDA5A1AA332BEB2FB3AD7634"
 }
