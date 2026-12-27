@@ -33,7 +33,7 @@ $xamlPath = Join-Path $root 'Spectre-Launcher-VI-v2.xaml'
 $icoPath = Join-Path $root 'Spectre-Launcher-VI.ico'
 
 $script:lang = 'it'
-$script:appVersion = '2.11.9'
+$script:appVersion = '2.13.0'
 $script:buildId = 'larpcity'
 $script:initializing = $true
 $script:dragging = $false
@@ -109,6 +109,17 @@ $script:pwModsUpdated = ''
 $script:pwModsCacheTried = $false
 $script:filterGpus = @()
 $script:filterOs = @()
+$script:deadReleaseHosts = @{}
+$script:radicleApiBase = @{}
+$script:radicleRepoCache = @{}
+$script:radicleRefsCache = @{}
+$script:radicleChangelogCache = @{}
+$script:viseLatestInfo = $null
+$script:viseLatestCheckedAt = [DateTime]::MinValue
+$script:viseAutoJob = $null
+$script:viseAutoTimer = $null
+$script:viseUpdating = $false
+$script:viseNotifiedVersion = ''
 
 function Save-Config {
     try { $script:cfg | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8 } catch { }
@@ -189,6 +200,17 @@ if (-not $script:cfg -or -not $script:cfg.builds) {
                 telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp'
                 updatesDisabled=$true; updatesDisabledReason='projectClosed'
             }
+            vodkacontinued = [pscustomobject]@{
+                name='Vodka Continued'; repoUrl='https://codefloe.com/ClemEsBot1/vodka-continued'; repoHost='codefloe.com'; releaseHost='codefloe.com'; repo='run-vodka-continued'
+                manifest=''; exe='vodka-continued.exe'; process='vodka-continued'; runtime='run-vodka-continued'
+                home='run-vodka-continued'; cache='cache'; data='data'; buildInfo='build-info-vodka-continued.txt'; launchMode='vodka'
+                launchScript=''; closeScript=''; updateRepo='ClemEsBot1/vodka-continued'
+                cargoPackage=''; translate=$false; warm=$false; precompiled=$true
+                console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true
+                telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp'; savesFrom='larp'
+                gpuSupports=@('AMD','NVIDIA'); osSupports=@('Windows','Linux')
+                portwatchId='vodka-continued'; portwatchRepo='codefloe.com/ClemEsBot1/vodka-continued'; portwatchScore=96.2; portwatchReached='playable'; portwatchTesters=83; portwatchRank=0
+            }
         }
     }
     Save-Config
@@ -233,6 +255,7 @@ if (-not $script:cfg.builds.bogdy -and ($removedIdsInit -notcontains 'bogdy')) {
 if (-not $script:cfg.builds.minixs -and ($removedIdsInit -notcontains 'minixs')) { $script:cfg.builds | Add-Member -NotePropertyName minixs -NotePropertyValue ([pscustomobject]@{ name='MiniXS'; repoUrl='https://github.com/Androtim/MiniXS'; repo='run-minixs'; manifest=''; exe='MiniXS.exe'; process='MiniXS'; runtime='run-minixs'; home='run-minixs'; cache='cache'; data='data'; buildInfo='build-info-minixs.txt'; launchMode='minixs'; launchScript=''; closeScript=''; updateRepo='Androtim/MiniXS'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='minixs'; assetFilter='MiniXS.exe'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp' }) -Force }
 if (-not $script:cfg.builds.vodka -and ($removedIdsInit -notcontains 'vodka')) { $script:cfg.builds | Add-Member -NotePropertyName vodka -NotePropertyValue ([pscustomobject]@{ name='VODKA'; repoUrl='https://git.vodka.build/skuza/vodka'; repoHost='git.vodka.build'; releaseHost='git.vodka.build'; repo='run-vodka'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka'; home='run-vodka'; cache='cache'; data='data'; buildInfo='build-info-vodka.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='nvidia'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='nvidia' }) -Force }
 if (-not $script:cfg.builds.vodkardna -and ($removedIdsInit -notcontains 'vodkardna')) { $script:cfg.builds | Add-Member -NotePropertyName vodkardna -NotePropertyValue ([pscustomobject]@{ name='VODKA RDNA'; repoUrl='https://git.vodka.build/skuza/vodka'; repoHost='git.vodka.build'; releaseHost='git.vodka.build'; repo='run-vodka-rdna'; manifest=''; exe='vodka.exe'; process='vodka'; runtime='run-vodka-rdna'; home='run-vodka-rdna'; cache='cache'; data='data'; buildInfo='build-info-vodka-rdna.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='skuza/vodka'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor='amd'; gpuSwitch=$false; saveFamily='larp'; requiresGpu='amd'; savesFrom='larp' }) -Force }
+if (-not $script:cfg.builds.vodkacontinued -and ($removedIdsInit -notcontains 'vodkacontinued')) { $script:cfg.builds | Add-Member -NotePropertyName vodkacontinued -NotePropertyValue ([pscustomobject]@{ name='Vodka Continued'; repoUrl='https://codefloe.com/ClemEsBot1/vodka-continued'; repoHost='codefloe.com'; releaseHost='codefloe.com'; repo='run-vodka-continued'; manifest=''; exe='vodka-continued.exe'; process='vodka-continued'; runtime='run-vodka-continued'; home='run-vodka-continued'; cache='cache'; data='data'; buildInfo='build-info-vodka-continued.txt'; launchMode='vodka'; launchScript=''; closeScript=''; updateRepo='ClemEsBot1/vodka-continued'; cargoPackage=''; translate=$false; warm=$false; precompiled=$true; console='series-s'; installer='vodka'; assetFilter='win64'; envData=$true; telemetry=$false; channelSelect=$true; gpuVendor=''; gpuSwitch=$false; saveFamily='larp'; savesFrom='larp'; gpuSupports=@('AMD','NVIDIA'); osSupports=@('Windows','Linux'); portwatchId='vodka-continued'; portwatchRepo='codefloe.com/ClemEsBot1/vodka-continued'; portwatchScore=96.2; portwatchReached='playable'; portwatchTesters=83; portwatchRank=0 }) -Force }
 # VODKA and VODKA RDNA have shut down: keep them usable, but disable update checks and automatic updates.
 foreach ($voffId in @('vodka', 'vodkardna')) {
     $voff = $script:cfg.builds.$voffId
@@ -279,9 +302,10 @@ foreach ($mv in @(
 $buildProps = @{
     larp = @{ installer = 'larpamd'; forceFsr31 = $true; preserveLaunch = $true; telemetry = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/iceboerg00/larp-amd'; sourceDir = 'sources\larp'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
     larpcity = @{ installer = 'larpcity'; assetFilter = 'windows-amd'; preserveLaunch = $false; telemetry = $true; channelSelect = $true; envData = $true; gpuVendor = 'amd'; gpuSwitch = $true; savesFrom = 'larp'; saveFamily = 'larp'; repoHost = 'github.com'; releaseHost = 'github.com'; gpuAssets = @{ amd = 'windows-amd'; nvidia = 'windows-nvidia' }; sourceRepo = 'https://github.com/larpcity/larp'; sourceDir = 'sources\larpcity'; sourceManifest = 'Cargo.toml'; sourceBin = 'larp'; sourceOutput = 'target\release\larp.exe' }
-    bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'victory'; repoHost = 'git.victorybogdy.com'; releaseHost = 'git.victorybogdy.com'; updateRepo = 'victory-bogdy/victory-bogdy'; repoUrl = 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; sourceRepo = 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; sourceDir = 'sources\bogdy'; sourceManifest = 'runtime\Cargo.toml'; sourceBin = 'victory-amd'; sourceOutput = 'runtime\target\release\victory-amd.exe'; sourceLocked = $true }
+    bogdy = @{ installer = 'bogdy'; assetFilter = 'x86-64-v3'; launchArgs = 'run "{game}" --execute'; envData = $true; telemetry = $true; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'victory'; repoHost = 'git.victorybogdy.com'; releaseHost = 'git.victorybogdy.com'; updateRepo = 'victory-bogdy/victory-bogdy'; repoUrl = 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; sourceRepo = 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy'; sourceDir = 'sources\bogdy'; sourceManifest = 'runtime\Cargo.toml'; sourceBin = 'victory-amd'; sourceOutput = 'runtime\target\release\victory-amd.exe'; sourceLocked = $true; radicleRepo = 'rad:zAcnoYcDAjaT2pVwiEwrtdHZ2DRk' }
     minixs = @{ installer = 'minixs'; assetFilter = 'MiniXS.exe'; telemetry = $false; channelSelect = $true; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'larp'; sourceRepo = 'https://github.com/Androtim/MiniXS'; sourceDir = 'sources\minixs'; sourceManifest = 'Cargo.toml'; sourceBin = 'MiniXS'; sourceOutput = 'target\release\MiniXS.exe' }
     vodka = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'nvidia'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'nvidia'; updatesDisabled = $true; updatesDisabledReason = 'projectClosed'; repoHost = 'git.vodka.build'; releaseHost = 'git.vodka.build'; updateRepo = 'skuza/vodka'; repoUrl = 'https://git.vodka.build/skuza/vodka'; sourceRepo = 'https://git.vodka.build/skuza/vodka'; sourceDir = 'sources\vodka'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
+    vodkacontinued = @{ installer = 'vodka'; assetFilter = 'win64'; envData = $true; telemetry = $false; channelSelect = $true; gpuVendor = ''; gpuSwitch = $false; saveFamily = 'larp'; savesFrom = 'larp'; repoHost = 'codefloe.com'; releaseHost = 'codefloe.com'; repoUrl = 'https://codefloe.com/ClemEsBot1/vodka-continued'; updateRepo = 'ClemEsBot1/vodka-continued'; gpuSupports = @('AMD', 'NVIDIA'); osSupports = @('Windows', 'Linux') }
     vodkardna = @{ installer = 'vodka'; assetFilter = 'win64'; telemetry = $false; channelSelect = $true; gpuVendor = 'amd'; gpuSwitch = $false; saveFamily = 'larp'; requiresGpu = 'amd'; savesFrom = 'larp'; updatesDisabled = $true; updatesDisabledReason = 'projectClosed'; repoHost = 'git.vodka.build'; releaseHost = 'git.vodka.build'; updateRepo = 'skuza/vodka'; repoUrl = 'https://git.vodka.build/skuza/vodka'; sourceRepo = 'https://git.vodka.build/skuza/vodka'; sourceDir = 'sources\vodka-rdna'; sourceManifest = 'Cargo.toml'; sourceBin = 'vodka'; sourceOutput = 'target\release\vodka.exe' }
 }
 foreach ($bid in $buildProps.Keys) {
@@ -324,7 +348,7 @@ if ($script:lang -notin @('it','en')) { $script:lang = 'it' }
 $script:buildId = [string]$script:cfg.selectedBuild
 $names = @($script:cfg.builds.PSObject.Properties.Name)
 if ($names -notcontains $script:buildId) {
-    $prefIds = @('vodkardna', 'vodka', 'larpcity', 'larp', 'bogdy', 'minixs')
+    $prefIds = @('vodkardna', 'vodkacontinued', 'vodka', 'larpcity', 'larp', 'bogdy', 'minixs')
     $picked = ''
     foreach ($pid in $prefIds) { if ($names -contains $pid) { $picked = $pid; break } }
     if (-not $picked -and $names.Count -gt 0) { $picked = [string]$names[0] }
@@ -505,6 +529,7 @@ $script:i18n = @{
         'build.minixsDesc'='Runtime minimale AMD/NVIDIA, pensato per VRAM e RAM basse. Release da Androtim/MiniXS.'
         'build.vodkaDesc'='Runtime VODKA (solo NVIDIA), orientato alle prestazioni. Release da git.vodka.build/skuza/vodka.'
         'build.vodkardnaDesc'='VODKA con supporto AMD RDNA 2/3/4 sperimentale, con le ottimizzazioni di VODKA. Release da git.vodka.build/skuza/vodka.'
+        'build.vodkacontinuedDesc'='Vodka Continued: fork mantenuto di VODKA con meno memoria e freeze, launcher nuovo, FSR/DLSS/XeSS e frame generation. Download e aggiornamenti da Codefloe con mirror GTA Hub.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Fork community per AMD. Aggiornamenti da iceboerg00/larp-amd. Richiede il runtime LARP.'
         'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity per Windows: release stabile o pre-release/RC, con selettore AMD/NVIDIA.'
         'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: release stabile o pre-release da git.victorybogdy.com/victory-bogdy/victory-bogdy.'
@@ -711,7 +736,7 @@ $script:i18n = @{
         'settings.updateDesc'='Verifica il manifest di aggiornamento del launcher.'
         'settings.pick'='Scegli la cartella che contiene game_scarlett_master.exe.'
         'settings.bcpackLabel'='BCPack tables (Victory/Bogdy)'; 'settings.browseBcpack'='Sfoglia...'; 'settings.clearBcpack'='Rimuovi'
-        'settings.bcpackPick'='Scegli il file BCPack tables'; 'settings.bcpackDesc'='File richiesto da Victory Bogdy. Viene passato come VICTORY_BCPACK_TABLES.'
+        'settings.bcpackPick'='Scegli il file BCPack tables'; 'settings.bcpackDesc'='File per Victory Bogdy 2.x e precedenti (passato come VICTORY_BCPACK_TABLES). Da Bogdy 3.x non serve: le tabelle BCPack sono integrate nel runtime.'
         'settings.telemetry'='Telemetria F8'
         'settings.telemetryDesc'='F8 mostra/nasconde la barra compatta; doppio F8 attiva la modalità estesa. La barra non intercetta i clic, non ruba il focus e si nasconde quando il gioco non è in primo piano.'
         'settings.telemetryPos'='Posizione:'; 'settings.telemetryScale'='Scala:'
@@ -727,7 +752,7 @@ $script:i18n = @{
         'settings.modMenuPending'='Si installa automaticamente al prossimo avvio della build selezionata.'
         'telemetry.topCenter'='Alto centro'; 'telemetry.topLeft'='Alto sinistra'; 'telemetry.topRight'='Alto destra'
         'telemetry.bottomCenter'='Basso centro'; 'telemetry.bottomLeft'='Basso sinistra'; 'telemetry.bottomRight'='Basso destra'
-        'msg.bcpackMissing'='Victory Bogdy richiede il file BCPack. Impostalo in Impostazioni.'
+        'msg.bcpackMissing'='Questa versione di Victory Bogdy richiede il file BCPack. Impostalo in Impostazioni (Bogdy 3.x non ne ha bisogno).'
         'msg.clancyNeedsLauncher'='Clancy richiede DirectX 12 Agility SDK e FSR: il download automatico non e'' riuscito. Si apre Clancy Launcher: completa la configurazione una volta e premi PLAY.'
         'settings.saved'='Impostazioni salvate.'; 'settings.invalid'='Cartella non valida: game_scarlett_master.exe non trovato.'
         'msg.selectGame'='Seleziona la cartella del gioco per iniziare.'; 'msg.gameMissing'='Cartella del gioco non impostata. Vai in Impostazioni.'
@@ -788,6 +813,8 @@ $script:i18n = @{
         'msg.toolchainMissing'='ENSURE-TOOLCHAIN.ps1 assente.'
         'msg.runtimeUpdated'='{0} aggiornato a {1}. Salvataggi, cache e impostazioni sono stati preservati.'
         'msg.bogdyUpdated'='{0} aggiornato a {1}. Il primo avvio puo'' richiedere alcuni minuti per la preparazione shader.'
+        'msg.viseUpdated'='VISE aggiornato per {0}: {1} -> {2}.'
+        'msg.viseAutoUpdated'='VISE aggiornato alla versione {0} ({1}).'
         'msg.updateFail'='Aggiornamento {0} non riuscito: '
         'confirm.toolchain'='Prerequisiti mancanti. Installarli ora con winget? Puo'' richiedere admin, diversi GB e un riavvio. Mancante: {0}'
         'confirm.clearCaches'='Cancellare shader, pipeline e immagini di {0}? Salvataggi e impostazioni restano.'
@@ -899,6 +926,7 @@ $script:i18n = @{
         'build.minixsDesc'='Minimal AMD/NVIDIA runtime for low VRAM and RAM. Releases from Androtim/MiniXS.'
         'build.vodkaDesc'='VODKA runtime (NVIDIA only), performance oriented. Releases from git.vodka.build/skuza/vodka.'
         'build.vodkardnaDesc'='VODKA with experimental AMD RDNA 2/3/4 support and VODKA optimizations. Releases from git.vodka.build/skuza/vodka.'
+        'build.vodkacontinuedDesc'='Vodka Continued: maintained VODKA fork with lower memory use and fewer freezes, a new launcher, FSR/DLSS/XeSS and frame generation. Downloads and updates from Codefloe with a GTA Hub mirror.'
         'build.larp'='LARP (AMD)'; 'build.larpDesc'='Community AMD fork. Updates from iceboerg00/larp-amd. Requires the LARP runtime.'
         'build.larpcity'='LarpCity'; 'build.larpcityDesc'='LarpCity for Windows: stable or pre-release/RC, with an AMD/NVIDIA selector.'
         'build.bogdy'='Victory Bogdy'; 'build.bogdyDesc'='BY BOGDY AMD: stable or pre-release from git.victorybogdy.com/victory-bogdy/victory-bogdy.'
@@ -1105,7 +1133,7 @@ $script:i18n = @{
         'settings.updateDesc'='Checks the launcher update manifest.'
         'settings.pick'='Choose the folder that contains game_scarlett_master.exe.'
         'settings.bcpackLabel'='BCPack tables (Victory/Bogdy)'; 'settings.browseBcpack'='Browse...'; 'settings.clearBcpack'='Clear'
-        'settings.bcpackPick'='Choose the BCPack tables file'; 'settings.bcpackDesc'='File required by Victory Bogdy. Passed as VICTORY_BCPACK_TABLES.'
+        'settings.bcpackPick'='Choose the BCPack tables file'; 'settings.bcpackDesc'='File for Victory Bogdy 2.x and older (passed as VICTORY_BCPACK_TABLES). Not needed by Bogdy 3.x: the BCPack tables are built into the runtime.'
         'settings.telemetry'='F8 telemetry'
         'settings.telemetryDesc'='F8 shows/hides the compact bar; double F8 switches to extended mode. The bar is click-through, never steals focus, and hides automatically when the game is not in the foreground.'
         'settings.telemetryPos'='Position:'; 'settings.telemetryScale'='Scale:'
@@ -1121,7 +1149,7 @@ $script:i18n = @{
         'settings.modMenuPending'='Installs automatically on the next launch of the selected build.'
         'telemetry.topCenter'='Top center'; 'telemetry.topLeft'='Top left'; 'telemetry.topRight'='Top right'
         'telemetry.bottomCenter'='Bottom center'; 'telemetry.bottomLeft'='Bottom left'; 'telemetry.bottomRight'='Bottom right'
-        'msg.bcpackMissing'='Victory Bogdy requires the BCPack file. Set it in Settings.'
+        'msg.bcpackMissing'='This Victory Bogdy version requires the BCPack file. Set it in Settings (Bogdy 3.x does not need it).'
         'msg.clancyNeedsLauncher'='Clancy needs the DirectX 12 Agility SDK and FSR: the automatic download failed. Opening Clancy Launcher: finish its one-time setup and press PLAY.'
         'settings.saved'='Settings saved.'; 'settings.invalid'='Invalid folder: game_scarlett_master.exe not found.'
         'msg.selectGame'='Select the game folder to start.'; 'msg.gameMissing'='Game folder not set. Open Settings.'
@@ -1182,6 +1210,8 @@ $script:i18n = @{
         'msg.toolchainMissing'='ENSURE-TOOLCHAIN.ps1 is missing.'
         'msg.runtimeUpdated'='{0} updated to {1}. Saves, cache and settings were preserved.'
         'msg.bogdyUpdated'='{0} updated to {1}. The first launch may take a few minutes to prepare shaders.'
+        'msg.viseUpdated'='VISE updated for {0}: {1} -> {2}.'
+        'msg.viseAutoUpdated'='VISE updated to version {0} ({1}).'
         'msg.updateFail'='Updating {0} failed: '
         'confirm.toolchain'='Missing prerequisites. Install them now with winget? This may require admin, several GB and a restart. Missing: {0}'
         'confirm.clearCaches'='Clear shaders, pipelines and images for {0}? Saves and settings stay.'
@@ -1324,6 +1354,9 @@ $itExtra = @{
     'opt.desc.fsrFgVersion'='Versione FSR Frame Generation: default usa quella della build.'
     'settings.modMenuMissing'='Script del menu mancante: verra'' ripristinato al prossimo avvio del gioco oppure riattiva il toggle.'
     'log.modMenuRepaired'='Script del mod menu ripristinato per {0}.'
+    'log.viseUpdating'='Aggiorno VISE per {0}: {1} -> {2}...'
+    'log.viseUpdated'='VISE aggiornato per {0}: {1} -> {2}.'
+    'log.viseUpdateFail'='Aggiornamento VISE non riuscito per {0}: {1}'
     'log.repoCheckStart'='Controllo disponibilita build native...'
     'log.buildRemovedInactive'='Build nativa rimossa: {0} ({1}).'
     'log.buildRemovedReasonNotFound'='repository non trovato (404)'
@@ -1411,6 +1444,9 @@ $enExtra = @{
     'opt.desc.fsrFgVersion'='FSR Frame Generation version: default uses the build default.'
     'settings.modMenuMissing'='Menu script missing: it will be restored on next game launch, or toggle the switch again.'
     'log.modMenuRepaired'='Mod menu script restored for {0}.'
+    'log.viseUpdating'='Updating VISE for {0}: {1} -> {2}...'
+    'log.viseUpdated'='VISE updated for {0}: {1} -> {2}.'
+    'log.viseUpdateFail'='VISE update failed for {0}: {1}'
     'log.repoCheckStart'='Checking native build availability...'
     'log.buildRemovedInactive'='Native build removed: {0} ({1}).'
     'log.buildRemovedReasonNotFound'='repository not found (404)'
@@ -3147,6 +3183,7 @@ function Get-PortWatchBuildAliases($b) {
     $bid = ([string]$script:buildId).Trim().ToLowerInvariant()
     $explicit = @{
         'vodkardna' = @('vodka-rdna', 'vodkardna')
+        'vodkacontinued' = @('vodka-continued', 'vodkacontinued')
         'vodka' = @('vodka')
         'larpcity' = @('larpcity', 'cnf')
         'bogdy' = @('victory-bogdy', 'bogdy')
@@ -3183,7 +3220,7 @@ function Get-PortWatchModCompat($mod, $aliases) {
 
 function Test-ModsSupported($b) {
     if (-not $b) { return $false }
-    return (($b.launchMode -in @('cmd', 'vodka')) -or ($b.installer -in @('larpamd', 'larpcity', 'vodka')))
+    return (($b.launchMode -in @('cmd', 'vodka')) -or ($b.installer -in @('larpamd', 'larpcity', 'vodka')) -or ([string]$b.engine -eq 'vodka') -or ([string]$b.process -like 'vodka*'))
 }
 
 function Get-ModsDir($b) {
@@ -4207,16 +4244,31 @@ function Test-ViseInstalled($b) {
     $xinput = Join-Path $exeDir 'xinput1_4.dll'
     if (-not (Test-Path -LiteralPath $xinput)) { return $false }
     try {
-        $manifest = Join-Path $exeDir '.vise-manage-manifest.json'
-        if (Test-Path -LiteralPath $manifest) {
-            $doc = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
-            foreach ($entry in @($doc.files)) {
-                if ([string]$entry.path -ieq 'xinput1_4.dll' -and [string]$entry.sha256) {
-                    $got = (Get-FileHash -LiteralPath $xinput -Algorithm SHA256).Hash.ToLowerInvariant()
-                    return ($got -eq ([string]$entry.sha256).ToLowerInvariant())
+        $got = (Get-FileHash -LiteralPath $xinput -Algorithm SHA256).Hash.ToLowerInvariant()
+        $want = ''
+        # Install-VISE writes the hashes of the files it installed here; it is refreshed by every upgrade, while the
+        # vise-manage CLI manifest can stay stale after an installer-only upgrade (1.0.x).
+        $installManifest = Join-Path $exeDir '.vise-install-manifest.json'
+        if (Test-Path -LiteralPath $installManifest) {
+            try {
+                $im = Get-Content -LiteralPath $installManifest -Raw | ConvertFrom-Json
+                if ($im -and $im.PSObject.Properties['file_hashes'] -and $im.file_hashes) {
+                    foreach ($hp in @($im.file_hashes.PSObject.Properties)) {
+                        if ($hp.Name -ieq 'xinput1_4.dll' -and $hp.Value) { $want = ([string]$hp.Value).ToLowerInvariant(); break }
+                    }
+                }
+            } catch { }
+        }
+        if (-not $want) {
+            $manifest = Join-Path $exeDir '.vise-manage-manifest.json'
+            if (Test-Path -LiteralPath $manifest) {
+                $doc = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+                foreach ($entry in @($doc.files)) {
+                    if ([string]$entry.path -ieq 'xinput1_4.dll' -and [string]$entry.sha256) { $want = ([string]$entry.sha256).ToLowerInvariant(); break }
                 }
             }
         }
+        if ($want) { return ($got -eq $want) }
     } catch { }
     return $true
 }
@@ -4289,18 +4341,23 @@ function Get-ViseReleaseInfo {
 }
 
 function Get-ViseBundleRoot {
-    $rel = Get-ViseReleaseInfo
-    $sumUrl = "https://github.com/letilav0/VISE/releases/download/$($rel.Tag)/SHA256SUMS.txt"
-    $sumContent = (Invoke-WebRequest -Uri $sumUrl -UseBasicParsing -TimeoutSec 25).Content
-    $sums = if ($sumContent -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sumContent) } else { [string]$sumContent }
-    $sha = ''
-    foreach ($line in ($sums -split "`r?`n")) {
-        if ($line -match '^([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$' -and $Matches[2] -ieq $rel.Name) {
-            $sha = $Matches[1]
-            break
+    param($Rel = $null)
+    $rel = $Rel
+    if (-not $rel) { $rel = Get-ViseReleaseInfo }
+    if (-not $rel -or -not $rel.Tag -or -not $rel.Url) { throw 'release VISE non trovata' }
+    $sha = [string]$rel.Sha256
+    if (-not $sha) {
+        $sumUrl = "https://github.com/letilav0/VISE/releases/download/$($rel.Tag)/SHA256SUMS.txt"
+        $sumContent = (Invoke-WebRequest -Uri $sumUrl -UseBasicParsing -TimeoutSec 25).Content
+        $sums = if ($sumContent -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sumContent) } else { [string]$sumContent }
+        foreach ($line in ($sums -split "`r?`n")) {
+            if ($line -match '^([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$' -and $Matches[2] -ieq [string]$rel.Name) {
+                $sha = $Matches[1]
+                break
+            }
         }
+        if (-not $sha) { throw 'SHA-256 VISE non trovato nella release' }
     }
-    if (-not $sha) { throw 'SHA-256 VISE non trovato nella release' }
     $cache = Join-Path $env:TEMP ('spectre-vise-cache-' + [string]$rel.Tag)
     $zip = Join-Path $cache ([string]$rel.Name)
     $stage = Join-Path $cache 'bundle'
@@ -4311,11 +4368,18 @@ function Get-ViseBundleRoot {
     }
     if (-not $haveZip) {
         if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
-        Invoke-DownloadWithProgress $rel.Url $zip $rel.Name $sha
+        Invoke-DownloadWithProgress ([string]$rel.Url) $zip ([string]$rel.Name) $sha
     }
     $installer = $null
     if (Test-Path -LiteralPath $stage) {
         $installer = Get-ChildItem -LiteralPath $stage -Recurse -File -Filter 'Install-VISE.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
+    if ($installer) {
+        $bjson = Join-Path (Split-Path -Parent $installer.FullName) 'vise-bundle.json'
+        $cachedVer = ''
+        if (Test-Path -LiteralPath $bjson) { try { $cachedVer = [string]((Get-Content -LiteralPath $bjson -Raw | ConvertFrom-Json).version) } catch { } }
+        $wantVer = ([string]$rel.Tag) -replace '^[vV]', ''
+        if (-not $cachedVer -or ($wantVer -and $cachedVer -ne $wantVer)) { $installer = $null }
     }
     if (-not $installer) {
         if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
@@ -4324,6 +4388,271 @@ function Get-ViseBundleRoot {
     }
     if (-not $installer) { throw 'Install-VISE.cmd non trovato' }
     return (Split-Path -Parent $installer.FullName)
+}
+
+function Get-ViseInstallDir($b) {
+    if (-not $b) { return '' }
+    if (Test-ClancyBuild $b) {
+        $croot = Get-ClancyRoot $b
+        if ($croot) { return (Join-Path $croot 'mods\vise') }
+        return ''
+    }
+    return (Get-BuildExeDir $b)
+}
+
+function Get-ViseInstalledVersion($b) {
+    $dir = Get-ViseInstallDir $b
+    if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return '' }
+    $bj = Join-Path $dir 'vise-bundle.json'
+    if (Test-Path -LiteralPath $bj) {
+        try {
+            $doc = Get-Content -LiteralPath $bj -Raw | ConvertFrom-Json
+            if ($doc -and $doc.PSObject.Properties['version'] -and $doc.version) { return ([string]$doc.version -replace '^[vV]', '') }
+        } catch { }
+    }
+    $mf = Join-Path $dir '.vise-install-manifest.json'
+    if (Test-Path -LiteralPath $mf) {
+        try {
+            $doc = Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json
+            foreach ($k in @('version', 'bundle_version', 'vise_version')) {
+                if ($doc.PSObject.Properties[$k] -and $doc.$k) { return ([string]$doc.$k -replace '^[vV]', '') }
+            }
+        } catch { }
+    }
+    $log = Join-Path $dir 'vise.log'
+    if (Test-Path -LiteralPath $log) {
+        try {
+            $first = Get-Content -LiteralPath $log -TotalCount 3 -ErrorAction SilentlyContinue | Where-Object { $_ -match 'version=([0-9][0-9A-Za-z.\-]*)' } | Select-Object -First 1
+            if ($first -and $first -match 'version=([0-9][0-9A-Za-z.\-]*)') { return $Matches[1] }
+        } catch { }
+    }
+    return ''
+}
+
+function Get-ViseLatestInfo {
+    param([switch]$Force)
+    if (-not $Force -and $script:viseLatestInfo -and ((Get-Date) - $script:viseLatestCheckedAt).TotalMinutes -lt 10) { return $script:viseLatestInfo }
+    $info = $null
+    $errMsg = ''
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' }
+        $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/letilav0/VISE/releases/latest' -Headers $headers -TimeoutSec 8
+        $asset = @($rel.assets | Where-Object { [string]$_.name -match '^VISE-Runner-Bundle-.*-windows-x64\.zip$' }) | Select-Object -First 1
+        if (-not $asset) { throw 'asset VISE Runner Bundle non trovato' }
+        $sumUrl = "https://github.com/letilav0/VISE/releases/download/$($rel.tag_name)/SHA256SUMS.txt"
+        $sumContent = (Invoke-WebRequest -Uri $sumUrl -UseBasicParsing -TimeoutSec 10).Content
+        $sums = if ($sumContent -is [byte[]]) { [Text.Encoding]::UTF8.GetString($sumContent) } else { [string]$sumContent }
+        $sha = ''
+        foreach ($line in ($sums -split "`r?`n")) {
+            if ($line -match '^([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$' -and $Matches[2] -ieq [string]$asset.name) { $sha = $Matches[1]; break }
+        }
+        $info = [pscustomobject]@{ Version = (([string]$rel.tag_name) -replace '^[vV]', ''); Tag = [string]$rel.tag_name; Name = [string]$asset.name; Url = [string]$asset.browser_download_url; Sha256 = $sha; Error = '' }
+    } catch {
+        $errMsg = $_.Exception.Message
+        # Fallback: redirect-based latest tag (works even if the GitHub API is rate-limited or blocked).
+        try {
+            $tag = Get-ModLatestTag 'letilav0/VISE' 'github.com'
+            if ($tag) {
+                $ver = $tag -replace '^[vV]', ''
+                $info = [pscustomobject]@{ Version = $ver; Tag = $tag; Name = "VISE-Runner-Bundle-$ver-windows-x64.zip"; Url = "https://github.com/letilav0/VISE/releases/download/$tag/VISE-Runner-Bundle-$ver-windows-x64.zip"; Sha256 = ''; Error = '' }
+            }
+        } catch { }
+        if (-not $info) { $info = [pscustomobject]@{ Version = ''; Tag = ''; Name = ''; Url = ''; Sha256 = ''; Error = $errMsg } }
+    }
+    $script:viseLatestInfo = $info
+    $script:viseLatestCheckedAt = Get-Date
+    return $info
+}
+
+function Set-ViseStandardLayout([string]$exeDir, [bool]$bogdy) {
+    if (-not $exeDir) { return }
+    $disabled = Join-Path $exeDir 'plugins\.disabled'
+    New-Item -ItemType Directory -Force -Path $disabled | Out-Null
+    foreach ($name in @('vise-mnk.asi', 'vise-vfs.asi', 'vise-console.asi', 'hello.asi')) {
+        $plugin = Join-Path $exeDir ('plugins\' + $name)
+        if (Test-Path -LiteralPath $plugin) {
+            $dest = Join-Path $disabled $name
+            if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $plugin -Destination $dest -Force
+        }
+    }
+    foreach ($n in @('ViceHook.dll', 'ViceHook.ini')) {
+        $src = Join-Path $exeDir $n
+        if (Test-Path -LiteralPath $src) {
+            $dest = Join-Path $exeDir ($n + '.spectre-disabled')
+            if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $src -Destination $dest -Force
+        }
+    }
+    if ($bogdy) { Disable-BogdyBundledMods $exeDir }
+}
+
+function Update-ViseRuntimeIfNeeded($b, [bool]$Notify = $true) {
+    if (-not $b) { return $false }
+    if ($script:viseUpdating) { return $false }
+    if (-not (Test-ModMenuSupported $b)) { return $false }
+    if (-not (Get-BuildExeDir $b)) { return $false }
+    if (-not (Test-ViseInstalled $b)) { return $false }
+    $cur = Get-ViseInstalledVersion $b
+    $latest = Get-ViseLatestInfo
+    if (-not $latest -or -not $latest.Version) { return $false }
+    if ($cur -and -not (Test-NewerVersion ([string]$latest.Version) $cur)) { return $true }
+    if (Get-Process -Name $b.process -ErrorAction SilentlyContinue) { return $false }
+    $script:viseUpdating = $true
+    $ok = $false
+    try {
+        $fromLabel = if ($cur) { $cur } else { '?' }
+        Add-Log ("VISE update " + $b.name + ": " + $fromLabel + " -> " + [string]$latest.Version)
+        try { Add-LogT 'log.viseUpdating' @($b.name, $fromLabel, [string]$latest.Version) } catch { }
+        $bundle = Get-ViseBundleRoot $latest
+        if (Test-ClancyBuild $b) {
+            $ok = [bool](Install-ViseForClancy $b $bundle)
+        } else {
+            $exeDir = Get-BuildExeDir $b
+            $bogdy = Test-BogdyBuild $b
+            if ($bogdy) { Disable-BogdyBundledMods $exeDir }
+            $installer = Join-Path $bundle 'Install-VISE.cmd'
+            if (-not (Test-Path -LiteralPath $installer)) { throw 'Install-VISE.cmd non trovato' }
+            $arg = '/c ""' + $installer + '" /install "' + $exeDir + '" --no-trainer'
+            if ($bogdy) { $arg += ' -DisableExternalViceHook' }
+            $arg += '"'
+            $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList $arg -WorkingDirectory $bundle -WindowStyle Hidden -Wait -PassThru
+            $ok = Test-ViseInstalled $b
+            if (-not $ok) { throw ('Install-VISE exit ' + $proc.ExitCode) }
+            Set-ViseStandardLayout $exeDir $bogdy
+        }
+        if ($ok) {
+            $overlayDir = if (Test-ClancyBuild $b) { Join-Path (Get-ClancyRoot $b) 'mods\vise' } else { Get-BuildExeDir $b }
+            Enable-ViseModMenuOverlay $overlayDir
+            # Re-apply the Spectre scripts (VISE upgrades keep user scripts, but make sure the menu state is current).
+            $wantMenu = ($script:cfg.modMenuEnabled -eq $true)
+            try { Deploy-SpectreMenuFiles $b $wantMenu } catch { }
+            $newVer = Get-ViseInstalledVersion $b
+            $newLabel = if ($newVer) { $newVer } else { [string]$latest.Version }
+            Add-Log ("VISE updated for " + $b.name + ": " + $fromLabel + " -> " + $newLabel)
+            try { Add-LogT 'log.viseUpdated' @($b.name, $fromLabel, $newLabel) } catch { }
+            if ($Notify) {
+                try { Show-Notification (T 'app.title') ((T 'msg.viseUpdated') -f $b.name, $fromLabel, $newLabel) 'success' 7 } catch { }
+            }
+        }
+    } catch {
+        Add-Log ("VISE update failed for " + $b.name + ": " + $_.Exception.Message)
+        try { Add-LogT 'log.viseUpdateFail' @($b.name, $_.Exception.Message) } catch { }
+        $ok = $false
+    } finally { $script:viseUpdating = $false }
+    return $ok
+}
+
+function Invoke-ViseAutoUpdateInstalled($latest) {
+    if (-not $latest -or -not $latest.Version) { return 0 }
+    if ($script:viseUpdating) { return 0 }
+    $updated = @()
+    $targets = @()
+    foreach ($bp in @($script:cfg.builds.PSObject.Properties)) {
+        $bb = $bp.Value
+        if (-not $bb) { continue }
+        try {
+            if (-not (Test-ModMenuSupported $bb)) { continue }
+            if (-not (Test-ViseInstalled $bb)) { continue }
+        } catch { continue }
+        $cur = ''
+        try { $cur = Get-ViseInstalledVersion $bb } catch { }
+        if ($cur -and -not (Test-NewerVersion ([string]$latest.Version) $cur)) { continue }
+        $targets += $bb
+    }
+    foreach ($bb in $targets) {
+        if (Get-Process -Name $bb.process -ErrorAction SilentlyContinue) { continue }
+        try {
+            if (Update-ViseRuntimeIfNeeded $bb $false) { $updated += [string]$bb.name }
+        } catch { }
+    }
+    if ($updated.Count -gt 0) {
+        $names = ($updated -join ', ')
+        Add-Log ("VISE auto-updated to " + [string]$latest.Version + ": " + $names)
+        if ($script:viseNotifiedVersion -ne ([string]$latest.Version + '|' + $names)) {
+            $script:viseNotifiedVersion = ([string]$latest.Version + '|' + $names)
+            try { Show-Notification (T 'app.title') ((T 'msg.viseAutoUpdated') -f [string]$latest.Version, $names) 'success' 8 } catch { }
+        }
+        try { Update-ModMenuState } catch { }
+        try { Update-Status } catch { }
+    }
+    return $updated.Count
+}
+
+function Start-ViseAutoUpdateCheck {
+    if ($script:viseAutoJob -or $script:viseUpdating) { return }
+    try {
+        $script:viseAutoJob = Start-Job -ScriptBlock {
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/vnd.github+json' }
+                $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/letilav0/VISE/releases/latest' -Headers $headers -TimeoutSec 15
+                $asset = @($rel.assets | Where-Object { [string]$_.name -match '^VISE-Runner-Bundle-.*-windows-x64\.zip$' }) | Select-Object -First 1
+                if (-not $asset) { throw 'asset VISE Runner Bundle non trovato' }
+                $sum = (Invoke-WebRequest -Uri "https://github.com/letilav0/VISE/releases/download/$($rel.tag_name)/SHA256SUMS.txt" -UseBasicParsing -TimeoutSec 15).Content
+                if ($sum -is [byte[]]) { $sum = [Text.Encoding]::UTF8.GetString($sum) }
+                $sha = ''
+                foreach ($line in ([string]$sum -split "`r?`n")) {
+                    if ($line -match '^([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$' -and $Matches[2] -ieq [string]$asset.name) { $sha = $Matches[1]; break }
+                }
+                [pscustomobject]@{ Version = (([string]$rel.tag_name) -replace '^[vV]', ''); Tag = [string]$rel.tag_name; Name = [string]$asset.name; Url = [string]$asset.browser_download_url; Sha256 = $sha; Error = '' }
+            } catch {
+                $errMsg = $_.Exception.Message
+                # Fallback without the GitHub API (works when the API rate limit is exhausted).
+                try {
+                    $tag = ''
+                    $req = [Net.HttpWebRequest]::Create('https://github.com/letilav0/VISE/releases/latest')
+                    $req.AllowAutoRedirect = $false
+                    $req.UserAgent = 'SpectreLauncherVI'
+                    $req.Timeout = 8000
+                    $resp = $req.GetResponse()
+                    $loc = [string]$resp.Headers['Location']
+                    $resp.Close()
+                    if ($loc -match '/tag/([^/?#]+)') { $tag = [Uri]::UnescapeDataString($Matches[1]) }
+                    if ($tag) {
+                        $ver = $tag -replace '^[vV]', ''
+                        $assetName = "VISE-Runner-Bundle-$ver-windows-x64.zip"
+                        $assetUrl = "https://github.com/letilav0/VISE/releases/download/$tag/$assetName"
+                        $sha = ''
+                        try {
+                            $sum = (Invoke-WebRequest -Uri "https://github.com/letilav0/VISE/releases/download/$tag/SHA256SUMS.txt" -UseBasicParsing -TimeoutSec 12).Content
+                            if ($sum -is [byte[]]) { $sum = [Text.Encoding]::UTF8.GetString($sum) }
+                            foreach ($line in ([string]$sum -split "`r?`n")) {
+                                if ($line -match '^([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$' -and $Matches[2] -ieq $assetName) { $sha = $Matches[1]; break }
+                            }
+                        } catch { }
+                        return [pscustomobject]@{ Version = $ver; Tag = $tag; Name = $assetName; Url = $assetUrl; Sha256 = $sha; Error = '' }
+                    }
+                } catch { }
+                [pscustomobject]@{ Version = ''; Tag = ''; Name = ''; Url = ''; Sha256 = ''; Error = $errMsg }
+            }
+        }
+        $script:viseAutoTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $script:viseAutoTimer.Interval = [TimeSpan]::FromSeconds(1)
+        $script:viseAutoTimer.Add_Tick({
+            $script:lastTimer = 'viseAuto'
+            $job = $script:viseAutoJob
+            if (-not $job) { if ($script:viseAutoTimer) { $script:viseAutoTimer.Stop() }; return }
+            if ($job.State -notin @('Completed', 'Failed')) { return }
+            $res = $null
+            try { $res = @($job | Receive-Job -ErrorAction SilentlyContinue) | Select-Object -First 1 } catch { }
+            Remove-Job $job -Force -ErrorAction SilentlyContinue
+            $script:viseAutoJob = $null
+            if ($script:viseAutoTimer) { $script:viseAutoTimer.Stop(); $script:viseAutoTimer = $null }
+            $script:viseLatestInfo = $res
+            $script:viseLatestCheckedAt = Get-Date
+            if (-not $res -or $res.Error) {
+                if ($res -and $res.Error) { Add-Log ('VISE auto-update check: ' + $res.Error) }
+                return
+            }
+            try { [void](Invoke-ViseAutoUpdateInstalled $res) } catch { Add-Log ('VISE auto-update: ' + $_.Exception.Message) }
+        })
+        $script:viseAutoTimer.Start()
+    } catch {
+        Add-Log ('VISE auto-update: ' + $_.Exception.Message)
+        $script:viseAutoJob = $null
+    }
 }
 
 function Write-ViseConfigForClancy([string]$viseDir) {
@@ -4349,12 +4678,14 @@ function Write-ViseConfigForClancy([string]$viseDir) {
     }
 }
 
-function Install-ViseForClancy($b) {
+function Install-ViseForClancy($b, [string]$bundle = '') {
     $croot = Get-ClancyRoot $b
     if (-not $croot) { throw 'Cartella Clancy non trovata' }
     $viseDir = Join-Path $croot 'mods\vise'
-    if (Test-ViseInstalled $b) { return $true }
-    $bundle = Get-ViseBundleRoot
+    if (-not $bundle) {
+        if (Test-ViseInstalled $b) { return $true }
+        $bundle = Get-ViseBundleRoot
+    }
     $pluginsSrc = Join-Path $bundle 'plugins'
     $scriptsSrc = Join-Path $bundle 'scripts'
     $profilesSrc = Join-Path $bundle 'profiles'
@@ -4393,15 +4724,7 @@ function Install-ViseRuntime($b) {
     $arg += '"'
     $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList $arg -WorkingDirectory $bundle -WindowStyle Hidden -Wait -PassThru
     if (-not (Test-ViseInstalled $b)) { throw ('Install-VISE exit ' + $proc.ExitCode) }
-    $disabled = Join-Path $exeDir 'plugins\.disabled'
-    New-Item -ItemType Directory -Force -Path $disabled | Out-Null
-    foreach ($name in @('vise-mnk.asi', 'vise-vfs.asi', 'vise-console.asi', 'hello.asi')) {
-        $plugin = Join-Path $exeDir ('plugins\' + $name)
-        if (Test-Path -LiteralPath $plugin) { Move-Item -LiteralPath $plugin -Destination (Join-Path $disabled $name) -Force }
-    }
-    $viceHook = Join-Path $exeDir 'ViceHook.dll'
-    if (Test-Path -LiteralPath $viceHook) { Move-Item -LiteralPath $viceHook -Destination (Join-Path $exeDir 'ViceHook.dll.spectre-disabled') -Force }
-    if ($bogdy) { Disable-BogdyBundledMods $exeDir }
+    Set-ViseStandardLayout $exeDir $bogdy
     return $true
 }
 
@@ -4465,7 +4788,7 @@ function Deploy-SpectreMenuFiles($b, [bool]$menuOn) {
     Enable-ViseModMenuOverlay $overlayDir
 }
 
-function Ensure-SpectreStack($b, [bool]$allowInstall = $true) {
+function Ensure-SpectreStack($b, [bool]$allowInstall = $true, [bool]$allowViseUpdate = $true) {
     if (-not $b) { return $false }
     $wantMenu = ($script:cfg.modMenuEnabled -eq $true)
     $wantSpeed = ($script:cfg.speedometerEnabled -ne $false)
@@ -4479,6 +4802,12 @@ function Ensure-SpectreStack($b, [bool]$allowInstall = $true) {
     if (-not (Test-ViseInstalled $b)) {
         if (-not $allowInstall) { return $false }
         $null = Install-ViseRuntime $b
+    } elseif ($allowInstall -and $allowViseUpdate) {
+        try { $null = Update-ViseRuntimeIfNeeded $b } catch { }
+    }
+    # Self-heal the standard layout (extra plugins disabled, ViceHook moved aside) on every pass; idempotent.
+    if ($allowInstall -and -not (Test-ClancyBuild $b)) {
+        try { Set-ViseStandardLayout $exeDir (Test-BogdyBuild $b) } catch { }
     }
     Deploy-SpectreMenuFiles $b $wantMenu
     return $true
@@ -4563,7 +4892,7 @@ function Update-ModMenuState {
     }
 }
 
-function Repair-ModMenuIfNeeded($b) {
+function Repair-ModMenuIfNeeded($b, [switch]$SkipViseUpdate) {
     if (-not $b) { return }
     $wantMenu = ($script:cfg.modMenuEnabled -eq $true)
     $wantSpeed = ($script:cfg.speedometerEnabled -ne $false)
@@ -4577,7 +4906,7 @@ function Repair-ModMenuIfNeeded($b) {
     $scriptFile = Join-Path $scriptDir 'spectre_menu.luau'
     $hadState = Test-SpectreMenuScriptState $scriptFile $wantMenu
     $ok = $false
-    try { $ok = Ensure-SpectreStack $b $true } catch { $ok = $false }
+    try { $ok = Ensure-SpectreStack $b $true (-not $SkipViseUpdate) } catch { $ok = $false }
     if ($ok -and (-not $hadVise -or -not $hadState)) {
         try { Add-LogT 'log.modMenuRepaired' @($b.name) } catch { }
         try { Update-ModMenuState } catch { }
@@ -4889,6 +5218,7 @@ function Update-DefaultBuildList {
             'minixs' { 'build.minixsDesc' }
             'vodka' { 'build.vodkaDesc' }
             'vodkardna' { 'build.vodkardnaDesc' }
+            'vodkacontinued' { 'build.vodkacontinuedDesc' }
             default { '' }
         }
         $descText = ''
@@ -5190,11 +5520,20 @@ function Set-SelectedGpu([int]$idx) {
 
 function Expand-RepoArchive([string]$repoUrl, [string]$dest, [string]$ref = 'HEAD') {
     $base = ($repoUrl.TrimEnd('/') -replace '\.git$', '')
-    if ($base -notmatch '^https://github\.com/[^/]+/[^/]+$') { throw 'URL GitHub non valido' }
+    $archiveUrl = ''
+    if ($base -match '^https://github\.com/[^/]+/[^/]+$') {
+        $archiveUrl = $base + '/archive/' + $ref + '.zip'
+    } else {
+        $forgeInfo = ConvertTo-ForgeRepoInfo $base
+        if ($forgeInfo -and -not $forgeInfo.IsGitHub) {
+            $archiveUrl = "https://$($forgeInfo.Host)/api/v1/repos/$($forgeInfo.FullName)/archive/$ref.zip"
+        }
+    }
+    if (-not $archiveUrl) { throw 'URL repository non valido' }
     $zip = Join-Path $env:TEMP ('spectre-repo-' + [guid]::NewGuid().ToString('N') + '.zip')
     $tmp = Join-Path $env:TEMP ('spectre-repo-' + [guid]::NewGuid().ToString('N'))
     try {
-        Invoke-WebRequest -Uri ($base + '/archive/' + $ref + '.zip') -OutFile $zip -UseBasicParsing -TimeoutSec 300
+        Invoke-WebRequest -Uri $archiveUrl -OutFile $zip -UseBasicParsing -TimeoutSec 300
         New-Item -ItemType Directory -Force -Path $tmp | Out-Null
         Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
         $inner = Get-ChildItem -LiteralPath $tmp -Directory -Force -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -5474,21 +5813,43 @@ function Find-CustomExistingExe($dest, $manifestRel, $fallbackName) {
 
 function Add-CustomBuild {
     $url = ([string]$ui.TxtCustomUrl.Text).Trim()
-    if ($url -notmatch '^https://github\.com/([^/]+)/([^/#?]+?)(?:\.git)?/?$') {
-        Show-Notification (T 'app.title') ((T 'msg.customUrlInvalid')) 'warning' 8
-        return
+    $radUrl = ConvertFrom-RadicleRepo $url
+    $cloneUrl = $url
+    $isRadicle = $false
+    $hostNameCustom = ''
+    if ($radUrl) {
+        $gitBase = Get-RadicleGitBase $radUrl
+        $cloneUrl = Get-RadicleGitUrl $radUrl
+        if (-not $git -or -not $cloneUrl) {
+            Show-Notification (T 'app.title') ((T 'msg.customUrlInvalid')) 'warning' 8
+            return
+        }
+        $isRadicle = $true
+        $owner = 'radicle'
+        $repoName = $radUrl.Rid
+        $radMeta = $null
+        try { $radMeta = Get-RadicleRepoInfo $radUrl } catch { }
+        if ($radMeta -and $radMeta.Name) { $repoName = [string]$radMeta.Name }
+        $slug = Get-CustomSlug $repoName
+    } else {
+        if ($url -notmatch '^https://(github\.com|codefloe\.com)/([^/]+)/([^/#?]+?)(?:\.git)?/?$') {
+            Show-Notification (T 'app.title') ((T 'msg.customUrlInvalid')) 'warning' 8
+            return
+        }
+        $hostNameCustom = ([string]$Matches[1]).ToLowerInvariant()
+        $owner = $Matches[2]
+        $repoName = $Matches[3]
+        if ($hostNameCustom -eq 'codefloe.com') { $cloneUrl = ($url.TrimEnd('/') -replace '\.git$', '') + '.git' }
+        $slug = Get-CustomSlug $repoName
     }
-    $owner = $Matches[1]
-    $repoName = $Matches[2]
-    $slug = Get-CustomSlug $repoName
     $dest = Join-Path $root "builds\custom\$slug"
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'builds\custom') | Out-Null
-    Add-LogT 'log.customCloning' @("$owner/$repoName")
+    Add-LogT 'log.customCloning' @($(if ($isRadicle) { $radUrl.Rid } else { "$owner/$repoName" }))
     $ui.TxtCustomStatus.Text = (T 'msg.customCloning')
     $cloneOk = $false
     if ($git) {
         try {
-            & $git clone --depth 1 --single-branch $url $dest 2>&1 | Out-Null
+            & $git clone --depth 1 --single-branch $cloneUrl $dest 2>&1 | Out-Null
             if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath (Join-Path $dest '.git'))) { $cloneOk = $true }
         } catch { }
     }
@@ -5496,6 +5857,7 @@ function Add-CustomBuild {
         if ($git) { Add-LogT 'msg.customZipFallback' } else { Add-LogT 'msg.customNoGitZip' }
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
         try {
+            if ($isRadicle) { throw ('clone Radicle non riuscito: ' + $cloneUrl) }
             Expand-RepoArchive $url $dest
             $cloneOk = $true
         } catch {
@@ -5542,10 +5904,11 @@ function Add-CustomBuild {
                 manifest = ''; exe = ''; process = 'custom-probe'; home = "data\custom\$slug"
                 cache = 'cache'; data = 'data'; buildInfo = "builds\custom\$slug\build-info.txt"
                 launchMode = 'exe'; launchScript = ''; closeScript = ''; launchArgs = ''
-                updateRepo = "$owner/$repoName"; cargoPackage = ''; translate = $false; warm = $false
+                updateRepo = $(if ($isRadicle) { '' } else { "$owner/$repoName" }); cargoPackage = ''; translate = $false; warm = $false
                 precompiled = $true; channel = 'stable'; gpuVendor = (Get-DetectedGpuVendor)
                 gpuSwitch = $true; saveFamily = 'victory'; console = 'series-s'; assetFilter = ''
             }
+            if ($isRadicle) { $probe | Add-Member -NotePropertyName radicleRepo -NotePropertyValue ([string]$radUrl.Raw) -Force }
             if (Install-CustomRelease $probe -Probe) {
                 $exeRel = [string]$probe.exe
                 $process = [string]$probe.process
@@ -5586,7 +5949,7 @@ function Add-CustomBuild {
         launchScript = if ($scriptMode) { Get-AvviaScriptRel } else { '' }
         closeScript = if ($scriptMode) { Get-ChiudiScriptRel } else { '' }
         launchArgs = if ($scriptMode) { '' } else { $launchArgs }
-        updateRepo = "$owner/$repoName"
+        updateRepo = $(if ($isRadicle) { '' } else { "$owner/$repoName" })
         cargoPackage = $manifestRel
         translate = $scriptMode
         warm = $scriptMode
@@ -5596,6 +5959,11 @@ function Add-CustomBuild {
         gpuSwitch = $true
         saveFamily = if ($process -eq 'larp') { 'larp' } else { 'victory' }
         console = 'series-s'
+    }
+    if ($isRadicle) { $obj | Add-Member -NotePropertyName radicleRepo -NotePropertyValue ([string]$radUrl.Raw) -Force }
+    elseif ($hostNameCustom -and $hostNameCustom -ne 'github.com') {
+        $obj | Add-Member -NotePropertyName repoHost -NotePropertyValue $hostNameCustom -Force
+        $obj | Add-Member -NotePropertyName releaseHost -NotePropertyValue $hostNameCustom -Force
     }
     $homeAbs = Join-Path $root $obj.home
     New-Item -ItemType Directory -Force -Path $homeAbs, (Join-Path $homeAbs 'cache'), (Join-Path $homeAbs 'data') | Out-Null
@@ -6605,14 +6973,449 @@ function Select-VodkaReleaseAsset($b, $assets) {
     return ($filtered | Sort-Object @{Expression={ ([string]$_.name).Length }} | Select-Object -First 1)
 }
 
-function Get-ApiBase($b) {
-    $hostName = [string]$b.repoHost
+# --- Radicle forge support (rad:z...) ---
+# Radicle identifiers look like "rad:z<base58>" and may carry a seed node ("rad:z...@host")
+# or arrive as an explorer URL (https://radicle.network/nodes/<seed>/rad%3A...).
+function ConvertFrom-RadicleRepo([string]$value) {
+    if (-not $value) { return $null }
+    $raw = $value.Trim()
+    if ($raw -notmatch '(?i)rad(?:%3A|:)') { return $null }
+    $decoded = $raw
+    try { $decoded = [Uri]::UnescapeDataString($raw) } catch { }
+    $rid = ''
+    $seed = ''
+    if ($decoded -match '(?i)(rad:z[1-9A-HJ-NP-Za-km-z]+)@([^/\s?#]+)') {
+        $rid = $Matches[1]; $seed = $Matches[2]
+    } elseif ($decoded -match '(?i)radicle\.network/nodes/([^/\s?#]+)/(rad:z[1-9A-HJ-NP-Za-km-z]+)') {
+        $seed = $Matches[1]; $rid = $Matches[2]
+    } elseif ($decoded -match '(?i)https?://([^/\s?#]+)/.*?(rad:z[1-9A-HJ-NP-Za-km-z]+)') {
+        $seed = $Matches[1]; $rid = $Matches[2]
+    } elseif ($decoded -match '(?i)(rad:z[1-9A-HJ-NP-Za-km-z]+)') {
+        $rid = $Matches[1]
+    } else { return $null }
+    $seed = ([string]$seed -replace '^https?://', '' -replace '/.*$', '')
+    $webSeed = if ($seed -and $seed -notmatch '(?i)^radicle\.network$') { $seed } else { 'oak.radicle.garden' }
+    return [pscustomobject]@{
+        Rid = $rid
+        Seed = $seed
+        Raw = $raw
+        WebUrl = "https://radicle.network/nodes/$webSeed/$([Uri]::EscapeDataString($rid))"
+    }
+}
+
+function Get-BuildRadicleInfo($b) {
+    if (-not $b) { return $null }
+    foreach ($k in @('radicleRepo', 'radicle', 'portwatchRepo', 'repoUrl', 'sourceRepo', 'updateRepo')) {
+        $p = $b.PSObject.Properties[$k]
+        if (-not $p -or -not $p.Value) { continue }
+        $r = ConvertFrom-RadicleRepo ([string]$p.Value)
+        if ($r) { return $r }
+    }
+    return $null
+}
+
+function Get-RadicleApiBases($info) {
+    $bases = New-Object System.Collections.Generic.List[string]
+    if ($info -and $info.Seed) {
+        $h = ([string]$info.Seed -replace '^https?://', '' -replace '/.*$', '')
+        if ($h -and $h -notmatch '(?i)^radicle\.network$') { $bases.Add("https://$h") }
+    }
+    foreach ($h in @('https://oak.radicle.garden', 'https://iris.radicle.network', 'https://seed.radicle.dev')) {
+        if (-not $bases.Contains($h)) { $bases.Add($h) }
+    }
+    return $bases.ToArray()
+}
+
+function Invoke-RadicleApi {
+    param($info, [string]$path = '', [int]$timeoutSec = 10, [switch]$AllowMissing)
+    if (-not $info -or -not $info.Rid) { return $null }
+    $key = ([string]$info.Rid).ToLowerInvariant()
+    $bases = @(Get-RadicleApiBases $info)
+    if ($script:radicleApiBase -and $script:radicleApiBase[$key]) {
+        $pref = [string]$script:radicleApiBase[$key]
+        $bases = @($pref) + @($bases | Where-Object { $_ -ne $pref })
+    }
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
+    $relPath = if ($path) { '/' + $path.TrimStart('/') } else { '' }
+    $lastErr = $null
+    foreach ($base in $bases) {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $res = Invoke-RestMethod -Uri "$base/api/v1/repos/$($info.Rid)$relPath" -Headers $headers -TimeoutSec $timeoutSec
+            if (-not $script:radicleApiBase) { $script:radicleApiBase = @{} }
+            $script:radicleApiBase[$key] = $base
+            return $res
+        } catch { $lastErr = $_.Exception }
+    }
+    if ($AllowMissing) { return $null }
+    if ($lastErr) { throw $lastErr }
+    return $null
+}
+
+function Get-RadicleGitBase($info) {
+    if (-not $info -or -not $info.Rid) { return '' }
+    $key = ([string]$info.Rid).ToLowerInvariant()
+    if ($script:radicleApiBase -and $script:radicleApiBase[$key]) { return [string]$script:radicleApiBase[$key] }
+    $bases = @(Get-RadicleApiBases $info)
+    if ($bases.Count -gt 0) { return [string]$bases[0] }
+    return ''
+}
+
+function Get-RadicleGitUrl($info) {
+    $base = Get-RadicleGitBase $info
+    if (-not $base -or -not $info -or -not $info.Rid) { return '' }
+    return "$base/$($info.Rid)"
+}
+
+function Get-RadicleRepoInfo($info) {
+    if (-not $info -or -not $info.Rid) { return $null }
+    $key = ([string]$info.Rid).ToLowerInvariant()
+    if ($script:radicleRepoCache -and $script:radicleRepoCache[$key] -and ((Get-Date) - $script:radicleRepoCache[$key].At).TotalMinutes -lt 5) {
+        return $script:radicleRepoCache[$key].Info
+    }
+    $doc = Invoke-RadicleApi $info '' 10
+    if (-not $doc) { return $null }
+    $head = ''; $branch = ''; $name = ''; $desc = ''
+    try {
+        $proj = $doc.payloads.'xyz.radicle.project'
+        if ($proj) {
+            if ($proj.meta -and $proj.meta.head) { $head = [string]$proj.meta.head }
+            if ($proj.data) {
+                $name = [string]$proj.data.name
+                $desc = [string]$proj.data.description
+                if ($proj.data.defaultBranch) { $branch = ([string]$proj.data.defaultBranch -replace '^refs/heads/', '') }
+            }
+        }
+    } catch { }
+    if (-not $branch) { $branch = ([string]$doc.defaultBranch -replace '^refs/heads/', '') }
+    if (-not $branch) { $branch = 'main' }
+    if (-not $head) { try { $head = [string]$doc.refs.refs."refs/heads/$branch" } catch { } }
+    $obj = [pscustomobject]@{ Rid = [string]$info.Rid; Name = $name; Description = $desc; Head = $head; Branch = $branch; Raw = $doc }
+    if (-not $script:radicleRepoCache) { $script:radicleRepoCache = @{} }
+    $script:radicleRepoCache[$key] = @{ At = Get-Date; Info = $obj }
+    return $obj
+}
+
+function Get-RadicleRefs($info, [switch]$Force) {
+    if (-not $info -or -not $info.Rid) { return $null }
+    $key = ([string]$info.Rid).ToLowerInvariant()
+    if (-not $Force -and $script:radicleRefsCache -and $script:radicleRefsCache[$key] -and ((Get-Date) - $script:radicleRefsCache[$key].At).TotalMinutes -lt 5) {
+        return $script:radicleRefsCache[$key].Refs
+    }
+    $tags = @{}
+    $heads = @{}
+    $headSha = ''
+    $gitUrl = Get-RadicleGitUrl $info
+    if ($git -and $gitUrl) {
+        try {
+            $out = @(& $git ls-remote $gitUrl 2>$null)
+            foreach ($line in $out) {
+                if ([string]$line -match '^([0-9a-fA-F]{40})\s+(.+)$') {
+                    $sha = $Matches[1]; $ref = $Matches[2].Trim()
+                    if ($ref -eq 'HEAD') { $headSha = $sha }
+                    elseif ($ref -match '^refs/namespaces/[^/]+/refs/heads/(.+)$') { $heads[$Matches[1]] = $sha }
+                    elseif ($ref -match '^refs/heads/(.+)$') { $heads[$Matches[1]] = $sha }
+                    elseif ($ref -match '^refs/namespaces/[^/]+/refs/tags/(.+)$') { $tags[$Matches[1]] = $sha }
+                    elseif ($ref -match '^refs/tags/(.+)$') { $tags[$Matches[1]] = $sha }
+                }
+            }
+        } catch { }
+    }
+    if (-not $headSha -or $tags.Count -eq 0) {
+        # HTTP API fallback (also covers machines without git).
+        try {
+            $doc = Invoke-RadicleApi $info '' 10 -AllowMissing
+            if ($doc) {
+                if ($doc.refs -and $doc.refs.refs) {
+                    foreach ($rp in @($doc.refs.refs.PSObject.Properties)) {
+                        $ref = [string]$rp.Name
+                        $val = [string]$rp.Value
+                        if ($ref -notmatch '^[0-9a-fA-F]{40}$') { continue }
+                        if ($ref -match '^refs/heads/(.+)$') { if (-not $heads.ContainsKey($Matches[1])) { $heads[$Matches[1]] = $val } }
+                        elseif ($ref -match '^refs/tags/(.+)$') { if (-not $tags.ContainsKey($Matches[1])) { $tags[$Matches[1]] = $val } }
+                    }
+                }
+                if ($doc.refs -and $doc.refs.tags) {
+                    try {
+                        foreach ($tp in @($doc.refs.tags.PSObject.Properties)) {
+                            $tv = $tp.Value
+                            if ($tv -is [string]) { if (-not $tags.ContainsKey($tp.Name)) { $tags[$tp.Name] = $tv } }
+                            elseif ($tv -and $tv.PSObject.Properties['target']) { if (-not $tags.ContainsKey($tp.Name)) { $tags[$tp.Name] = [string]$tv.target } }
+                        }
+                    } catch { }
+                }
+                if (-not $headSha) {
+                    try { $headSha = [string]$doc.payloads.'xyz.radicle.project'.meta.head } catch { }
+                }
+            }
+        } catch { }
+    }
+    $obj = [pscustomobject]@{ Head = $headSha; Heads = $heads; Tags = $tags }
+    if (-not $script:radicleRefsCache) { $script:radicleRefsCache = @{} }
+    $script:radicleRefsCache[$key] = @{ At = Get-Date; Refs = $obj }
+    return $obj
+}
+
+function Get-RadicleRawFile($info, [string]$sha, [string]$path) {
+    if (-not $info -or -not $info.Rid -or -not $path) { return '' }
+    if (-not $sha -or $sha -eq 'HEAD') {
+        $ri = Get-RadicleRepoInfo $info
+        if ($ri) { $sha = $ri.Head }
+    }
+    if (-not $sha) { return '' }
+    $key = ([string]$info.Rid).ToLowerInvariant()
+    $bases = @(Get-RadicleApiBases $info)
+    if ($script:radicleApiBase -and $script:radicleApiBase[$key]) {
+        $pref = [string]$script:radicleApiBase[$key]
+        $bases = @($pref) + @($bases | Where-Object { $_ -ne $pref })
+    }
+    foreach ($base in $bases) {
+        try {
+            $r = Invoke-WebRequest -Uri "$base/raw/$($info.Rid)/$sha/$($path.TrimStart('/'))" -UseBasicParsing -TimeoutSec 15
+            if ($r.Content -is [byte[]]) { return [Text.Encoding]::UTF8.GetString($r.Content) }
+            return [string]$r.Content
+        } catch { }
+    }
+    return ''
+}
+
+function Get-RadicleChangelogDates($info) {
+    if (-not $info -or -not $info.Rid) { return @{} }
+    $key = ([string]$info.Rid).ToLowerInvariant()
+    if ($script:radicleChangelogCache -and $script:radicleChangelogCache[$key] -and ((Get-Date) - $script:radicleChangelogCache[$key].At).TotalMinutes -lt 10) {
+        return $script:radicleChangelogCache[$key].Dates
+    }
+    $dates = @{}
+    try {
+        $txt = Get-RadicleRawFile $info '' 'CHANGELOG.md'
+        if ($txt) {
+            foreach ($line in ($txt -split "`r?`n")) {
+                if ($line -match '^##\s+\[?v?(\d+\.\d+(?:\.\d+)?(?:[-.][0-9A-Za-z.]+)?)\]?(?:\s*[-–]\s*(\d{4}-\d{2}-\d{2}))?') {
+                    if ($Matches[2] -and -not $dates.ContainsKey($Matches[1])) { $dates[$Matches[1]] = $Matches[2] }
+                }
+            }
+        }
+    } catch { }
+    if (-not $script:radicleChangelogCache) { $script:radicleChangelogCache = @{} }
+    $script:radicleChangelogCache[$key] = @{ At = Get-Date; Dates = $dates }
+    return $dates
+}
+
+function Get-RadicleVersionTags($info) {
+    if (-not $info -or -not $info.Rid) { return @() }
+    $refs = Get-RadicleRefs $info
+    $dates = @{}
+    try { $dates = Get-RadicleChangelogDates $info } catch { }
+    $items = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
+    if ($refs -and $refs.Tags) {
+        foreach ($tag in @($refs.Tags.Keys)) {
+            $t = [string]$tag
+            $ver = ($t -replace '^[vV]', '')
+            if ($ver -notmatch '^\d+(?:\.\d+)+') { continue }
+            if ($seen.ContainsKey($ver.ToLowerInvariant())) { continue }
+            $seen[$ver.ToLowerInvariant()] = $true
+            $dt = [datetime]'1970-01-01'
+            if ($dates.ContainsKey($ver)) {
+                try { $dt = [datetime]::ParseExact([string]$dates[$ver], 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) } catch { }
+            }
+            [void]$items.Add([pscustomobject]@{
+                Tag = $t
+                Version = $ver
+                Pre = [bool]($ver -match '(?i)(alpha|beta|rc|pre|dev)')
+                Date = $dt
+                Sha = [string]$refs.Tags[$tag]
+            })
+        }
+    }
+    if ($items.Count -eq 0 -and $dates.Count -gt 0) {
+        # No git tags available: fall back to version headings in CHANGELOG.md (source version detection).
+        foreach ($ver in @($dates.Keys)) {
+            $dt = [datetime]'1970-01-01'
+            try { $dt = [datetime]::ParseExact([string]$dates[$ver], 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) } catch { }
+            [void]$items.Add([pscustomobject]@{
+                Tag = "v$ver"
+                Version = $ver
+                Pre = [bool]($ver -match '(?i)(alpha|beta|rc|pre|dev)')
+                Date = $dt
+                Sha = $(if ($refs) { [string]$refs.Head } else { '' })
+            })
+        }
+    }
+    $sorted = @($items | Sort-Object -Property @{Expression = { $m = [regex]::Match([string]$_.Version, '^\d+(?:\.\d+){0,2}'); if ($m.Success) { try { [version]$m.Value } catch { [version]'0.0' } } else { [version]'0.0' } }}, @{Expression = { $_.Date }} -Descending)
+    return $sorted
+}
+
+function Get-RadicleCommits($info, [string]$ref = '', [int]$max = 50) {
+    if (-not $info -or -not $info.Rid) { return @() }
+    $refSha = ''
+    if ($ref -and $ref -match '^[0-9a-fA-F]{40}$') { $refSha = $ref }
+    elseif ($ref) {
+        try {
+            $refs = Get-RadicleRefs $info
+            if ($refs -and $refs.Tags -and $refs.Tags.ContainsKey($ref)) { $refSha = [string]$refs.Tags[$ref] }
+            elseif ($refs -and $refs.Heads -and $refs.Heads.ContainsKey($ref)) { $refSha = [string]$refs.Heads[$ref] }
+            elseif ($refs -and $ref -eq 'HEAD' -and $refs.Head) { $refSha = [string]$refs.Head }
+        } catch { }
+    }
+    if ($refSha) { $doc = Invoke-RadicleApi $info ("commits/$refSha") 12 }
+    else { $doc = Invoke-RadicleApi $info ("commits?per_page=$max") 12 }
+    # /commits/<sha> returns a single { commit, diff } object instead of a plain list.
+    if ($doc -and $doc.PSObject.Properties['commit'] -and $doc.commit -and $doc.commit.PSObject.Properties['id']) { $doc = @($doc.commit) }
+    $out = @()
+    foreach ($c in @($doc)) {
+        if (-not $c -or -not $c.id) { continue }
+        $cid = [string]$c.id
+        $summary = [string]$c.summary
+        $desc = [string]$c.description
+        $msg = if ($desc) { "$summary`n`n$desc" } elseif ($summary) { $summary } else { [string]$c.message }
+        $when = (Get-Date).ToString('o')
+        try {
+            if ($c.committer -and $c.committer.time) { $when = [DateTimeOffset]::FromUnixTimeSeconds([long]$c.committer.time).LocalDateTime.ToString('o') }
+            elseif ($c.commit -and $c.commit.author -and $c.commit.author.date) { $when = [string]$c.commit.author.date }
+        } catch { }
+        $out += [pscustomobject]@{
+            sha = $cid
+            commit = [pscustomobject]@{
+                message = $msg
+                author = [pscustomobject]@{ date = $when; name = $(if ($c.author -and $c.author.name) { [string]$c.author.name } else { '' }) }
+            }
+        }
+    }
+    return $out
+}
+
+function Get-RadicleReleases($b) {
+    if (-not $b) { return @() }
+    $info = Get-BuildRadicleInfo $b
+    if (-not $info) { return @() }
+    $out = @()
+    # Native Radicle releases (COBs), when the project publishes them.
+    try {
+        $doc = Invoke-RadicleApi $info 'releases' 10 -AllowMissing
+        foreach ($r in @($doc)) {
+            if (-not $r) { continue }
+            $tag = ''
+            foreach ($k in @('tag', 'version', 'name', 'title')) {
+                if ($r.PSObject.Properties[$k] -and $r.$k) { $tag = [string]$r.$k; break }
+            }
+            if (-not $tag) { continue }
+            $ver = ($tag -replace '^[vV]', '')
+            $assets = @()
+            foreach ($ak in @('assets', 'artifacts', 'files')) {
+                $ap = $r.PSObject.Properties[$ak]
+                if (-not $ap -or -not $ap.Value) { continue }
+                foreach ($a in @($ap.Value)) {
+                    if (-not $a) { continue }
+                    $an = ''; $au = ''
+                    foreach ($nk in @('name', 'file', 'filename', 'path')) { if ($a.PSObject.Properties[$nk] -and $a.$nk) { $an = [IO.Path]::GetFileName([string]$a.$nk); break } }
+                    foreach ($uk in @('browser_download_url', 'download_url', 'url', 'href')) { if ($a.PSObject.Properties[$uk] -and $a.$uk -and ([string]$a.$uk -match '^https?://')) { $au = [string]$a.$uk; break } }
+                    if ($an -and $au) { $assets += [pscustomobject]@{ name = $an; browser_download_url = $au; size = 0; digest = '' } }
+                }
+            }
+            $dt = Get-Date
+            foreach ($dk in @('published_at', 'timestamp', 'created_at', 'date')) {
+                if ($r.PSObject.Properties[$dk] -and $r.$dk) { try { $dt = [datetime]$r.$dk; break } catch { } }
+            }
+            $title = $tag
+            if ($r.PSObject.Properties['title'] -and $r.title) { $title = [string]$r.title }
+            elseif ($r.PSObject.Properties['name'] -and $r.name) { $title = [string]$r.name }
+            $out += [pscustomobject]@{
+                tag_name = $tag
+                name = $title
+                prerelease = [bool]($ver -match '(?i)(alpha|beta|rc|pre|dev)')
+                draft = $false
+                published_at = $dt.ToString('o')
+                html_url = $info.WebUrl
+                assets = @($assets)
+                radicle_release = $true
+            }
+        }
+    } catch { }
+    # Tags in the Radicle repository are a reliable version signal even without release assets.
+    if ($out.Count -eq 0) {
+        foreach ($t in @(Get-RadicleVersionTags $info)) {
+            $tag = [string]$t.Tag
+            if (-not $tag) { continue }
+            $out += [pscustomobject]@{
+                tag_name = $tag
+                name = "$($b.name) $($t.Version)"
+                prerelease = [bool]$t.Pre
+                draft = $false
+                published_at = ([datetime]$t.Date).ToString('o')
+                html_url = $info.WebUrl
+                assets = @()
+                radicle_source = $true
+                radicle_sha = [string]$t.Sha
+            }
+        }
+    }
+    return $out
+}
+
+# Parse "owner/repo", "host/owner/repo" or "https://host/owner/repo(.git)" into forge coordinates.
+function ConvertTo-ForgeRepoInfo([string]$value, [string]$defaultHost = 'github.com') {
+    if (-not $value) { return $null }
+    $raw = $value.Trim()
+    if (-not $raw) { return $null }
+    if (ConvertFrom-RadicleRepo $raw) { return $null }
+    $hostName = if ($defaultHost) { $defaultHost.Trim() } else { 'github.com' }
+    $path = $raw
+    if ($raw -match '^https?://([^/]+)/(.+)$') {
+        $hostName = $Matches[1]
+        $path = $Matches[2]
+    }
+    $path = ($path -replace '[?#].*$', '').Trim('/')
+    $owner = ''; $repoName = ''
+    if ($path -match '^((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?::\d+)?/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$') {
+        $hostName = $Matches[1]
+        $owner = $Matches[2]
+        $repoName = ($Matches[3] -replace '\.git$', '')
+    } elseif ($path -match '^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$') {
+        $owner = $Matches[1]
+        $repoName = ($Matches[2] -replace '\.git$', '')
+    } else {
+        return $null
+    }
+    if (-not $hostName -or -not $owner -or -not $repoName) { return $null }
+    $hostName = $hostName.ToLowerInvariant()
+    return [pscustomobject]@{
+        Host = $hostName
+        Owner = $owner
+        Repo = $repoName
+        FullName = "$owner/$repoName"
+        IsGitHub = ($hostName -match '(?i)(^|\.)github\.com$')
+        IsCodefloe = ($hostName -match '(?i)(^|\.)codefloe\.com$')
+        IsGtaHub = ($hostName -match '(?i)(^|\.)git\.gtahub\.st$')
+        WebUrl = "https://$hostName/$owner/$repoName"
+    }
+}
+
+function Get-BuildForgeInfo($b) {
+    if (-not $b) { return $null }
+    $hostName = [string]$b.releaseHost
+    if (-not $hostName) { $hostName = [string]$b.repoHost }
     if (-not $hostName -and [string]$b.repoUrl -match '^https?://([^/]+)/') { $hostName = $Matches[1] }
-    if ($hostName -and $hostName -notmatch '(?i)github\.com') { return "https://$hostName/api/v1" }
+    $candidates = @([string]$b.updateRepo, [string]$b.portwatchRepo, [string]$b.repoUrl, [string]$b.sourceRepo)
+    foreach ($c in $candidates) {
+        if (-not $c) { continue }
+        $info = ConvertTo-ForgeRepoInfo $c $hostName
+        if ($info) { return $info }
+    }
+    return $null
+}
+
+function Get-ApiBase($b) {
+    $info = Get-BuildForgeInfo $b
+    if ($info -and -not $info.IsGitHub) { return "https://$($info.Host)/api/v1" }
     return 'https://api.github.com'
 }
 function Get-ReleaseApiBase($b) {
     $hostName = [string]$b.releaseHost
+    if (-not $hostName) {
+        $info = Get-BuildForgeInfo $b
+        if ($info) { $hostName = $info.Host }
+    }
     if ($hostName) {
         if ($hostName -match '(?i)github\.com') { return 'https://api.github.com' }
         return "https://$hostName/api/v1"
@@ -6622,10 +7425,13 @@ function Get-ReleaseApiBase($b) {
 function Get-ReleaseApiCandidates($b) {
     $cands = @()
     $base = Get-ReleaseApiBase $b
-    $repo = [string]$b.updateRepo
+    $info = Get-BuildForgeInfo $b
+    $repo = if ($info) { $info.FullName } else { [string]$b.updateRepo }
+    $primaryHost = ''
+    try { $primaryHost = ([uri]$base).Host.ToLowerInvariant() } catch { }
     if ($base -and $repo) { $cands += [pscustomobject]@{ Base = $base; Repo = $repo } }
     # VODKA moved to git.vodka.build; when it is blocked/unreachable, try the official GTA Hub mirror and its read-only copy.
-    if ($repo -eq 'skuza/vodka' -and $base -notlike '*github.com*') {
+    if ($repo -eq 'skuza/vodka' -and $primaryHost -notmatch '(?i)github\.com$') {
         foreach ($fb in @(
             [pscustomobject]@{ Base = 'https://git.gtahub.st/api/v1'; Repo = 'skuza/vodka' },
             [pscustomobject]@{ Base = 'https://git.gtahub.st/api/v1'; Repo = 'github/git.vodka.build--skuza--vodka' }
@@ -6635,13 +7441,41 @@ function Get-ReleaseApiCandidates($b) {
             if (-not $dup) { $cands += $fb }
         }
     }
+    # Victory Bogdy lives on git.victorybogdy.com; GTA Hub mirrors the official repository (releases included), so the
+    # launcher can still list and download versions when the project host is unreachable.
+    if ($repo -eq 'victory-bogdy/victory-bogdy' -and $primaryHost -notmatch '(?i)github\.com$') {
+        foreach ($fb in @(
+            [pscustomobject]@{ Base = 'https://git.gtahub.st/api/v1'; Repo = 'github/git.victorybogdy.com--victory-bogdy--victory-bogdy' },
+            [pscustomobject]@{ Base = 'https://git.gtahub.st/api/v1'; Repo = 'github/ByBogdy--victory-bogdy' }
+        )) {
+            $dup = $false
+            foreach ($c in $cands) { if ($c.Base -eq $fb.Base -and $c.Repo -eq $fb.Repo) { $dup = $true; break } }
+            if (-not $dup) { $cands += $fb }
+        }
+    }
+    # Codefloe is Gitea-based, but its release downloads are rate-limited and newer releases leave assets empty, linking
+    # to GTA Hub in the release body. The project is mirrored one-to-one on GTA Hub (git.gtahub.st/<owner>/<repo>).
+    if ($primaryHost -match '(?i)(^|\.)codefloe\.com$' -and $repo) {
+        $fb = [pscustomobject]@{ Base = 'https://git.gtahub.st/api/v1'; Repo = $repo }
+        $dup = $false
+        foreach ($c in $cands) { if ($c.Base -eq $fb.Base -and $c.Repo -eq $fb.Repo) { $dup = $true; break } }
+        if (-not $dup) { $cands += $fb }
+    }
+    # Generic GTA Hub mirror naming for other non-GitHub forges: github/<host>--<owner>--<repo>.
+    if ($primaryHost -and $primaryHost -notmatch '(?i)(^|\.)github\.com$|(^|\.)codefloe\.com$' -and $repo -match '^([^/]+)/([^/]+)$') {
+        $fb = [pscustomobject]@{ Base = 'https://git.gtahub.st/api/v1'; Repo = "github/$primaryHost--$($Matches[1])--$($Matches[2])" }
+        $dup = $false
+        foreach ($c in $cands) { if ($c.Base -eq $fb.Base -and $c.Repo -eq $fb.Repo) { $dup = $true; break } }
+        if (-not $dup) { $cands += $fb }
+    }
     return $cands
 }
 function Get-ReleaseCandidateUrls($b, [string]$kind = 'list', [string]$tag = '', [int]$limit = 50) {
     $urls = @()
+    $escTag = [uri]::EscapeDataString([string]$tag)
     foreach ($c in @(Get-ReleaseApiCandidates $b)) {
         if ($kind -eq 'tag') {
-            $urls += "$($c.Base)/repos/$($c.Repo)/releases/tags/$tag"
+            $urls += "$($c.Base)/repos/$($c.Repo)/releases/tags/$escTag"
         } elseif ($c.Base -like '*github.com*') {
             $urls += "$($c.Base)/repos/$($c.Repo)/releases?per_page=$limit"
         } else {
@@ -6650,14 +7484,135 @@ function Get-ReleaseCandidateUrls($b, [string]$kind = 'list', [string]$tag = '',
     }
     return $urls
 }
+
+# Codefloe release lists can have empty assets while the body points to GTA Hub downloads. Merge mirror assets first so
+# downloads avoid Codefloe's HTTP 429 limit, then fall back to links found in the release body.
+function Get-CodefloeGtaHubReleases([string]$repoFullName, [int]$limit = 50) {
+    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $resp = Invoke-RestMethod -Uri "https://git.gtahub.st/api/v1/repos/$repoFullName/releases?limit=$limit" -Headers $headers -TimeoutSec 12
+        return @($resp | ForEach-Object { $_ })
+    } catch { return @() }
+}
+function Merge-CodefloeReleaseAssets($rel, $mirrorRel) {
+    if (-not $rel) { return }
+    $merged = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
+    $addAsset = {
+        param($asset)
+        if (-not $asset) { return }
+        $nm = [string]$asset.name
+        if (-not $nm) { return }
+        $k = $nm.ToLowerInvariant()
+        if ($seen.ContainsKey($k)) { return }
+        $seen[$k] = $true
+        [void]$merged.Add($asset)
+    }
+    if ($mirrorRel -and $mirrorRel.PSObject.Properties['assets']) {
+        foreach ($a in @($mirrorRel.assets)) { & $addAsset $a }
+    }
+    if ($rel.PSObject.Properties['assets']) {
+        foreach ($a in @($rel.assets)) { & $addAsset $a }
+    }
+    $body = [string]$rel.body
+    $sawGtaHubDownload = $false
+    if ($body) {
+        foreach ($m in [regex]::Matches($body, 'https?://git\.gtahub\.st/[^\s\)\]"''<>]+/releases/download/[^\s\)\]"''<>]+')) {
+            $u = $m.Value.TrimEnd('.', ',', ';', '*')
+            if (-not $u) { continue }
+            $sawGtaHubDownload = $true
+            $nm = [IO.Path]::GetFileName(($u -split '\?')[0])
+            if (-not $nm) { continue }
+            $k = $nm.ToLowerInvariant()
+            if (-not $seen.ContainsKey($k)) {
+                $seen[$k] = $true
+                [void]$merged.Add([pscustomobject]@{ name = $nm; browser_download_url = $u; size = 0; digest = '' })
+            }
+        }
+    }
+    if ($sawGtaHubDownload -and -not $seen.ContainsKey('sha256sums.txt')) {
+        $firstUrl = ''
+        foreach ($a in $merged.ToArray()) {
+            $au = [string]$a.browser_download_url
+            if ($au -match '^(https?://git\.gtahub\.st/[^/]+/[^/]+/releases/download/[^/]+)/') { $firstUrl = $Matches[1]; break }
+        }
+        if ($firstUrl) {
+            $seen['sha256sums.txt'] = $true
+            [void]$merged.Add([pscustomobject]@{ name = 'SHA256SUMS.txt'; browser_download_url = "$firstUrl/SHA256SUMS.txt"; size = 0; digest = '' })
+        }
+    }
+    if ($merged.Count -gt 0) {
+        $rel | Add-Member -NotePropertyName assets -NotePropertyValue @($merged.ToArray()) -Force
+    } elseif (-not $rel.PSObject.Properties['assets']) {
+        $rel | Add-Member -NotePropertyName assets -NotePropertyValue @() -Force
+    }
+}
+function Complete-CodefloeReleases($b, $rels, [string]$kind = 'list', [string]$tag = '') {
+    $info = Get-BuildForgeInfo $b
+    if (-not $info -or -not $info.IsCodefloe) { return $rels }
+    $list = @($rels | Where-Object { $_ })
+    if ($list.Count -eq 0) { return $rels }
+    $mirrorMap = @{}
+    foreach ($m in @(Get-CodefloeGtaHubReleases $info.FullName 50)) {
+        if ($m -and $m.tag_name) { $mirrorMap[[string]$m.tag_name] = $m }
+    }
+    if ($kind -eq 'tag' -and $tag -and -not $mirrorMap.ContainsKey($tag)) {
+        $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $m = Invoke-RestMethod -Uri "https://git.gtahub.st/api/v1/repos/$($info.FullName)/releases/tags/$([uri]::EscapeDataString($tag))" -Headers $headers -TimeoutSec 12
+            if ($m -and $m.tag_name) { $mirrorMap[[string]$m.tag_name] = $m }
+        } catch { }
+    }
+    foreach ($r in $list) {
+        $mr = $null
+        $rtag = [string]$r.tag_name
+        if ($rtag -and $mirrorMap.ContainsKey($rtag)) { $mr = $mirrorMap[$rtag] }
+        Merge-CodefloeReleaseAssets $r $mr
+    }
+    return @($list)
+}
+
 function Invoke-ReleaseApi($b, [string]$kind = 'list', [string]$tag = '', [int]$limit = 50) {
     $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
     $lastErr = $null
     foreach ($url in @(Get-ReleaseCandidateUrls $b $kind $tag $limit)) {
+        $hostKey = ''
+        try { $hostKey = ([uri]$url).Host.ToLowerInvariant() } catch { }
+        if ($hostKey -and $script:deadReleaseHosts -and $script:deadReleaseHosts.ContainsKey($hostKey) -and $script:deadReleaseHosts[$hostKey] -gt (Get-Date)) { continue }
         try {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            return (Invoke-RestMethod -Uri $url -Headers $headers -TimeoutSec 20)
-        } catch { $lastErr = $_.Exception }
+            # Official non-GitHub forges that are down usually fail on TCP/TLS; keep that wait short so mirrors answer quickly.
+            $timeoutSec = if ($hostKey -match '(?i)github\.com$') { 20 } else { 8 }
+            $resp = Invoke-RestMethod -Uri $url -Headers $headers -TimeoutSec $timeoutSec
+            try {
+                $info = Get-BuildForgeInfo $b
+                if ($info -and $info.IsCodefloe -and $hostKey -notmatch '(?i)(^|\.)git\.gtahub\.st$') {
+                    if ($kind -eq 'tag' -and $resp -and -not ($resp -is [System.Array])) {
+                        $done = @(Complete-CodefloeReleases $b @($resp) 'tag' $tag)
+                        if ($done.Count -gt 0) { return $done[0] }
+                        return $resp
+                    }
+                    return (Complete-CodefloeReleases $b @($resp) $kind $tag)
+                }
+            } catch { }
+            return $resp
+        } catch {
+            $lastErr = $_.Exception
+            $ex = $_.Exception
+            $transient = $false
+            if ($ex -is [System.Net.WebException]) {
+                $st = $ex.Status
+                if ($st -in @([System.Net.WebExceptionStatus]::Timeout, [System.Net.WebExceptionStatus]::ConnectFailure, [System.Net.WebExceptionStatus]::NameResolutionFailure, [System.Net.WebExceptionStatus]::SecureChannelFailure, [System.Net.WebExceptionStatus]::TrustFailure, [System.Net.WebExceptionStatus]::SendFailure, [System.Net.WebExceptionStatus]::ConnectionClosed)) { $transient = $true }
+            } elseif ([string]$ex.Message -match '(?i)timeout|timed out|connect|SSL|TLS|remote name|resolve|Impossibile') {
+                $transient = $true
+            }
+            if ($transient -and $hostKey -and $hostKey -notmatch '(?i)github\.com$') {
+                if (-not $script:deadReleaseHosts) { $script:deadReleaseHosts = @{} }
+                $script:deadReleaseHosts[$hostKey] = (Get-Date).AddMinutes(10)
+            }
+        }
     }
     if ($lastErr) { throw $lastErr }
     return $null
@@ -6668,7 +7623,9 @@ function Get-ReleasesUrl($b, [int]$limit = 50) {
     return ''
 }
 function Get-ReleaseTagUrl($b, [string]$tag) {
-    return "$(Get-ReleaseApiBase $b)/repos/$([string]$b.updateRepo)/releases/tags/$tag"
+    $cands = @(Get-ReleaseApiCandidates $b)
+    if ($cands.Count -gt 0) { return "$($cands[0].Base)/repos/$($cands[0].Repo)/releases/tags/$([uri]::EscapeDataString([string]$tag))" }
+    return ''
 }
 function Get-BuildGitHubRepo($b) {
     if (-not $b) { return $null }
@@ -6689,6 +7646,32 @@ function Get-BuildGitHubRepo($b) {
         }
     }
     return $null
+}
+
+function Get-NormalizedRepoKey([string]$repo) {
+    if (-not $repo) { return '' }
+    $s = $repo.Trim()
+    $rad = ConvertFrom-RadicleRepo $s
+    if ($rad) { return (([string]$rad.Rid).ToLowerInvariant()) }
+    if ($s -match '^https?://[^/]+/(.+)$') { $s = $Matches[1] }
+    $s = ($s -replace '[?#].*$', '').Trim('/')
+    $parts = @($s -split '/' | Where-Object { $_ })
+    if ($parts.Count -ge 2) {
+        return (($parts[$parts.Count - 2] + '/' + $parts[$parts.Count - 1]) -replace '\.git$', '').ToLowerInvariant()
+    }
+    return ($s -replace '\.git$', '').ToLowerInvariant()
+}
+
+function Get-BuildRepoKeys($b) {
+    $keys = New-Object System.Collections.Generic.List[string]
+    if (-not $b) { return @() }
+    foreach ($k in @('radicleRepo', 'portwatchRepo', 'updateRepo', 'repoUrl', 'sourceRepo')) {
+        $p = $b.PSObject.Properties[$k]
+        if (-not $p -or -not $p.Value) { continue }
+        $n = Get-NormalizedRepoKey ([string]$p.Value)
+        if ($n -and -not $keys.Contains($n)) { [void]$keys.Add($n) }
+    }
+    return @($keys)
 }
 
 function Get-RepoStatusVerdict([int]$status, [string]$body) {
@@ -6738,19 +7721,14 @@ function Get-RepoCheckResult($item) {
 function Get-BuildForgeCheck($b) {
     if (-not $b) { return $null }
     if ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled) { return $null }
-    $repoName = ([string]$b.updateRepo).Trim()
-    if (-not $repoName -or $repoName -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { return $null }
-    $hostName = [string]$b.repoHost
-    if (-not $hostName -and [string]$b.repoUrl -match '^https?://([^/]+)/') { $hostName = $Matches[1] }
-    if (-not $hostName) { $hostName = [string]$b.releaseHost }
-    if (-not $hostName) { $hostName = 'github.com' }
-    $parts = $repoName.Split('/')
-    $owner = $parts[0]
-    $repo = $parts[1] -replace '\.git$', ''
-    if ($hostName -match '(?i)github\.com') {
-        return [pscustomobject]@{ Owner = $owner; Repo = $repo; Host = 'github.com'; Url = "https://api.github.com/repos/$owner/$repo" }
+    # Builds backed by a Radicle repository (rad:z...) are never dropped because another forge host is unreachable.
+    if ($b.PSObject.Properties['radicleRepo'] -and $b.radicleRepo) { return $null }
+    $info = Get-BuildForgeInfo $b
+    if (-not $info) { return $null }
+    if ($info.IsGitHub) {
+        return [pscustomobject]@{ Owner = $info.Owner; Repo = $info.Repo; Host = 'github.com'; Url = "https://api.github.com/repos/$($info.Owner)/$($info.Repo)" }
     }
-    return [pscustomobject]@{ Owner = $owner; Repo = $repo; Host = $hostName; Url = "https://$hostName/api/v1/repos/$owner/$repo" }
+    return [pscustomobject]@{ Owner = $info.Owner; Repo = $info.Repo; Host = $info.Host; Url = "https://$($info.Host)/api/v1/repos/$($info.Owner)/$($info.Repo)" }
 }
 
 function Start-NativeBuildAvailabilityCheck {
@@ -6943,10 +7921,8 @@ function Get-PortWatchSupportTags($v, $eff, [string]$repo) {
 
 function Get-PortWatchEntryForBuild($b) {
     if (-not $b) { return $null }
-    $ri = Get-BuildGitHubRepo $b
-    if ($ri) {
-        $key = ($ri.Owner + '/' + $ri.Repo).ToLowerInvariant()
-        if ($script:portwatchByRepo.ContainsKey($key)) { return $script:portwatchByRepo[$key] }
+    foreach ($key in @(Get-BuildRepoKeys $b)) {
+        if ($key -and $script:portwatchByRepo.ContainsKey($key)) { return $script:portwatchByRepo[$key] }
     }
     if ($b.PSObject.Properties['portwatchScore'] -and $null -ne $b.portwatchScore) {
         return [pscustomobject]@{
@@ -7040,14 +8016,13 @@ function Toggle-BuildFilter([string]$kind, [string]$value) {
 
 function Add-PortWatchBuild($cand) {
     if (-not $cand) { return $false }
-    $repoLower = ([string]$cand.Repo).ToLowerInvariant()
+    $candKey = Get-NormalizedRepoKey ([string]$cand.Repo)
     foreach ($p in @($script:cfg.builds.PSObject.Properties)) {
-        $ri = Get-BuildGitHubRepo $p.Value
-        if ($ri -and (($ri.Owner + '/' + $ri.Repo).ToLowerInvariant() -eq $repoLower)) { return $false }
+        if ($candKey -and (@(Get-BuildRepoKeys $p.Value) -contains $candKey)) { return $false }
     }
     if ($script:cfg.PSObject.Properties['removedBuilds'] -and $script:cfg.removedBuilds) {
         foreach ($rp in @($script:cfg.removedBuilds.PSObject.Properties)) {
-            if ($rp.Value -and ([string]$rp.Value.repo).ToLowerInvariant() -eq $repoLower) { return $false }
+            if ($rp.Value -and $candKey -and ((Get-NormalizedRepoKey ([string]$rp.Value.repo)) -eq $candKey)) { return $false }
         }
     }
     $raw = [string]$cand.Id
@@ -7067,7 +8042,12 @@ function Add-PortWatchBuild($cand) {
             else { $vendor = ([string]@($cand.Gpus)[0]).ToLowerInvariant() }
         }
     } catch { }
-    $procName = (($cand.Repo -split '/') | Select-Object -Last 1)
+    $radCand = ConvertFrom-RadicleRepo ([string]$cand.Repo)
+    $forgeInfo = if ($radCand) { $null } else { ConvertTo-ForgeRepoInfo ([string]$cand.Repo) }
+    $procName = if ($forgeInfo) { $forgeInfo.Repo } else { (($cand.Repo -split '/') | Select-Object -Last 1) }
+    if ($radCand) { $procName = 'rad-' + (($radCand.Rid -replace '[^A-Za-z0-9]', '').Substring(0, [Math]::Min(8, (($radCand.Rid -replace '[^A-Za-z0-9]', '')).Length))) }
+    $forgeUrl = if ($forgeInfo) { $forgeInfo.WebUrl } else { "https://github.com/$($cand.Repo)" }
+    $forgeRepo = if ($forgeInfo) { $forgeInfo.FullName } else { [string]$cand.Repo }
     $obj = [pscustomobject]@{
         name = [string]$cand.Name
         custom = $true
@@ -7082,7 +8062,7 @@ function Add-PortWatchBuild($cand) {
         description = [string]$cand.Description
         gpuSupports = @($cand.Gpus)
         osSupports = @($cand.Os)
-        repoUrl = "https://github.com/$($cand.Repo)"
+        repoUrl = $forgeUrl
         repo = "builds\portwatch\$key"
         manifest = ''
         exe = ''
@@ -7095,7 +8075,7 @@ function Add-PortWatchBuild($cand) {
         launchScript = ''
         closeScript = ''
         launchArgs = ''
-        updateRepo = [string]$cand.Repo
+        updateRepo = $forgeRepo
         cargoPackage = ''
         translate = $false
         warm = $false
@@ -7109,6 +8089,14 @@ function Add-PortWatchBuild($cand) {
         envData = $true
         telemetry = $true
         version = ''
+    }
+    if ($radCand) {
+        $obj.repoUrl = [string]$cand.Repo
+        $obj.updateRepo = ''
+        $obj | Add-Member -NotePropertyName radicleRepo -NotePropertyValue ([string]$cand.Repo) -Force
+    } elseif ($forgeInfo -and -not $forgeInfo.IsGitHub) {
+        $obj | Add-Member -NotePropertyName repoHost -NotePropertyValue $forgeInfo.Host -Force
+        $obj | Add-Member -NotePropertyName releaseHost -NotePropertyValue $forgeInfo.Host -Force
     }
     $script:cfg.builds | Add-Member -NotePropertyName $key -NotePropertyValue $obj -Force
     return $true
@@ -7219,8 +8207,9 @@ function Update-PortWatchSync {
             $ab = $null
             if ($apiBuildMap.ContainsKey($id)) { $ab = $apiBuildMap[$id] }
             $repoStr = [string]$v.repo
-            if ($repoStr -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
-                if ($ab -and ([string]$ab.repo -match '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')) { $repoStr = [string]$ab.repo }
+            if (-not (ConvertFrom-RadicleRepo $repoStr) -and -not (ConvertTo-ForgeRepoInfo $repoStr)) {
+                $abRepo = if ($ab) { [string]$ab.repo } else { '' }
+                if ($abRepo -and ((ConvertFrom-RadicleRepo $abRepo) -or (ConvertTo-ForgeRepoInfo $abRepo))) { $repoStr = $abRepo }
                 else { continue }
             }
             $eff = $null
@@ -7281,7 +8270,10 @@ function Update-PortWatchSync {
                 Os = @($tags.Os)
                 Description = $desc
             }
-            $script:portwatchByRepo[$repoStr.ToLowerInvariant()] = $entryObj
+            $pwKey = Get-NormalizedRepoKey $repoStr
+            if ($pwKey) { $script:portwatchByRepo[$pwKey] = $entryObj }
+            $limitedKey = $repoStr.ToLowerInvariant()
+            if ($limitedKey -and -not $script:portwatchByRepo.ContainsKey($limitedKey)) { $script:portwatchByRepo[$limitedKey] = $entryObj }
             $allEntries += $entryObj
         }
         $ranked = @($allEntries | Where-Object { $_.Status -eq 'testing' -and -not $nukedSet.ContainsKey($_.Id) } | Sort-Object @{Expression={ -$_.Score }}, @{Expression={ -$_.Testers }})
@@ -7297,10 +8289,11 @@ function Update-PortWatchSync {
                 if (-not $bld -or -not $bld.custom) { continue }
                 $pid0 = if ($bld.PSObject.Properties['portwatchId']) { [string]$bld.portwatchId } else { '' }
                 $prepo = if ($bld.PSObject.Properties['portwatchRepo']) { ([string]$bld.portwatchRepo).ToLowerInvariant() } else { '' }
+                $prepoKey = if ($prepo) { Get-NormalizedRepoKey $prepo } else { '' }
                 if (-not $pid0 -and -not $prepo) { continue }
                 $ent = $null
                 foreach ($r0 in $allEntries) {
-                    if (($pid0 -and $r0.Id -eq $pid0) -or ($prepo -and ([string]$r0.Repo).ToLowerInvariant() -eq $prepo)) { $ent = $r0; break }
+                    if (($pid0 -and $r0.Id -eq $pid0) -or ($prepo -and (([string]$r0.Repo).ToLowerInvariant() -eq $prepo -or ($prepoKey -and (Get-NormalizedRepoKey ([string]$r0.Repo)) -eq $prepoKey)))) { $ent = $r0; break }
                 }
                 if (-not $ent) { continue }
                 $newGpus = @($ent.Gpus | Where-Object { $_ } | ForEach-Object { ([string]$_).ToUpperInvariant() } | Sort-Object -Unique)
@@ -7367,16 +8360,15 @@ function Update-PortWatchSync {
                 try { $missing = [bool]$eff.stats.missing } catch { }
                 if ($missing) { continue }
             }
-            $repoLower = ([string]$r.Repo).ToLowerInvariant()
+            $candKey = Get-NormalizedRepoKey ([string]$r.Repo)
             $exists = $false
             foreach ($p in @($script:cfg.builds.PSObject.Properties)) {
-                $ri = Get-BuildGitHubRepo $p.Value
-                if ($ri -and (($ri.Owner + '/' + $ri.Repo).ToLowerInvariant() -eq $repoLower)) { $exists = $true; break }
+                if ($candKey -and (@(Get-BuildRepoKeys $p.Value) -contains $candKey)) { $exists = $true; break }
             }
             if ($exists) { continue }
             if ($script:cfg.PSObject.Properties['removedBuilds'] -and $script:cfg.removedBuilds) {
                 foreach ($rp in @($script:cfg.removedBuilds.PSObject.Properties)) {
-                    if ($rp.Value -and ([string]$rp.Value.repo).ToLowerInvariant() -eq $repoLower) { $exists = $true; break }
+                    if ($rp.Value -and $candKey -and ((Get-NormalizedRepoKey ([string]$rp.Value.repo)) -eq $candKey)) { $exists = $true; break }
                 }
             }
             if ($exists) { continue }
@@ -7396,8 +8388,19 @@ function Update-PortWatchSync {
             $client2.DefaultRequestHeaders.UserAgent.ParseAdd('Spectre-Launcher-VI')
             $checks = @()
             foreach ($c in $candidates) {
+                $radCand = ConvertFrom-RadicleRepo ([string]$c.Repo)
+                if ($radCand) {
+                    $checks += [pscustomobject]@{ Candidate = $c; Task = $null; Radicle = $radCand }
+                    continue
+                }
                 try {
-                    $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Head, "https://github.com/$($c.Repo)")
+                    $forgeInfo = ConvertTo-ForgeRepoInfo ([string]$c.Repo)
+                    $checkUrl = if ($forgeInfo) {
+                        if ($forgeInfo.IsGitHub) { "https://github.com/$($forgeInfo.FullName)" }
+                        else { "https://$($forgeInfo.Host)/api/v1/repos/$($forgeInfo.FullName)" }
+                    } else { "https://github.com/$($c.Repo)" }
+                    $method = if ($forgeInfo -and -not $forgeInfo.IsGitHub) { [System.Net.Http.HttpMethod]::Get } else { [System.Net.Http.HttpMethod]::Head }
+                    $req = New-Object System.Net.Http.HttpRequestMessage($method, $checkUrl)
                     $task = $client2.SendAsync($req)
                     $checks += [pscustomobject]@{ Candidate = $c; Task = $task }
                 } catch { }
@@ -7421,15 +8424,20 @@ function Update-PortWatchSync {
         if (-not $done -and $elapsed -lt 10) { return }
         $added = @()
         foreach ($chk in @($script:pwChecks)) {
-            if (-not $chk.Task -or -not $chk.Task.IsCompleted) { continue }
-            $status = 0; $ok = $false
-            try {
-                $resp = $chk.Task.Result
-                $status = [int]$resp.StatusCode
-                $ok = ($status -eq 200)
-                try { $resp.Dispose() } catch { }
-            } catch { }
-            if ($ok -and $status -eq 200) {
+            $ok = $false
+            if ($chk.PSObject.Properties['Radicle'] -and $chk.Radicle) {
+                try { $ok = [bool](Invoke-RadicleApi $chk.Radicle '' 10 -AllowMissing) } catch { $ok = $false }
+            } else {
+                if (-not $chk.Task -or -not $chk.Task.IsCompleted) { continue }
+                $status = 0
+                try {
+                    $resp = $chk.Task.Result
+                    $status = [int]$resp.StatusCode
+                    $ok = ($status -eq 200)
+                    try { $resp.Dispose() } catch { }
+                } catch { }
+            }
+            if ($ok) {
                 try { if (Add-PortWatchBuild $chk.Candidate) { $added += [string]$chk.Candidate.Name } } catch { }
             }
         }
@@ -7479,19 +8487,29 @@ function Get-GitHubReleaseFallback($b, [string]$tag = '') {
 
 function Get-LatestRelease($b) {
     $repo = [string]$b.updateRepo
-    if (-not $repo) { return $null }
-    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
+    $rad = Get-BuildRadicleInfo $b
+    if (-not $repo -and -not $rad) { return $null }
     $filter = [string]$b.assetFilter
-    try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $rels = Invoke-ReleaseApi $b 'list' '' 50
-    } catch {
-        $fb = Get-GitHubReleaseFallback $b
-        if ($fb) { return $fb }
-        throw
+    $rels = @()
+    $apiErr = $null
+    if ($repo) {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $rels = @(Invoke-ReleaseApi $b 'list' '' 50)
+        } catch {
+            $fb = Get-GitHubReleaseFallback $b
+            if ($fb) { return $fb }
+            $apiErr = $_
+        }
     }
+    if ($rels.Count -eq 0 -and $rad) {
+        $radRels = @(Get-RadicleReleases $b)
+        if ($radRels.Count -gt 0) { $rels = @($radRels) }
+    }
+    if ($rels.Count -eq 0 -and $apiErr) { throw $apiErr }
     $cands = @($rels | Where-Object {
         if (-not $_ -or $_.draft) { return $false }
+        if ($_.radicle_source) { return $true }
         $isLinux = [string]$_.tag_name -match '(?i)linux|proton'
         if (-not $isLinux) {
             $zips = @($_.assets | Where-Object { $_.name -match '\.zip$' })
@@ -7509,23 +8527,31 @@ function Get-LatestRelease($b) {
         $stable = @($cands | Where-Object { -not $_.prerelease })
         if ($stable.Count -gt 0) { $cands = $stable }
     }
-    return ($cands | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1)
+    return ($cands | Sort-Object { try { [datetime]$_.published_at } catch { [datetime]::MinValue } } -Descending | Select-Object -First 1)
 }
 
 function Get-ReleaseList($b) {
     $repo = [string]$b.updateRepo
-    if (-not $repo) { return @() }
+    $rad = Get-BuildRadicleInfo $b
+    if (-not $repo -and -not $rad) { return @() }
     $chanKey = if ([string]$b.channel -eq 'pre') { 'all' } else { 'stable' }
-    $key = $repo + '|' + $chanKey + '|' + [string]$b.assetFilter
+    $repoKey = if ($repo) { $repo } else { [string]$rad.Rid }
+    $key = $repoKey + '|' + $chanKey + '|' + [string]$b.assetFilter
     $cached = $script:versionCache[$key]
     if ($cached -and ((Get-Date) - $cached.At).TotalMinutes -lt 10) { return @($cached.Items) }
-    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
-    try {
-        $rels = Invoke-ReleaseApi $b 'list' '' 50
-    } catch {
+    $rels = @()
+    $apiErr = $null
+    if ($repo) {
+        try { $rels = @(Invoke-ReleaseApi $b 'list' '' 50) } catch { $apiErr = $_ }
+    }
+    if ($rels.Count -eq 0 -and $rad) {
+        $radRels = @(Get-RadicleReleases $b)
+        if ($radRels.Count -gt 0) { $rels = @($radRels) }
+    }
+    if ($rels.Count -eq 0 -and $apiErr) {
         # Cache negativa breve: evita di ripetere la chiamata per ogni combo.
         $script:versionCache[$key] = @{ At = (Get-Date).AddMinutes(-8); Items = @() }
-        throw
+        throw $apiErr
     }
     $items = New-Object System.Collections.Generic.List[object]
     foreach ($r in @($rels)) {
@@ -7534,12 +8560,14 @@ function Get-ReleaseList($b) {
         $tag = [string]$r.tag_name
         if (-not $tag) { continue }
         if ($tag -match '(?i)linux|proton') { continue }
-        if ([string]$b.assetFilter) {
+        if (-not $r.radicle_source -and [string]$b.assetFilter) {
             $ok = $false
             foreach ($a in @($r.assets)) { if (Test-ReleaseAssetName ([string]$a.name) $b) { $ok = $true; break } }
             if (-not $ok) { continue }
         }
-        [void]$items.Add([pscustomobject]@{ Tag = $tag; Pre = [bool]$r.prerelease; Date = ([datetime]$r.published_at) })
+        $dt = Get-Date
+        try { $dt = [datetime]$r.published_at } catch { }
+        [void]$items.Add([pscustomobject]@{ Tag = $tag; Pre = [bool]$r.prerelease; Date = $dt })
     }
     $sorted = @($items | Sort-Object Date -Descending)
     $script:versionCache[$key] = @{ At = Get-Date; Items = $sorted }
@@ -7547,16 +8575,30 @@ function Get-ReleaseList($b) {
 }
 
 function Get-ReleaseByTag($b, [string]$tag) {
-    if (-not $tag -or -not $b.updateRepo) { return $null }
-    $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
-    try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        return (Invoke-ReleaseApi $b 'tag' $tag 50)
-    } catch {
-        $fb = Get-GitHubReleaseFallback $b $tag
-        if ($fb) { return $fb }
-        throw
+    $rad = Get-BuildRadicleInfo $b
+    if (-not $tag -or (-not $b.updateRepo -and -not $rad)) { return $null }
+    $apiErr = $null
+    if ($b.updateRepo) {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $r = Invoke-ReleaseApi $b 'tag' $tag 50
+            if ($r) { return $r }
+        } catch {
+            $fb = Get-GitHubReleaseFallback $b $tag
+            if ($fb) { return $fb }
+            $apiErr = $_
+        }
     }
+    if ($rad) {
+        $want = ([string]$tag).Trim().TrimStart('v','V').ToLowerInvariant()
+        foreach ($rr in @(Get-RadicleReleases $b)) {
+            if (-not $rr) { continue }
+            $rt = ([string]$rr.tag_name).Trim()
+            if ($rt -ieq $tag -or (($rt -replace '^[vV]', '').ToLowerInvariant() -eq $want)) { return $rr }
+        }
+    }
+    if ($apiErr) { throw $apiErr }
+    return $null
 }
 
 function Get-TargetRelease($b) {
@@ -7570,7 +8612,7 @@ function Sync-VersionSelection($cmb, $b) {
     $old = $script:suppressComboEvents
     $script:suppressComboEvents = $true
     try {
-        $cmb.IsEnabled = [bool]$b.updateRepo -and -not ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled)
+        $cmb.IsEnabled = ([bool]$b.updateRepo -or [bool](Get-BuildRadicleInfo $b)) -and -not ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled)
         $want = [string]$b.version
         $idx = 0
         for ($i = 0; $i -lt $cmb.Items.Count; $i++) {
@@ -7603,7 +8645,7 @@ function Set-VersionComboPlaceholder($cmb, $b) {
             $sel = 1
         }
         $cmb.SelectedIndex = $sel
-        $cmb.IsEnabled = [bool]$b.updateRepo -and -not ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled)
+        $cmb.IsEnabled = ([bool]$b.updateRepo -or [bool](Get-BuildRadicleInfo $b)) -and -not ($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled)
     } finally { $script:suppressComboEvents = $old }
 }
 
@@ -7621,7 +8663,7 @@ function Fill-VersionCombo($cmb, $b) {
         $sel = 0
         $items = @()
         $updatesOff = [bool]($b.PSObject.Properties['updatesDisabled'] -and $b.updatesDisabled)
-        if ($b.updateRepo -and -not $updatesOff) {
+        if (([bool]$b.updateRepo -or [bool](Get-BuildRadicleInfo $b)) -and -not $updatesOff) {
             try { $items = @(Get-ReleaseList $b) } catch { $err = $_.Exception.Message; if ($err -match '403|rate limit') { $err = T 'msg.rateLimit' }; Add-LogT 'log.versionFail' @($err) }
         }
         $want = [string]$b.version
@@ -7640,7 +8682,7 @@ function Fill-VersionCombo($cmb, $b) {
             $sel = $cmb.Items.Count - 1
         }
         $cmb.SelectedIndex = $sel
-        $cmb.IsEnabled = [bool]$b.updateRepo -and -not $updatesOff
+        $cmb.IsEnabled = ([bool]$b.updateRepo -or [bool](Get-BuildRadicleInfo $b)) -and -not $updatesOff
     } finally {
         $script:versionFilling = $false
         $script:suppressComboEvents = $old
@@ -7682,18 +8724,39 @@ function Select-VendorAsset($b, $assets) {
 }
 
 function Get-RepoInfo($b) {
+    $rad = Get-BuildRadicleInfo $b
+    if ($rad) {
+        try {
+            $ri = Get-RadicleRepoInfo $rad
+            if ($ri) {
+                return [pscustomobject]@{ default_branch = $ri.Branch; full_name = $ri.Name; description = $ri.Description; radicle_rid = $ri.Rid }
+            }
+        } catch { }
+        if (-not ([string]$b.updateRepo -match '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')) { return $null }
+    }
     $base = Get-ApiBase $b
+    $forgeInfo = Get-BuildForgeInfo $b
+    $repoName = if ($forgeInfo) { $forgeInfo.FullName } else { [string]$b.updateRepo }
     $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
-    return (Invoke-RestMethod -Uri "$base/repos/$($b.updateRepo)" -Headers $headers -TimeoutSec 20)
+    return (Invoke-RestMethod -Uri "$base/repos/$repoName" -Headers $headers -TimeoutSec 20)
 }
 
 function Get-RepoCommits($b, [string]$sha, [int]$max = 100, [string]$since = '') {
+    $rad = Get-BuildRadicleInfo $b
+    if ($rad) {
+        try { return @(Get-RadicleCommits $rad $sha $max) } catch {
+            if (-not ([string]$b.updateRepo -match '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')) { throw }
+        }
+    }
     $base = Get-ApiBase $b
+    $forgeInfo = Get-BuildForgeInfo $b
+    $repoName = if ($forgeInfo) { $forgeInfo.FullName } else { [string]$b.updateRepo }
     $isGitHub = $base -like '*github.com*'
     $query = if ($isGitHub) { "?sha=$sha&per_page=$max" } else { "?sha=$sha&limit=$max" }
     if ($since) { $query += '&since=' + [uri]::EscapeDataString($since) }
     $headers = @{ 'User-Agent' = 'Spectre-Launcher-VI'; 'Accept' = 'application/json' }
-    return @(Invoke-RestMethod -Uri "$base/repos/$($b.updateRepo)/commits$query" -Headers $headers -TimeoutSec 20)
+    $resp = Invoke-RestMethod -Uri "$base/repos/$repoName/commits$query" -Headers $headers -TimeoutSec 20
+    return @($resp | ForEach-Object { $_ })
 }
 
 function Get-CommitInfo($c) {
@@ -7712,8 +8775,14 @@ function Get-SourceBuildPlan($b) {
         if (-not $b.PSObject.Properties[$k] -or -not [string]$b.$k) { return $null }
     }
     $dir = Join-Path $root ([string]$b.sourceDir)
+    $srcRepo = [string]$b.sourceRepo
+    $radSrc = ConvertFrom-RadicleRepo $srcRepo
+    if ($radSrc) {
+        $radGit = Get-RadicleGitUrl $radSrc
+        if ($radGit) { $srcRepo = $radGit }
+    }
     return [pscustomobject]@{
-        Repo = [string]$b.sourceRepo
+        Repo = $srcRepo
         Branch = if ([string]$b.sourceBranch) { [string]$b.sourceBranch } else { 'main' }
         Dir = $dir
         Manifest = Join-Path $dir ([string]$b.sourceManifest)
@@ -8154,6 +9223,8 @@ function Get-CustomEngine($b) {
     try {
         if (Test-Path -LiteralPath (Join-Path $repo 'bin\clancy.exe')) { return 'clancy' }
     } catch { }
+    # VODKA family (VODKA, VODKA RDNA, Vodka Continued): LARP-derived runtime launched with "run <game> --execute --console".
+    if ($exeName -match '(?i)^vodka($|[-_.])' -or $proc -match '(?i)^vodka($|[-_.])') { return 'vodka' }
 
     # Marker files written by the known runtimes or shipped with their sources.
     $markers = @{
@@ -8488,6 +9559,15 @@ function Initialize-CustomBuild($b) {
         $b.launchMode = 'exe'
         $b.launchScript = ''
         $b.launchArgs = 'run "{game}" --execute --console series-s'
+    } elseif ($engine -eq 'vodka') {
+        $b.saveFamily = 'larp'
+        if (-not [string]$b.console) { $b.console = 'series-s' }
+        if ($exeBase) { $b.process = $exeBase }
+        if (-not $rootScript) {
+            $b.launchMode = 'exe'
+            $b.launchScript = ''
+            $b.launchArgs = 'run "{game}" --execute --console series-s'
+        }
     } elseif ($engine -in @('darner', 'larp', 'victory', 'kestrel')) {
         if ($engine -eq 'larp' -or $engine -eq 'kestrel') { $b.saveFamily = 'larp' } else { $b.saveFamily = 'victory' }
         if (-not [string]$b.console) { $b.console = 'series-s' }
@@ -8705,7 +9785,14 @@ function Start-SelectedGame {
     } else {
         Remove-Item Env:VICTORY_BCPACK_TABLES -ErrorAction SilentlyContinue
         if ([string]$b.installer -eq 'bogdy') {
-            Show-Notification (T 'app.title') (T 'msg.bcpackMissing') 'warning' 12
+            # Bogdy 3.x ships the BCPack tables built in and no longer reads VICTORY_BCPACK_TABLES; only older builds need the file.
+            $bv = ''
+            try { $bv = [string](Get-BuildVersion $b) } catch { }
+            $bvMajor = 0
+            if ($bv -match '(\d+)') { try { $bvMajor = [int]$Matches[1] } catch { } }
+            if ($bvMajor -gt 0 -and $bvMajor -lt 3) {
+                Show-Notification (T 'app.title') (T 'msg.bcpackMissing') 'warning' 12
+            }
         }
     }
     Check-BuildUpdate $b
@@ -8749,6 +9836,20 @@ function Start-SelectedGame {
                 $exeDir = Split-Path -Parent (Get-ExePath $b)
                 if (Test-Path -LiteralPath (Join-Path $exeDir 'fsr')) { $env:LARP_FSR_PATH = Join-Path $exeDir 'fsr' }
                 if (Test-Path -LiteralPath (Join-Path $exeDir 'dlss')) { $env:LARP_DLSS_PATH = Join-Path $exeDir 'dlss' }
+            }
+            if ((Test-BogdyBuild $b) -or $b.engine -eq 'victory' -or $b.process -like 'victory*' -or $exeBase -like 'victory*') {
+                # Victory Bogdy 3.x (and forks of the same runtime) reads BOGDY_* variables; without BOGDY_FSR_PATH the
+                # engine refuses the FidelityFX runtime and silently falls back to the title's own upscaler (TAAU).
+                $bogdyExeDir = Split-Path -Parent (Get-ExePath $b)
+                if ($bogdyExeDir) {
+                    $bogdyFsr = Join-Path $bogdyExeDir 'fsr'
+                    if (Test-Path -LiteralPath (Join-Path $bogdyFsr 'amd_fidelityfx_loader_dx12.dll')) { $env:BOGDY_FSR_PATH = $bogdyFsr }
+                    $bogdyXess = Join-Path $bogdyExeDir 'xess'
+                    if (Test-Path -LiteralPath (Join-Path $bogdyXess 'libxess.dll')) { $env:BOGDY_XESS_PATH = $bogdyXess }
+                }
+                $env:BOGDY_DATA_DIR = $dataDir
+                $env:BOGDY_CACHE_DIR = $cacheDir
+                if ([string]$script:cfg.gameDir) { $env:BOGDY_GAME_DIR = [string]$script:cfg.gameDir }
             }
             if ($b.engine -eq 'kestrel' -or $b.process -like 'kestrel*' -or [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) -like 'kestrel*') {
                 # Kestrel-Next: KN_* variables with LARP_* fallback; clear inherited overrides first.
@@ -8803,7 +9904,8 @@ function Start-SelectedGame {
         if ($null -eq $optEnv[$ek]) { Remove-Item -Path ("Env:" + $ek) -ErrorAction SilentlyContinue }
         else { Set-Item -Path ("Env:" + $ek) -Value ([string]$optEnv[$ek]) }
     }
-    if ([string]$b.installer -eq 'vodka') {
+    $isVodkaFamily = ([string]$b.installer -eq 'vodka' -or [string]$b.engine -eq 'vodka' -or [string]$b.process -like 'vodka*')
+    if ($isVodkaFamily) {
         # Stessi percorsi runtime che imposta play.ps1 di VODKA.
         $exeDir = Split-Path -Parent (Get-ExePath $b)
         if ($exeDir -and (Test-Path -LiteralPath $exeDir)) {
@@ -8811,6 +9913,8 @@ function Start-SelectedGame {
                 $dir = Join-Path $exeDir $pair[1]
                 if (Test-Path -LiteralPath $dir) { Set-Item -Path ('Env:' + $pair[0]) -Value $dir }
             }
+            $mfgDll = Join-Path $exeDir 'mfg\MFGUnlocker.dll'
+            if (Test-Path -LiteralPath $mfgDll) { Set-Item -Path 'Env:LARP_MFG_UNLOCKER' -Value $mfgDll }
         }
     }
     try {
@@ -9203,6 +10307,9 @@ function Install-CustomRelease($b, [string]$tagOverride = '', [switch]$Probe) {
         } elseif ($eng -eq 'larp' -or $process -eq 'larp') {
             $b.launchArgs = 'run "{game}" --execute --console series-s'
             $b.saveFamily = 'larp'
+        } elseif ($eng -eq 'vodka' -or $process -like 'vodka*') {
+            $b.launchArgs = 'run "{game}" --execute --console series-s'
+            $b.saveFamily = 'larp'
         } elseif ($eng -eq 'darner' -or $process -eq 'darner') {
             $b.launchArgs = 'run "{game}" --execute'
             $b.saveFamily = 'victory'
@@ -9217,7 +10324,7 @@ function Install-CustomRelease($b, [string]$tagOverride = '', [switch]$Probe) {
         Write-CustomReleaseManifest $b
         $bi = Get-BuildInfoPath $b
         if ($bi) {
-            @("version=$(($tag -replace '^v', ''))", "tag=$tag", "installed=$((Get-Date).ToString('o'))", "exe=$relExe") | Set-Content -LiteralPath $bi -Encoding ASCII
+            @("version=$(($tag -replace '^[vV](?=\d)', ''))", "tag=$tag", "installed=$((Get-Date).ToString('o'))", "exe=$relExe") | Set-Content -LiteralPath $bi -Encoding ASCII
         }
         Save-Config
         if (-not $Probe) {
@@ -9321,9 +10428,9 @@ function Install-ReleaseFromLink {
     $tag = ''
     $owner = ''
     $repoName = ''
-    if ($text -match 'github\.com/([^/]+)/([^/]+)/releases/tag/([^/?#]+)') {
+    if ($text -match '(?:github|codefloe)\.com/([^/]+)/([^/]+)/releases/tag/([^/?#]+)') {
         $owner = $Matches[1]; $repoName = $Matches[2]; $tag = $Matches[3]
-    } elseif ($text -match 'github\.com/([^/]+)/([^/]+)/releases/download/([^/?#]+)/') {
+    } elseif ($text -match '(?:github|codefloe)\.com/([^/]+)/([^/]+)/releases/download/([^/?#]+)/') {
         $owner = $Matches[1]; $repoName = $Matches[2]; $tag = $Matches[3]
     } elseif ($text -match '^[A-Za-z0-9._-]+$') {
         $tag = $text
@@ -9648,7 +10755,13 @@ function Initialize-MiniXSRuntime($b) {
 
 function Test-BogdyRuntimeFiles($b) {
     $repo = Get-RepoPath $b
-    foreach ($f in @('D3D12\D3D12Core.dll', 'dlss\nvngx_dlss.dll', 'fsr\amd_fidelityfx_loader_dx12.dll', 'SDL3.dll')) {
+    # The AMD package ships D3D12, fsr, xess and SDL3; dlss only exists for NVIDIA builds, so requiring it on AMD
+    # made every launch think the runtime was missing and reinstall the whole release.
+    $required = @('D3D12\D3D12Core.dll', 'fsr\amd_fidelityfx_loader_dx12.dll', 'SDL3.dll')
+    $vendor = [string]$b.gpuVendor
+    if (-not $vendor) { $vendor = Get-DetectedGpuVendor }
+    if ($vendor -eq 'nvidia') { $required += 'dlss\nvngx_dlss.dll' }
+    foreach ($f in $required) {
         if (-not (Test-Path -LiteralPath (Join-Path $repo $f))) { return $false }
     }
     return $true
@@ -9698,6 +10811,18 @@ function Initialize-BuildRuntime($b) {
             Add-LogT 'log.runtimeRepair' @($b.name)
             if (-not (Install-CustomRelease $b)) { return $false }
         }
+    }
+    if ($b.custom -and [string]$b.engine -eq 'vodka') {
+        if (-not (Test-VodkaShaderReplace $b)) {
+            Add-LogT 'log.runtimeRepair' @($b.name)
+            Install-VodkaRuntime $b
+        }
+        if (-not (Test-VodkaShaderReplace $b)) {
+            Add-LogT 'log.vodkaShadersMissing'
+            Show-Notification (T 'app.title') (T 'msg.vodkaShadersMissing') 'warning' 14
+            return $false
+        }
+        return (Initialize-VodkaRuntime $b)
     }
     $exeName = ''
     try { $exeName = [IO.Path]::GetFileNameWithoutExtension([string]$b.exe) } catch { }
@@ -9808,22 +10933,73 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
         $rel = if ($tagOverride) { Get-ReleaseByTag $b $tagOverride } else { Get-TargetRelease $b }
         if (-not $rel) { throw 'nessuna release trovata' }
         $tag = [string]$rel.tag_name
-        $asset = Select-VodkaReleaseAsset $b $rel.assets
+        $assets = @($rel.assets)
+        $shaMap = @{}
+        $sumAsset = $assets | Where-Object { $_.name -match '(?i)^sha256(sum)?s?\.txt$' } | Select-Object -First 1
+        if ($sumAsset) {
+            try {
+                $sumContent = (Invoke-WebRequest -Uri $sumAsset.browser_download_url -UseBasicParsing -TimeoutSec 20).Content
+                if ($sumContent -is [byte[]]) { $sumContent = [Text.Encoding]::UTF8.GetString($sumContent) }
+                foreach ($ln in ([string]$sumContent -split "`r?`n")) {
+                    if ($ln -match '^\s*([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$') {
+                        $shaMap[$Matches[2].Trim().ToLowerInvariant()] = $Matches[1].ToLowerInvariant()
+                    }
+                }
+            } catch { }
+        }
+        $asset = Select-VodkaReleaseAsset $b $assets
         if (-not $asset) { throw 'ZIP VODKA non trovato nella release' }
+        $assetSha = Get-AssetSha $asset
+        if (-not $assetSha -and $shaMap.ContainsKey(([string]$asset.name).ToLowerInvariant())) { $assetSha = $shaMap[([string]$asset.name).ToLowerInvariant()] }
+        if (-not $assetSha) {
+            # Some forges (GTA Hub/Codefloe 1.1.2) do not expose asset digests in the API; try SHA256SUMS.txt beside the ZIP.
+            try {
+                if ([string]$asset.browser_download_url -match '^(https?://[^/]+/[^/]+/[^/]+/releases/download/[^/]+)/') {
+                    $sumContent = (Invoke-WebRequest -Uri "$($Matches[1])/SHA256SUMS.txt" -UseBasicParsing -TimeoutSec 15).Content
+                    if ($sumContent -is [byte[]]) { $sumContent = [Text.Encoding]::UTF8.GetString($sumContent) }
+                    foreach ($ln in ([string]$sumContent -split "`r?`n")) {
+                        if ($ln -match '^\s*([0-9A-Fa-f]{64})\s+\*?(.+?)\s*$') { $shaMap[$Matches[2].Trim().ToLowerInvariant()] = $Matches[1].ToLowerInvariant() }
+                    }
+                    if ($shaMap.ContainsKey(([string]$asset.name).ToLowerInvariant())) { $assetSha = $shaMap[([string]$asset.name).ToLowerInvariant()] }
+                }
+            } catch { }
+        }
         $zip = Join-Path $env:TEMP ('vodka-' + [guid]::NewGuid().ToString('N') + '.zip')
         $stage = Join-Path $env:TEMP ('vodka-' + [guid]::NewGuid().ToString('N'))
-        Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name (Get-AssetSha $asset)
+        Invoke-DownloadWithProgress $asset.browser_download_url $zip $asset.name $assetSha
         Set-Bar 55; Pump
         Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+        $wantedExe = ''
+        if ([string]$b.exe) { try { $wantedExe = [IO.Path]::GetFileName([string]$b.exe) } catch { } }
+        $hasExe = {
+            param([string]$dir)
+            if (-not $dir) { return $false }
+            if ($wantedExe -and (Test-Path -LiteralPath (Join-Path $dir $wantedExe))) { return $true }
+            if (Test-Path -LiteralPath (Join-Path $dir 'vodka-continued.exe')) { return $true }
+            if (Test-Path -LiteralPath (Join-Path $dir 'vodka.exe')) { return $true }
+            return $false
+        }
         $srcRoot = $stage
-        if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'vodka.exe'))) {
-            $sub = Get-ChildItem -LiteralPath $stage -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'vodka.exe') } | Select-Object -First 1
+        if (-not (& $hasExe $srcRoot)) {
+            $sub = Get-ChildItem -LiteralPath $stage -Directory -ErrorAction SilentlyContinue | Where-Object { & $hasExe $_.FullName } | Select-Object -First 1
             if ($sub) { $srcRoot = $sub.FullName }
         }
-        if (-not (Test-Path -LiteralPath (Join-Path $srcRoot 'vodka.exe'))) { throw 'vodka.exe non trovato nello zip' }
+        $exeName = ''
+        if ($wantedExe -and (Test-Path -LiteralPath (Join-Path $srcRoot $wantedExe))) { $exeName = $wantedExe }
+        elseif (Test-Path -LiteralPath (Join-Path $srcRoot 'vodka-continued.exe')) { $exeName = 'vodka-continued.exe' }
+        elseif (Test-Path -LiteralPath (Join-Path $srcRoot 'vodka.exe')) { $exeName = 'vodka.exe' }
+        else {
+            $exeHit = Get-ChildItem -LiteralPath $srcRoot -File -Filter 'vodka*.exe' -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -notmatch '(?i)launcher|unins|setup|install|crash|update' } | Sort-Object Length -Descending | Select-Object -First 1
+            if ($exeHit) { $exeName = $exeHit.Name }
+        }
+        if (-not $exeName) { throw 'eseguibile VODKA non trovato nello zip' }
         $dest = Get-RepoPath $b
         New-Item -ItemType Directory -Force -Path $dest, (Join-Path $dest 'cache'), (Join-Path $dest 'data') | Out-Null
-        $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'bindings.ini', 'user.ps1', 'user.env', 'mods', 'D3D12', 'dlss', 'fsr', 'xess', 'streamline', 'mfg', 'ultrawide')
+        $preserve = @('data', 'cache', 'logs', 'backups', 'settings.ini', 'bindings.ini', 'options.ini', 'user.ps1', 'user.env', 'game-dir.txt', 'vodka-portable.txt',
+            'mods', 'mods_disabled_external', 'D3D12', 'dlss', 'fsr', 'xess', 'streamline', 'mfg', 'ultrawide',
+            'vise_core.dll', 'xinput1_4.dll', 'vise.ini', 'vise-bundle.json', 'ViceHook.dll', 'ViceHook.ini',
+            'ViceHook.dll.spectre-disabled', 'ViceHook.ini.spectre-disabled', '.vise-install-manifest.json', '.vise-manage-manifest.json', 'plugins', 'profiles')
         Get-ChildItem -LiteralPath $srcRoot -Force | ForEach-Object {
             if ($preserve -contains $_.Name) { return }
             $target = Join-Path $dest $_.Name
@@ -9840,14 +11016,22 @@ function Install-VodkaRuntime($b, [string]$tagOverride = '') {
                 Copy-Item -LiteralPath $_.FullName -Destination $target -Force
             }
         }
+        $relExe = $exeName
+        if ([string]$b.exe -ne $relExe) { $b.exe = $relExe }
+        $procName = [IO.Path]::GetFileNameWithoutExtension($exeName)
+        if ([string]$b.process -ne $procName) { $b.process = $procName }
         $runScript = Join-Path $dest 'scripts\get-runtimes.ps1'
         $rtOk = $true
         if (Test-Path -LiteralPath $runScript) {
             $rtOk = Initialize-VodkaRuntime $b -Force
         }
-        $ver = ($tag -replace '^v', '')
+        $ver = ($tag -replace '^[vV](?=\d)', '')
         $bi = Get-BuildInfoPath $b
-        if ($bi) { @("version=$ver", "tag=$tag", "installed=$((Get-Date).ToString('o'))", 'exe=vodka.exe') | Set-Content -LiteralPath $bi -Encoding ASCII }
+        if ($bi) {
+            $biLines = @("version=$ver", "tag=$tag", "installed=$((Get-Date).ToString('o'))", "exe=$relExe")
+            try { $biLines += ("exe_sha256=" + (Get-FileHash -LiteralPath (Join-Path $dest $relExe) -Algorithm SHA256).Hash) } catch { }
+            Set-Content -LiteralPath $bi -Value $biLines -Encoding ASCII
+        }
         Save-Config
         Set-Bar 100; Pump
         $script:buildUpdateTags.Remove($script:buildId)
@@ -10400,12 +11584,17 @@ function Start-AutoBuildUpdateCheck {
             try {
                 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
                 $h = @{ 'User-Agent'='Spectre-Launcher-VI'; 'Accept'='application/json' }
-                $rels = $null
+                $allRels = @()
                 foreach ($url in @($urlsCsv -split '\|')) {
                     if (-not $url) { continue }
-                    try { $rels = Invoke-RestMethod -Uri $url -Headers $h -TimeoutSec 20; break } catch { }
+                    try {
+                        $resp = Invoke-RestMethod -Uri $url -Headers $h -TimeoutSec 8
+                        if ($resp) {
+                            foreach ($one in @($resp)) { if ($null -ne $one) { $allRels += $one } }
+                        }
+                    } catch { }
                 }
-                if (-not $rels) { throw 'nessuna release trovata' }
+                if ($allRels.Count -eq 0) { throw 'nessuna release trovata' }
                 $hasAsset = {
                     param($rel)
                     if (-not $filter) { return $true }
@@ -10414,6 +11603,18 @@ function Start-AutoBuildUpdateCheck {
                     }
                     return (@($rel.assets | Where-Object { $_.name -match [regex]::Escape($filter) }).Count -gt 0)
                 }
+                # Multiple release sources (e.g. Codefloe + GTA Hub mirror): pick the copy of each tag that carries assets.
+                $byTag = @{}
+                foreach ($rel in $allRels) {
+                    if (-not $rel -or -not $rel.tag_name) { continue }
+                    $tg = [string]$rel.tag_name
+                    if (-not $byTag.ContainsKey($tg)) { $byTag[$tg] = $rel; continue }
+                    $cur = $byTag[$tg]
+                    $curOk = & $hasAsset $cur
+                    $newOk = & $hasAsset $rel
+                    if ((-not $curOk -and $newOk) -or ($curOk -eq $newOk -and @($rel.assets).Count -gt @($cur.assets).Count)) { $byTag[$tg] = $rel }
+                }
+                $rels = @($byTag.Values)
                 $cands = @($rels | Where-Object {
                     if ($_.draft) { return $false }
                     $isLinux = [string]$_.tag_name -match '(?i)linux|proton'
@@ -10837,7 +12038,7 @@ try { [void](Load-PortWatchModsCache) } catch { }
 try { Start-ModUpdateCheck } catch { }
 Add-LogT 'log.ready'
 Add-LogT 'log.build' @((Get-Build).name)
-try { Repair-ModMenuIfNeeded (Get-Build) } catch { }
+try { Repair-ModMenuIfNeeded (Get-Build) -SkipViseUpdate } catch { }
 try { Update-BuildFilterButtons } catch { }
 try { Start-NativeBuildAvailabilityCheck } catch { }
 try { Start-PortWatchSync } catch { }
@@ -10925,11 +12126,15 @@ $win.Add_Loaded({
         try { Refresh-SaveSummary } catch { }
     } catch { Add-LogT 'log.savesSyncFail' @($_.Exception.Message) }
     try { Start-AutoUpdateCheck } catch { }
+    try { Start-ViseAutoUpdateCheck } catch { }
     try {
         if (-not $script:launcherAutoTimer) {
             $script:launcherAutoTimer = New-Object System.Windows.Threading.DispatcherTimer
             $script:launcherAutoTimer.Interval = [TimeSpan]::FromMinutes(30)
-            $script:launcherAutoTimer.Add_Tick({ try { Start-AutoUpdateCheck } catch { } })
+            $script:launcherAutoTimer.Add_Tick({
+                try { Start-AutoUpdateCheck } catch { }
+                try { Start-ViseAutoUpdateCheck } catch { }
+            })
             $script:launcherAutoTimer.Start()
         }
     } catch { }
@@ -10940,6 +12145,9 @@ $win.Add_Loaded({
 $win.Add_Activated({
     try {
         if (((Get-Date) - $script:lastAutoUpdateCheck).TotalMinutes -ge 10) { Start-AutoUpdateCheck }
+    } catch { }
+    try {
+        if (((Get-Date) - $script:viseLatestCheckedAt).TotalMinutes -ge 60) { Start-ViseAutoUpdateCheck }
     } catch { }
 })
 
