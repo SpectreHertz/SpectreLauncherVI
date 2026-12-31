@@ -504,7 +504,7 @@ if (Test-Path -LiteralPath $icoPath) {
 }
 
 $ui = @{}
-foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavMods','BtnNavOverlay','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageMods','PageOverlay','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','BtnHomeBuild','BtnHomeLaunch','BtnGuide','TxtSearch','TxtSearchHint','BtnSearchClear','PnlSearchResults','PnlSearchList','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildFilterCount','BtnFilterAmd','BtnFilterNvidia','BtnFilterIntel','BtnFilterWindows','BtnFilterLinux','BtnFilterAll','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','ChkSpeedometer','CmbSpeedUnit','ChkModMenu','TxtModMenuStatus','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','PnlLaunchPresets','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','TxtModsSearch','CmbModsCategory','ChkModsCompatible','PnlMods','TxtModsStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
+foreach ($n in @('Header','DragHandle','BtnMin','BtnX','BtnSettings','BtnLangIt','BtnLangEn','BtnNavHome','BtnNavBuild','BtnNavCustom','BtnNavLaunch','BtnNavOptimize','BtnNavServers','BtnNavMods','BtnNavOverlay','BtnNavSaves','BtnNavUpdates','BtnNavPipes','BtnNavPatch','BtnNavLauncher','TxtBuildName','TxtBuildState','TxtGame','TxtVersion','PageHome','PageBuild','PageCustom','PageLaunch','PageOptimize','PageServers','PageMods','PageOverlay','PageSaves','PageUpdates','PagePipes','PagePatch','PageLauncher','PageSettings','BtnPlay','BtnClose','BtnQuickSetup','BtnHomeBuild','BtnHomeLaunch','BtnGuide','TxtSearch','TxtSearchHint','BtnSearchClear','PnlSearchResults','PnlSearchList','TxtHomeBuild','TxtHomeGame','TxtHomeCache','TxtHomeBackup','BtnBuildRevi','BtnBuildLarp','LstDefaultBuilds','TxtBuildFilterCount','BtnFilterAmd','BtnFilterNvidia','BtnFilterIntel','BtnFilterWindows','BtnFilterLinux','BtnFilterAll','TxtBuildDetails','BtnBuildCheck','BtnBuildCompile','BtnBuildFolder','BtnBuildInstall','BtnManageCustom','BtnCheckUpdates','BtnCheckCommits','BtnInstallCommits','TxtCommitStatus','BtnUpdateAll','BtnBackup','BtnTranslate','BtnWarm','BtnRebuild','BtnClear','BtnPaging','TxtPagingStatus','BtnDefender','TxtLauncherVersion','BtnLauncherUpdate','TxtLauncherUpdateStatus','BtnLauncherFolder','BtnOpenLogs','BtnExportDiagnostics','BtnManualUpdate','CmbLogFilter','TxtGamePath','BtnBrowseGame','BtnSaveSettings','TxtBcpackPath','BtnBrowseBcpack','BtnClearBcpack','ChkTelemetry','CmbTelemetryPos','CmbTelemetryScale','ChkSpeedometer','CmbSpeedUnit','ChkModMenu','TxtModMenuStatus','TxtSettingsInfo','BtnSettingsUpdate','TxtCustomUrl','BtnCustomAdd','BtnCustomAddZip','BtnCustomExe','BtnCustomDelete','BtnImportDlls','CmbChannel','CmbChannelCustom','CmbVersion','CmbVersionCustom','CmbConsole','CmbGpu','TxtReleaseUrl','BtnInstallRelease','LstCustomBuilds','TxtCustomStatus','TxtSaveImport','BtnSaveImport','BtnSaveExport','BtnRestoreBackup','BtnSaveFolder','TxtSavesStatus','CmbBackup','TxtSaveMission','TxtSaveTime','ImgJason','TxtAvatarJason','ImgLucia','TxtAvatarLucia','PnlLaunchOptions','PnlLaunchPresets','TxtExtraArgsLabel','TxtExtraArgs','BtnLaunchOptionsSave','BtnLaunchOptionsReset','BtnPresetStable','BtnPresetPerformance','BtnPresetQuality','TxtLaunchOptionsStatus','TxtOptimizeBuild','TxtOptimizeSupport','PnlOptimize','BtnOptimizeRecommended','BtnOptimizePerformance','BtnOptimizeSave','BtnOptimizeReset','TxtOptimizeMods','BtnOptimizeModsOpen','BtnOptimizeModsRefresh','TxtOptimizeModsList','TxtOptimizeStatus','BtnModsRefresh','BtnModsFolder','TxtModsSearch','CmbModsCategory','ChkModsCompatible','PnlMods','TxtModsStatus','BtnServersRefresh','BtnServersSite','TxtServersApp','TxtServersSearch','PnlServers','TxtServersStatus','ToastStack','ModalHost','ModalCard','ModalContent','PageScroll','Bar','Log')) {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -1307,6 +1307,15 @@ $script:i18n = @{
 
 # ----- Additional strings and friendlier UI labels (2.11.4) -----
 $itExtra = @{
+    'nav.servers'='Multiplayer'
+    'servers.title'='Server multiplayer'
+    'servers.desc'='Server pubblici di AmericasM, un programma multiplayer separato. Entra apre AmericasM, che avvia il gioco e si collega da solo con il suo runtime e le sue impostazioni: la build, le opzioni e le mod scelte qui non vengono usate.'
+    'servers.refresh'='Aggiorna lista'; 'servers.search'='Cerca:'; 'servers.site'='Vai al sito di AmericasM'; 'servers.join'='Entra'
+    'servers.installed'='AmericasM: installato'; 'servers.missing'='AmericasM non risulta installato su questo PC. Il launcher non lo include e non lo scarica: installalo dal suo sito, poi premi Aggiorna lista.'
+    'servers.whitelist'='WHITELIST'; 'servers.whitelistTip'='Entra solo chi viene accettato dal server'; 'servers.full'='PIENO'; 'servers.playersTip'='Giocatori / posti'
+    'servers.loading'='Carico la lista dei server...'; 'servers.offline'='Lista non raggiungibile. Controlla la connessione, poi premi Aggiorna lista.'; 'servers.answer'='americasm.tech ha risposto con dati che non sono una lista di server. Riprova tra qualche minuto.'
+    'servers.none'='Nessun server pubblico online in questo momento.'; 'servers.noMatch'='Nessun server corrisponde alla ricerca.'; 'servers.shown'='{0} server mostrati su {1}.'
+    'servers.closeGame'='Chiudi il gioco prima di entrare in un server.'; 'servers.opening'='AmericasM si apre e si collega al server.'; 'servers.openFail'='Impossibile aprire AmericasM.'
     'nav.home'='Home'; 'nav.build'='Scegli build'; 'nav.custom'='Build custom'; 'nav.launch'='Opzioni avvio'; 'nav.optimize'='Ottimizzazione'; 'nav.mods'='Mods'; 'nav.overlay'='Overlay'; 'nav.saves'='Salvataggi'; 'nav.updates'='Aggiornamenti'; 'nav.pipes'='Shader e cache'; 'nav.patch'='Patch sistema'; 'nav.launcher'='Launcher e log'
     'nav.group.game'='GIOCO'; 'nav.group.content'='CONTENUTI'; 'nav.group.advanced'='AVANZATE'
     'overlay.title'='Overlay e HUD'
@@ -1397,6 +1406,15 @@ $itExtra = @{
     'mods.portwatchSource'='Catalogo live dalle API PortWatch'
 }
 $enExtra = @{
+    'nav.servers'='Multiplayer'
+    'servers.title'='Multiplayer servers'
+    'servers.desc'='Public servers of AmericasM, a separate multiplayer program. Join opens AmericasM, which starts the game and connects by itself with its own runtime and settings: the build, options and mods chosen here are not used.'
+    'servers.refresh'='Refresh list'; 'servers.search'='Search:'; 'servers.site'='Go to the AmericasM website'; 'servers.join'='Join'
+    'servers.installed'='AmericasM: installed'; 'servers.missing'='AmericasM does not appear to be installed on this PC. The launcher does not include or download it: install it from its website, then press Refresh list.'
+    'servers.whitelist'='WHITELIST'; 'servers.whitelistTip'='Only players accepted by the server can join'; 'servers.full'='FULL'; 'servers.playersTip'='Players / places'
+    'servers.loading'='Loading the server list...'; 'servers.offline'='The list could not be reached. Check your connection, then press Refresh list.'; 'servers.answer'='americasm.tech answered with data that is not a server list. Try again in a few minutes.'
+    'servers.none'='No public servers are online right now.'; 'servers.noMatch'='No server matches the search.'; 'servers.shown'='{0} of {1} servers shown.'
+    'servers.closeGame'='Close the game before joining a server.'; 'servers.opening'='AmericasM is opening and will connect to the server.'; 'servers.openFail'='AmericasM could not be opened.'
     'nav.home'='Home'; 'nav.build'='Choose build'; 'nav.custom'='Custom builds'; 'nav.launch'='Launch options'; 'nav.optimize'='Optimization'; 'nav.mods'='Mods'; 'nav.overlay'='Overlay'; 'nav.saves'='Saves'; 'nav.updates'='Updates'; 'nav.pipes'='Shaders & cache'; 'nav.patch'='System patch'; 'nav.launcher'='Launcher & logs'
     'nav.group.game'='GAME'; 'nav.group.content'='CONTENT'; 'nav.group.advanced'='ADVANCED'
     'overlay.title'='Overlay & HUD'
@@ -2132,6 +2150,7 @@ function Apply-Language([string]$lang) {
     try { Refresh-LogView } catch { }
     try { Refresh-SaveSummary } catch { }
     try { if ($ui.PageOptimize -and $ui.PageOptimize.Visibility -eq 'Visible') { Refresh-OptimizePage } } catch { }
+    try { if ($ui.PageServers -and $ui.PageServers.Visibility -eq 'Visible') { Refresh-ServersPage } } catch { }
     try { if ($ui.PageMods -and $ui.PageMods.Visibility -eq 'Visible') { Refresh-ModsPage } } catch { }
     try { Update-ModMenuState } catch { }
     try { Update-DefaultBuildList } catch { }
@@ -5262,6 +5281,201 @@ function Update-BuildButtons {
         }
     }
 }
+# ----- Multiplayer: server pubblici di AmericasM -----
+# AmericasM (https://americasm.tech) e' un programma multiplayer separato: il launcher mostra solo la lista
+# dei server e apre il link nell'AmericasM gia' installato. Non lo include, non lo scarica e non tocca le mod.
+# La lista viene letta solo quando la pagina e' aperta. Nomi e descrizioni sono scritti dai gestori dei server:
+# vengono puliti, accorciati e mostrati solo come testo.
+$script:serversListUrl = 'https://americasm.tech/v1/directory'
+$script:serversSite = 'https://americasm.tech'
+$script:serversMaxBytes = 4MB
+$script:serversMaxShown = 60
+$script:servers = $null
+$script:serversAt = [DateTime]::MinValue
+$script:serversError = ''
+$script:serversInstalled = $false
+$script:serversClient = $null
+$script:serversTask = $null
+$script:serversResponse = $null
+$script:serversStarted = [DateTime]::MinValue
+$script:serversTimer = $null
+
+function Test-ServerId([string]$id) { return ($id -cmatch '^cta:[0-9a-f]{32}\z') }
+function Get-ServerLink([string]$id) {
+    if (-not (Test-ServerId $id)) { return '' }
+    return ('americasm://connect/' + $id)
+}
+function ConvertTo-ServerText($value, [int]$max) {
+    if ($value -isnot [string]) { return '' }
+    $s = $value
+    if ($s.Length -gt 4000) { $s = $s.Substring(0, 4000) }
+    $s = $s -replace '[\p{Cc}\u2028\u2029]', ' '
+    $s = $s -replace '\p{Cf}', ''
+    $s = ($s -replace '\s+', ' ').Trim()
+    $info = New-Object System.Globalization.StringInfo($s)
+    if ($info.LengthInTextElements -gt $max) { $s = $info.SubstringByTextElements(0, $max).TrimEnd() + '...' }
+    return $s
+}
+function ConvertTo-ServerCount($value) {
+    if (($value -is [int] -or $value -is [long]) -and $value -ge 0 -and $value -le 100000) { return [int]$value }
+    return 0
+}
+# Restituisce $null se la risposta non e' una lista; le voci non valide vengono saltate.
+function ConvertFrom-ServerList([string]$json) {
+    if (-not $json -or $json.TrimStart()[0] -ne '[') { return $null }
+    try { $raw = ConvertFrom-Json -InputObject $json -ErrorAction Stop } catch { return $null }
+    $seen = @{}
+    $list = New-Object System.Collections.Generic.List[object]
+    foreach ($s in @($raw)) {
+        if ($list.Count -ge 500) { break }
+        if ($s -isnot [System.Management.Automation.PSCustomObject]) { continue }
+        if ($s.server_id -isnot [string] -or -not (Test-ServerId $s.server_id) -or $seen.ContainsKey($s.server_id)) { continue }
+        $name = ConvertTo-ServerText $s.name 80
+        if (-not $name) { continue }
+        $seen[$s.server_id] = $true
+        $tags = @()
+        if ($s.tags -is [array]) { $tags = @($s.tags | ForEach-Object { ConvertTo-ServerText $_ 24 } | Where-Object { $_ } | Select-Object -First 6) }
+        $about = ConvertTo-ServerText $s.description 200
+        $list.Add([pscustomobject]@{
+            Id = [string]$s.server_id
+            Name = $name
+            About = $about
+            Tags = $tags
+            Search = (($name + ' ' + $about + ' ' + ($tags -join ' ')).ToLowerInvariant())
+            Players = (ConvertTo-ServerCount $s.players)
+            Places = (ConvertTo-ServerCount $s.max_players)
+            Whitelist = ($s.whitelisted -is [bool] -and $s.whitelisted)
+        })
+    }
+    return , @($list | Sort-Object -Property @{ Expression = 'Players'; Descending = $true }, @{ Expression = 'Name'; Descending = $false })
+}
+function Get-LinkProgram([string]$command) {
+    if ($command -match '^\s*"([^"]+)"' -or $command -match '^\s*([^"\s]+)') { return $Matches[1] }
+    return ''
+}
+function Test-AmericasM {
+    try {
+        $key = [Microsoft.Win32.Registry]::ClassesRoot.OpenSubKey('americasm\shell\open\command')
+        if (-not $key) { return $false }
+        try { $exe = Get-LinkProgram ([string]$key.GetValue('')) } finally { $key.Close() }
+        return [bool]($exe -and (Test-Path -LiteralPath $exe -PathType Leaf))
+    } catch { return $false }
+}
+function Test-AnyBuildRunning {
+    foreach ($p in $script:cfg.builds.PSObject.Properties) {
+        if ($p.Value.process -and (Get-Process -Name ([string]$p.Value.process) -ErrorAction SilentlyContinue)) { return $true }
+    }
+    return $false
+}
+
+function Stop-ServersRequest {
+    if ($script:serversTimer) { $script:serversTimer.Stop() }
+    try { if ($script:serversResponse) { $script:serversResponse.Dispose() } } catch { }
+    try { if ($script:serversClient) { $script:serversClient.CancelPendingRequests(); $script:serversClient.Dispose() } } catch { }
+    $script:serversResponse = $null; $script:serversTask = $null; $script:serversClient = $null
+}
+function Complete-ServersRequest([string]$err, $list) {
+    Stop-ServersRequest
+    $script:serversError = $err
+    if (-not $err) { $script:servers = $list; $script:serversAt = Get-Date } else { $script:servers = $null }
+    Refresh-ServersPage
+}
+function Start-ServersRequest {
+    if ($script:serversClient) { return }
+    $script:serversError = ''
+    try {
+        Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue
+        $handler = New-Object System.Net.Http.HttpClientHandler
+        $handler.AllowAutoRedirect = $false
+        $handler.UseCookies = $false
+        $script:serversClient = New-Object System.Net.Http.HttpClient($handler)
+        $script:serversClient.Timeout = [TimeSpan]::FromSeconds(20)
+        $script:serversClient.DefaultRequestHeaders.UserAgent.ParseAdd('Spectre-Launcher-VI/' + $script:appVersion)
+        $script:serversClient.DefaultRequestHeaders.Accept.ParseAdd('application/json')
+        $script:serversStarted = Get-Date
+        $script:serversTask = $script:serversClient.GetAsync($script:serversListUrl, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead)
+        if (-not $script:serversTimer) {
+            $script:serversTimer = New-Object System.Windows.Threading.DispatcherTimer
+            $script:serversTimer.Interval = [TimeSpan]::FromMilliseconds(150)
+            $script:serversTimer.Add_Tick({ $script:lastTimer = 'servers'; Update-ServersRequest })
+        }
+        $script:serversTimer.Start()
+    } catch { Complete-ServersRequest 'offline' $null }
+}
+# Prima arrivano le intestazioni, poi il testo con un limite di dimensione: la finestra non si blocca mai.
+function Update-ServersRequest {
+    $task = $script:serversTask
+    if (-not $task) { Stop-ServersRequest; return }
+    if (-not $task.IsCompleted) {
+        if (((Get-Date) - $script:serversStarted).TotalSeconds -gt 20) { Complete-ServersRequest 'offline' $null }
+        return
+    }
+    $failed = ($task.IsFaulted -or $task.IsCanceled)
+    if (-not $script:serversResponse) {
+        if ($failed) { Complete-ServersRequest 'offline' $null; return }
+        $script:serversResponse = $task.Result
+        if (-not $script:serversResponse.IsSuccessStatusCode) { Complete-ServersRequest 'answer' $null; return }
+        $script:serversTask = $script:serversResponse.Content.LoadIntoBufferAsync($script:serversMaxBytes)
+        return
+    }
+    if ($failed) { Complete-ServersRequest 'answer' $null; return }
+    $list = $null
+    try { $list = ConvertFrom-ServerList ([Text.Encoding]::UTF8.GetString($script:serversResponse.Content.ReadAsByteArrayAsync().Result)) } catch { $list = $null }
+    if ($null -eq $list) { Complete-ServersRequest 'answer' $null } else { Complete-ServersRequest '' $list }
+}
+function Open-ServersPage([switch]$Force) {
+    $script:serversInstalled = Test-AmericasM
+    if ($Force -or $null -eq $script:servers -or ((Get-Date) - $script:serversAt).TotalSeconds -ge 60) { Start-ServersRequest }
+    Refresh-ServersPage
+}
+function Join-Server([string]$id) {
+    $link = Get-ServerLink $id
+    if (-not $link) { return }
+    if (Test-AnyBuildRunning) { Show-Notification (T 'servers.title') (T 'servers.closeGame') 'warning'; return }
+    $script:serversInstalled = Test-AmericasM
+    if (-not $script:serversInstalled) { Refresh-ServersPage; return }
+    try {
+        Start-Process $link
+        Show-Notification (T 'servers.title') (T 'servers.opening') 'info'
+    } catch { Show-Notification (T 'servers.title') (T 'servers.openFail') 'error' }
+}
+
+function Refresh-ServersPage {
+    if (-not $ui.PnlServers) { return }
+    $loading = [bool]$script:serversClient
+    $ui.BtnServersRefresh.IsEnabled = -not $loading
+    $ui.TxtServersApp.Text = if ($script:serversInstalled) { T 'servers.installed' } else { T 'servers.missing' }
+    $ui.BtnServersSite.Visibility = if ($script:serversInstalled) { 'Collapsed' } else { 'Visible' }
+    $ui.PnlServers.ItemsSource = $null
+    if ($loading) { $ui.TxtServersStatus.Text = T 'servers.loading'; return }
+    if ($script:serversError) { $ui.TxtServersStatus.Text = T ('servers.' + $script:serversError); return }
+    if (-not $script:servers) { $ui.TxtServersStatus.Text = T 'servers.none'; return }
+    $words = @(([string]$ui.TxtServersSearch.Text).ToLowerInvariant() -split '\s+' | Where-Object { $_ })
+    $whitelist = T 'servers.whitelist'; $whitelistTip = T 'servers.whitelistTip'; $full = T 'servers.full'
+    $playersTip = T 'servers.playersTip'; $join = T 'servers.join'
+    $rows = New-Object System.Collections.Generic.List[object]
+    # La lista e' gia' ordinata: si mostrano i server piu' pieni, gli altri si trovano con la ricerca.
+    foreach ($server in $script:servers) {
+        if ($rows.Count -ge $script:serversMaxShown) { break }
+        $match = $true
+        foreach ($word in $words) { if ($server.Search.IndexOf($word) -lt 0) { $match = $false; break } }
+        if (-not $match) { continue }
+        $rows.Add([pscustomobject]@{
+            Id = $server.Id; Name = $server.Name; About = $server.About; Tags = ($server.Tags -join '  /  ')
+            Count = "$($server.Players) / $(if ($server.Places -gt 0) { $server.Places } else { '?' })"
+            CanJoin = $script:serversInstalled; Join = $join; PlayersTip = $playersTip
+            Whitelist = $whitelist; WhitelistTip = $whitelistTip; Full = $full
+            AboutVisible = $(if ($server.About) { 'Visible' } else { 'Collapsed' })
+            TagsVisible = $(if ($server.Tags.Count -gt 0) { 'Visible' } else { 'Collapsed' })
+            WhitelistVisible = $(if ($server.Whitelist) { 'Visible' } else { 'Collapsed' })
+            FullVisible = $(if ($server.Places -gt 0 -and $server.Players -ge $server.Places) { 'Visible' } else { 'Collapsed' })
+        })
+    }
+    if ($rows.Count -eq 0) { $ui.TxtServersStatus.Text = T 'servers.noMatch'; return }
+    $ui.PnlServers.ItemsSource = $rows
+    $ui.TxtServersStatus.Text = (T 'servers.shown') -f $rows.Count, @($script:servers).Count
+}
+
 function Get-SearchEntries {
     return @(
         [pscustomobject]@{ Title=(T 'nav.home'); Hint=(T 'home.subtitle'); Keywords='home inizia start avvio principale'; Page='home'; Control='BtnPlay' },
@@ -5277,6 +5491,7 @@ function Get-SearchEntries {
         [pscustomobject]@{ Title=(T 'opt.upscaler'); Hint=(T 'opt.desc.upscaler'); Keywords='upscaler dlss fsr xess qualita'; Page='launch'; Control='PnlLaunchOptions' },
         [pscustomobject]@{ Title=(T 'opt.antiLag'); Hint=(T 'opt.desc.antiLag'); Keywords='anti lag reflex latenza input'; Page='launch'; Control='PnlLaunchOptions' },
         [pscustomobject]@{ Title=(T 'nav.optimize'); Hint=(T 'optimize.desc'); Keywords='ottimizzazione prestazioni performance flag cpu gpu'; Page='optimize'; Control='PnlOptimize' },
+        [pscustomobject]@{ Title=(T 'nav.servers'); Hint=(T 'servers.desc'); Keywords='multiplayer server online americasm giocare amici'; Page='servers'; Control='TxtServersSearch' },
         [pscustomobject]@{ Title=(T 'nav.mods'); Hint=(T 'mods.desc'); Keywords='mods mod installa aggiorna local achievements fp drivecam simulation homestead case abitazioni arreda mobili cane gatto animali'; Page='mods'; Control='PnlMods' },
         [pscustomobject]@{ Title=(T 'nav.saves'); Hint=(T 'saves.desc'); Keywords='salvataggi backup save importa esporta ripristina'; Page='saves'; Control='CmbBackup' },
         [pscustomobject]@{ Title=(T 'updates.backup'); Hint=(T 'updates.backupDesc'); Keywords='backup salvataggi copia'; Page='updates'; Control='BtnBackup' },
@@ -5399,14 +5614,15 @@ function Update-SearchResults {
 
 function Show-Page([string]$name) {
     if ($ui.PnlSearchResults) { $ui.PnlSearchResults.Visibility = 'Collapsed' }
-    $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; custom = $ui.PageCustom; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launch = $ui.PageLaunch; optimize = $ui.PageOptimize; mods = $ui.PageMods; overlay = $ui.PageOverlay; saves = $ui.PageSaves; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
+    $pages = @{ home = $ui.PageHome; build = $ui.PageBuild; custom = $ui.PageCustom; updates = $ui.PageUpdates; pipes = $ui.PagePipes; patch = $ui.PagePatch; launch = $ui.PageLaunch; optimize = $ui.PageOptimize; servers = $ui.PageServers; mods = $ui.PageMods; overlay = $ui.PageOverlay; saves = $ui.PageSaves; launcher = $ui.PageLauncher; settings = $ui.PageSettings }
     foreach ($k in $pages.Keys) { $pages[$k].Visibility = if ($k -eq $name) { 'Visible' } else { 'Collapsed' } }
-    $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; custom = $ui.BtnNavCustom; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launch = $ui.BtnNavLaunch; optimize = $ui.BtnNavOptimize; mods = $ui.BtnNavMods; overlay = $ui.BtnNavOverlay; saves = $ui.BtnNavSaves; launcher = $ui.BtnNavLauncher }
+    $nav = @{ home = $ui.BtnNavHome; build = $ui.BtnNavBuild; custom = $ui.BtnNavCustom; updates = $ui.BtnNavUpdates; pipes = $ui.BtnNavPipes; patch = $ui.BtnNavPatch; launch = $ui.BtnNavLaunch; optimize = $ui.BtnNavOptimize; servers = $ui.BtnNavServers; mods = $ui.BtnNavMods; overlay = $ui.BtnNavOverlay; saves = $ui.BtnNavSaves; launcher = $ui.BtnNavLauncher }
     $on = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#33FF3D8B')
     foreach ($k in $nav.Keys) { $nav[$k].Background = if ($k -eq $name) { $on } else { [System.Windows.Media.Brushes]::Transparent } }
     if ($name -eq 'saves' -or $name -eq 'home') { try { Refresh-SaveSummary } catch { } }
     if ($name -eq 'saves') { try { Refresh-BackupList } catch { } }
     if ($name -eq 'optimize') { try { Refresh-OptimizePage } catch { } }
+    if ($name -eq 'servers') { try { Open-ServersPage } catch { } }
     if ($name -eq 'mods') { try { Refresh-ModsPage } catch { } }
     if ($name -eq 'overlay') { try { Update-ModMenuState; Update-Status } catch { } }
     try {
@@ -11808,6 +12024,14 @@ $ui.BtnNavBuild.Add_Click({ Show-Page 'build' })
 $ui.BtnNavCustom.Add_Click({ Show-Page 'custom'; Update-CustomList })
 $ui.BtnNavLaunch.Add_Click({ Show-Page 'launch'; Refresh-LaunchOptions })
 $ui.BtnNavOptimize.Add_Click({ Show-Page 'optimize'; Refresh-OptimizePage })
+$ui.BtnNavServers.Add_Click({ Show-Page 'servers' })
+$ui.BtnServersRefresh.Add_Click({ Open-ServersPage -Force })
+$ui.PnlServers.AddHandler([System.Windows.Controls.Button]::ClickEvent, [System.Windows.RoutedEventHandler]{
+    param($s, $e)
+    Join-Server ([string]$e.OriginalSource.Tag)
+})
+$ui.BtnServersSite.Add_Click({ Start-Process $script:serversSite })
+$ui.TxtServersSearch.Add_TextChanged({ try { Refresh-ServersPage } catch { } })
 $ui.BtnNavMods.Add_Click({ Show-Page 'mods'; Refresh-ModsPage })
 $ui.BtnNavOverlay.Add_Click({ Show-Page 'overlay'; Update-Status })
 $ui.BtnNavSaves.Add_Click({ Show-Page 'saves' })
@@ -12114,6 +12338,7 @@ $win.Add_Closed({
         if ($script:repoCheckClient) { $script:repoCheckClient.CancelPendingRequests(); $script:repoCheckClient.Dispose() }
         if ($script:pwTimer) { $script:pwTimer.Stop() }
         if ($script:pwClient) { $script:pwClient.CancelPendingRequests(); $script:pwClient.Dispose() }
+        Stop-ServersRequest
     } catch { }
 })
 

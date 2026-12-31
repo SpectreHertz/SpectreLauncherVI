@@ -56,7 +56,7 @@
     </Style>
 
     <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Height" Value="28"/>
+      <Setter Property="Height" Value="26"/>
       <Setter Property="Margin" Value="0,0,0,2"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="FontSize" Value="12.5"/>
@@ -67,7 +67,7 @@
       <Setter Property="FontFamily" Value="Segoe UI"/>
       <Setter Property="FontSize" Value="10"/>
       <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Margin" Value="6,4,0,2"/>
+      <Setter Property="Margin" Value="6,3,0,2"/>
     </Style>
 
     <Style x:Key="TitleBtn" TargetType="Button">
@@ -415,6 +415,7 @@
                 <Button x:Name="BtnNavBuild" Style="{StaticResource Nav}" Tag="nav.build" Content="Scegli build"/>
                 <Button x:Name="BtnNavLaunch" Style="{StaticResource Nav}" Tag="nav.launch" Content="Opzioni avvio"/>
                 <Button x:Name="BtnNavOptimize" Style="{StaticResource Nav}" Tag="nav.optimize" Content="Ottimizzazione"/>
+                <Button x:Name="BtnNavServers" Style="{StaticResource Nav}" Tag="nav.servers" Content="Multiplayer"/>
 
                 <TextBlock Style="{StaticResource NavGroup}" Tag="nav.group.content" Text="CONTENUTI"/>
                 <Button x:Name="BtnNavMods" Style="{StaticResource Nav}" Tag="nav.mods" Content="Mods"/>
@@ -619,6 +620,53 @@
                 </StackPanel>
               </Border>
               <TextBlock x:Name="TxtOptimizeStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+
+            <StackPanel x:Name="PageServers" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Section}" Tag="servers.title" Text="Server multiplayer"/>
+              <TextBlock Style="{StaticResource Desc}" Tag="servers.desc" Text=""/>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                <StackPanel>
+                  <TextBlock x:Name="TxtServersApp" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" TextWrapping="Wrap"/>
+                  <Button x:Name="BtnServersSite" Style="{StaticResource Btn}" Tag="servers.site" Content="Vai al sito di AmericasM" Height="30" FontSize="12" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+              </Border>
+              <WrapPanel Margin="0,0,0,8">
+                <TextBlock Tag="servers.search" Text="Cerca:" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                <TextBox x:Name="TxtServersSearch" Style="{StaticResource Input}" Width="190" Height="30" FontFamily="Segoe UI" FontSize="12" Margin="0,0,12,4"/>
+                <Button x:Name="BtnServersRefresh" Style="{StaticResource Btn}" Tag="servers.refresh" Content="Aggiorna lista" Height="32" Margin="0,0,0,4"/>
+              </WrapPanel>
+              <TextBlock x:Name="TxtServersStatus" Foreground="#A9A4C4" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+              <ItemsControl x:Name="PnlServers" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                          <WrapPanel>
+                            <TextBlock Text="{Binding Name}" Foreground="#F2EFFA" FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <Border Visibility="{Binding WhitelistVisible}" ToolTip="{Binding WhitelistTip}" Background="#FFB15C" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Whitelist}" Foreground="#0B0A14" FontFamily="Segoe UI" FontSize="9" FontWeight="Bold"/>
+                            </Border>
+                            <Border Visibility="{Binding FullVisible}" Background="#A9A4C4" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Full}" Foreground="#0B0A14" FontFamily="Segoe UI" FontSize="9" FontWeight="Bold"/>
+                            </Border>
+                          </WrapPanel>
+                          <TextBlock Text="{Binding About}" Visibility="{Binding AboutVisible}" Foreground="#8F89AD" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          <TextBlock Text="{Binding Tags}" Visibility="{Binding TagsVisible}" Foreground="#6F6A8A" FontFamily="Segoe UI" FontSize="10.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Count}" ToolTip="{Binding PlayersTip}" Foreground="#CFCBE6" FontFamily="Segoe UI" FontSize="12.5" VerticalAlignment="Center" Margin="14,0"/>
+                        <Button Grid.Column="2" Style="{StaticResource Btn}" Tag="{Binding Id}" Content="{Binding Join}" AutomationProperties.HelpText="{Binding Name}" IsEnabled="{Binding CanJoin}" Height="30" FontSize="12" VerticalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
 
             <StackPanel x:Name="PageMods" Visibility="Collapsed">
